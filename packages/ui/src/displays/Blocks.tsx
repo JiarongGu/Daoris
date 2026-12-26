@@ -6,7 +6,7 @@ import { numberFormat } from "../foundation/format.ts";
 import { useLatest } from "../foundation/hooks.ts";
 import { Loading } from "../foundation/loading.tsx";
 import { InlineCode } from "../foundation/text.tsx";
-import { cx } from "../foundation/utils.ts";
+import { cx, type RootProps } from "../foundation/utils.ts";
 import { useWords } from "../foundation/words.tsx";
 import { DisplayBoundary } from "./Boundary.tsx";
 import { blockKeys, isDisplayBlock, useKept } from "./core.ts";
@@ -133,17 +133,16 @@ const Block = memo(function Block({ block, name, inline }: BlockProps) {
   );
 });
 
-export interface DisplayBlocksProps {
+export interface DisplayBlocksProps extends Pick<RootProps, "className" | "style"> {
   blocks: readonly DisplayBlock[] | undefined;
   /** stack 从上往下；columns 够宽就并排；inline 排在一行字里。 */
   layout?: "stack" | "columns" | "inline";
   /** 一次最多画几块，剩下的按一下再画。默认 60。 */
   limit?: number;
-  className?: string;
 }
 
 /** 按种类把每块交给它的画法。一块没有画法、读不懂或者画出错，都只影响它自己。画法里也用它来放里面的块。 */
-export function DisplayBlocks({ blocks, layout = "stack", limit = 60, className }: DisplayBlocksProps) {
+export function DisplayBlocks({ blocks, layout = "stack", limit = 60, className, style }: DisplayBlocksProps) {
   const { words } = useHost();
   const deep = useSpot().path.length >= DEEPEST;
   const kept = useKept(blocks);
@@ -154,12 +153,12 @@ export function DisplayBlocks({ blocks, layout = "stack", limit = 60, className 
     return list.map((block, at) => ({ block, name: names[at] }));
   }, [kept]);
   if (all.length === 0) return null;
-  if (deep) return <InlineMessage live={false} className="du-displays-say">{words.tooDeep}</InlineMessage>;
+  if (deep) return <InlineMessage style={style} live={false} className="du-displays-say">{words.tooDeep}</InlineMessage>;
   const inline = layout === "inline";
   const rest = all.length - pages * limit;
   const Tag = inline ? "span" : "div";
   return (
-    <Tag className={cx("du-displays-blocks", className)} data-layout={layout}>
+    <Tag style={style} className={cx("du-displays-blocks", className)} data-layout={layout}>
       {all.slice(0, pages * limit).map(({ block, name }) => <Block key={name} name={name} block={block} inline={inline} />)}
       {rest > 0 && <Button size="sm" variant="ghost" icon="chevronDown" className="du-displays-rest" onClick={() => setPages(pages + 1)}>{words.rest(Math.min(rest, limit))}</Button>}
     </Tag>

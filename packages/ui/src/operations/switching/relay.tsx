@@ -1,5 +1,7 @@
 // 同一位接着做，只换背后的模型。人不变、现在是谁、接下来问谁、什么跟着走、换过几次，按下之前都看得见。
 // 它只说宿主知道的：接替的次序由宿主定，这里不让人挑，也不替谁打包票。要挑人、挑带什么过去，用 SwitchDialog。
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useId, type ReactNode } from "react";
 import type { Handled, Moment, Participant } from "../types.ts";
 import { useWords } from "../settings.tsx";
@@ -37,7 +39,7 @@ export interface RelayStep {
 /** 看着像、其实是另一回事的几条路。 */
 export interface RelayWay { id: string; label: string; description: string; icon: IconName; onSelect: () => void }
 
-export interface RelayPanelProps {
+export interface RelayPanelProps extends RootProps {
   /** 一直没变的这一位。 */
   who: Participant;
   /** 此刻真正在用的模型。正在等下一个接手、或者还没有哪个做过时，不写。 */
@@ -73,10 +75,10 @@ function Items({ label, items }: { label: string; items: readonly RelayItem[] })
 }
 
 /** 换之前和换过之后都看它：没有按钮，只有说明和去处。 */
-export function RelayPanel({ who, now, said, next, unread, keeps, leaves, steps = [], ways = [] }: RelayPanelProps) {
+export function RelayPanel({ who, now, said, next, unread, keeps, leaves, steps = [], ways = [], className, style, ref }: RelayPanelProps) {
   const w = useWords().relay, id = useId();
   return (
-    <div className="du-operations du-operations-relay">
+    <div style={style} ref={ref} className={cx("du-operations du-operations-relay", className)}>
       <div className="du-operations-relay-who">
         <ParticipantMark who={who} size="lg" />
         <span><strong>{who.name}</strong>{now && <span>{w.now(now)}</span>}</span>

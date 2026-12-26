@@ -1,15 +1,16 @@
 /* 加号菜单：动作、开关、单选和子菜单放在一处。子菜单在原地换页，窄窗口里也不会伸出去。 */
+import { useMergedRef } from "../../foundation/hooks.ts";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useMenuKeys } from "../../foundation/float.ts";
 import { Icon, renderIcon } from "../../foundation/icon.tsx";
 import { Shortcut } from "../../foundation/shortcut.tsx";
-import { cx, isComposing } from "../../foundation/utils.ts";
+import { cx, isComposing, type RootProps } from "../../foundation/utils.ts";
 import type { ToolEntry } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import "../styles/controls.css";
 import "../styles/menu.css";
 
-export interface EntryMenuProps {
+export interface EntryMenuProps extends RootProps {
   label: string;
   entries: readonly ToolEntry[];
   onClose: () => void;
@@ -23,10 +24,11 @@ export function countOn(entries: readonly ToolEntry[]): number {
   return entries.reduce((sum, entry) => sum + (entry.type === "switch" && entry.on ? 1 : entry.type === "menu" ? countOn(entry.entries) : 0), 0);
 }
 
-export function EntryMenu({ label, entries, onClose }: EntryMenuProps) {
+export function EntryMenu({ label, entries, onClose, className, style, ref }: EntryMenuProps) {
   const words = usePromptWords();
   const [path, setPath] = useState<readonly string[]>([]);
   const list = useRef<HTMLDivElement>(null);
+  const outer = useMergedRef(list, ref);
   const cameFrom = useRef<string>(undefined);
   const moved = useRef(false);
 
@@ -88,7 +90,7 @@ export function EntryMenu({ label, entries, onClose }: EntryMenuProps) {
   };
 
   return (
-    <div ref={list} role="menu" aria-label={parent?.label ?? label} className="du-prompt-menu" onKeyDown={keys}>
+    <div style={style} ref={outer} role="menu" aria-label={parent?.label ?? label} className={cx("du-prompt-menu", className)} onKeyDown={keys}>
       {parent && (
         <button type="button" role="menuitem" tabIndex={-1} data-back="" data-label="" className="du-prompt-menu-back" aria-label={words.back} onClick={leave}>
           <Icon name="chevronLeft" size="md" /><span>{parent.label}</span>

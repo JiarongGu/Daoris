@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { useId, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode, Ref } from "react";
 import { Icon } from "../../foundation/icon.tsx";
@@ -31,7 +32,7 @@ interface SourceProps<V extends OptionValue> {
   empty?: ReactNode;
 }
 
-export interface SelectProps<V extends OptionValue> extends ControlProps, SourceProps<V> {
+export interface SelectProps<V extends OptionValue> extends ControlProps, SourceProps<V>, Pick<RootProps, "className" | "style"> {
   value?: V | null;
   defaultValue?: V | null;
   onChange?: ValueChange<V | null>;
@@ -56,7 +57,6 @@ export interface SelectProps<V extends OptionValue> extends ControlProps, Source
   /** 列表下方固定的一行，例如“管理模型…” */
   footer?: ReactNode | ((close: () => void) => ReactNode);
   onOpenChange?: (open: boolean) => void;
-  className?: string;
   ref?: Ref<HTMLButtonElement>;
 }
 
@@ -154,7 +154,7 @@ export function Select<V extends OptionValue = string>(props: SelectProps<V>) {
   } as const;
 
   return (
-    <div className={cx("du-forms-select", variant === "quiet" && "is-quiet", className)}>
+    <div style={props.style} className={cx("du-forms-select", variant === "quiet" && "is-quiet", className)}>
       <div
         ref={outline}
         className={cx("du-foundation-field du-forms-frame", open && "is-active", control.disabled && "is-disabled", control.readOnly && "is-readonly", variant === "quiet" && "is-quiet")}
@@ -242,7 +242,7 @@ export function Select<V extends OptionValue = string>(props: SelectProps<V>) {
   );
 }
 
-export interface MultiSelectProps<V extends OptionValue> extends ControlProps, SourceProps<V> {
+export interface MultiSelectProps<V extends OptionValue> extends ControlProps, SourceProps<V>, Pick<RootProps, "className" | "style"> {
   value?: readonly V[];
   defaultValue?: readonly V[];
   onChange?: ValueChange<V[]>;
@@ -255,7 +255,6 @@ export interface MultiSelectProps<V extends OptionValue> extends ControlProps, S
   /** 列表底部的全选与清空 */
   bulk?: boolean;
   onCreate?: (text: string) => Option<V> | void | Promise<Option<V> | void>;
-  className?: string;
   ref?: Ref<HTMLInputElement>;
 }
 
@@ -320,7 +319,7 @@ export function MultiSelect<V extends OptionValue = string>(props: MultiSelectPr
 
   const tags = inside || now.length <= visible + 1 ? now : now.slice(0, visible);
   return (
-    <div
+    <div style={props.style}
       className={cx("du-forms-multi", className)}
       onFocus={() => setInside(true)}
       onBlur={(event) => {
@@ -458,7 +457,7 @@ export function MultiSelect<V extends OptionValue = string>(props: MultiSelectPr
   );
 }
 
-export interface ComboboxProps extends ControlProps, SourceProps<string> {
+export interface ComboboxProps extends ControlProps, SourceProps<string>, Pick<RootProps, "className" | "style"> {
   /** 框里的字。选项只是建议，写什么都可以 */
   value?: string;
   defaultValue?: string;
@@ -468,7 +467,6 @@ export interface ComboboxProps extends ControlProps, SourceProps<string> {
   placeholder?: string;
   start?: ReactNode;
   clearable?: boolean;
-  className?: string;
   ref?: Ref<HTMLInputElement>;
 }
 
@@ -516,7 +514,7 @@ export function Combobox(props: ComboboxProps) {
   };
 
   return (
-    <div className={cx("du-forms-combo", className)}>
+    <div style={props.style} className={cx("du-forms-combo", className)}>
       <Frame
         ref={frame}
         control={control}

@@ -1,10 +1,11 @@
+import { useMergedRef } from "../../foundation/hooks.ts";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Avatar } from "../../foundation/avatar.tsx";
 import { ConfirmButton, IconButton, TextButton } from "../../foundation/button.tsx";
 import { Person as PersonName } from "../../foundation/person.tsx";
 import { Badge } from "../../foundation/status.tsx";
 import { Timestamp } from "../../foundation/time.tsx";
-import { cx } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import { useWords } from "../../foundation/words.tsx";
 import { InlineMarkdown } from "../article/inline-markdown.tsx";
 import type { ResolvedAnchor } from "../core/anchor.ts";
@@ -48,7 +49,7 @@ export interface CommentHandlers {
   onRemove?: ((id: string) => void) | undefined;
 }
 
-export interface CommentThreadProps extends CommentHandlers, Omit<HTMLAttributes<HTMLElement>, "id" | "title"> {
+export interface CommentThreadProps extends CommentHandlers, Omit<HTMLAttributes<HTMLElement>, "id" | "title">, Pick<RootProps<HTMLElement>, "ref"> {
   annotation: Annotation;
   /** 正在操作的人。只有自己的话能改能删。 */
   me?: string | undefined;
@@ -66,7 +67,7 @@ export interface CommentThreadProps extends CommentHandlers, Omit<HTMLAttributes
 }
 
 export function CommentThread({
-  annotation, me, people, sendKey, title, current, onCurrentChange, lost, quote, onReply, onEdit, onDelete, onResolve, onRetry, onShow, onTone, onRemove, className, onKeyDown, ...rest
+  annotation, me, people, sendKey, title, current, onCurrentChange, lost, quote, onReply, onEdit, onDelete, onResolve, onRetry, onShow, onTone, onRemove, className, onKeyDown, ref, ...rest
 }: CommentThreadProps) {
   const words = useDocumentWords();
   const name = useId();
@@ -79,7 +80,7 @@ export function CommentThread({
   const folds = !current && !allReplies && comments.length > 3;
   const shown = folds ? [comments[0], comments[comments.length - 1]] : comments;
   return (
-    <section aria-labelledby={name} tabIndex={0} {...rest} className={cx("du-documents-thread", className)} data-active={current || undefined} data-resolved={resolved ? "" : undefined} data-tone={annotation.tone ?? "yellow"}
+    <section ref={ref} aria-labelledby={name} tabIndex={0} {...rest} className={cx("du-documents-thread", className)} data-active={current || undefined} data-resolved={resolved ? "" : undefined} data-tone={annotation.tone ?? "yellow"}
       onClick={() => { if (!current) onCurrentChange?.(id); }}
       onKeyDown={(event: KeyboardEvent<HTMLElement>) => {
         onKeyDown?.(event);
@@ -198,7 +199,7 @@ export interface MarginNote {
   locate?: () => number | undefined;
 }
 
-export interface MarginNotesProps extends HTMLAttributes<HTMLDivElement> {
+export interface MarginNotesProps extends HTMLAttributes<HTMLDivElement>, Pick<RootProps, "ref"> {
   /** 按正文先后排好。 */
   notes: readonly MarginNote[];
   /** 正文。与旁注放在同一个滚动区里，一起滚。 */
@@ -208,8 +209,9 @@ export interface MarginNotesProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 /** 正文旁的一列批注，跟着各自那一行走。 */
-export function MarginNotes({ notes, root, current, version, className, ...rest }: MarginNotesProps) {
+export function MarginNotes({ notes, root, current, version, className, ref, ...rest }: MarginNotesProps) {
   const host = useRef<HTMLDivElement>(null);
+  const outer = useMergedRef(host, ref);
   const latest = useRef({ notes, active: current });
   const order = notes.map((note) => note.id).join(" ");
   useLayoutEffect(() => { latest.current = { notes, active: current }; });
@@ -243,7 +245,7 @@ export function MarginNotes({ notes, root, current, version, className, ...rest 
     return () => { cancelAnimationFrame(frame); observer.disconnect(); };
   }, [root, order, current, version]);
   return (
-    <div ref={host} {...rest} className={cx("du-documents-margin", className)}>
+    <div ref={outer} {...rest} className={cx("du-documents-margin", className)}>
       {notes.map((note) => <div key={note.id} data-note={note.id} className="du-documents-margin-note" data-active={note.id === current || undefined}>{note.content}</div>)}
     </div>
   );
@@ -253,7 +255,7 @@ export function MarginNotes({ notes, root, current, version, className, ...rest 
 
 type CommentFilter = "open" | "resolved" | "all";
 
-export interface CommentPanelProps extends CommentHandlers, Omit<HTMLAttributes<HTMLElement>, "id"> {
+export interface CommentPanelProps extends CommentHandlers, Omit<HTMLAttributes<HTMLElement>, "id">, Pick<RootProps<HTMLElement>, "ref"> {
   annotations: readonly Annotation[];
   /** 各条现在的位置，来自 placeMarks。没给就不分“找不到原文”。 */
   places?: ReadonlyMap<string, ResolvedAnchor> | undefined;
@@ -266,7 +268,7 @@ export interface CommentPanelProps extends CommentHandlers, Omit<HTMLAttributes<
 }
 
 /** 全部批注，按正文先后排，可以只看没解决的。原文找不到的归在最后。 */
-export function CommentPanel({ annotations, places, me, people, current, onCurrentChange, highlights = true, className, onReply, onEdit, onDelete, onResolve, onRetry, onShow, onTone, onRemove, ...rest }: CommentPanelProps) {
+export function CommentPanel({ annotations, places, me, people, current, onCurrentChange, highlights = true, className, onReply, onEdit, onDelete, onResolve, onRetry, onShow, onTone, onRemove, ref, ...rest }: CommentPanelProps) {
   const words = useDocumentWords();
   const list = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState<CommentFilter>("open");
@@ -285,7 +287,7 @@ export function CommentPanel({ annotations, places, me, people, current, onCurre
     if (current) list.current?.querySelector(`[data-thread="${CSS.escape(current)}"]`)?.scrollIntoView({ block: "nearest" });
   }, [current]);
   return (
-    <section aria-label={words.comments} {...rest} className={cx("du-documents-comments", className)}>
+    <section ref={ref} aria-label={words.comments} {...rest} className={cx("du-documents-comments", className)}>
       {total > 0 && (
         <Segments size="sm" label={words.comments} value={filter} onChange={setFilter}
           options={[{ value: "open", label: words.open, count: open }, { value: "resolved", label: words.resolved, count: resolved }, { value: "all", label: words.all }]} />

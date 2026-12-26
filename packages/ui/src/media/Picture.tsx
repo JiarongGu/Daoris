@@ -1,3 +1,4 @@
+import type { RootProps } from "../foundation/utils.ts";
 import { Badge } from "../foundation/status.tsx";
 import { Icon } from "./core/icons.tsx";
 import { useState, type CSSProperties, type ReactNode } from "react";
@@ -9,7 +10,7 @@ import "./styles/base.css";
 import { Empty } from "../foundation/empty.tsx";
 import "./styles/picture.css";
 
-export interface PictureProps {
+export interface PictureProps extends RootProps<HTMLElement> {
   /** 图片地址。还在生成或还没传完时不给，画面保持等待的样子。 */
   src?: string;
   /** 看不见图时读到的话；纯装饰传空字符串。 */
@@ -39,14 +40,12 @@ export interface PictureProps {
   onOpen?: () => void;
   onLoad?: (size: { width: number; height: number }) => void;
   onFail?: () => void;
-  className?: string;
-  style?: CSSProperties;
 }
 
 /** 一张图，从等待、加载到失败重试都有样子。 */
 export function Picture({
   src, alt, width, height, ratio, fit = "cover", focus, tint, preview, progress, pendingText, caption, badge, eager,
-  onOpen, onLoad, onFail, className, style,
+  onOpen, onLoad, onFail, className, style, ref,
 }: PictureProps) {
   const words = useMediaWords();
   const [attempt, setAttempt] = useState(0);
@@ -87,7 +86,7 @@ export function Picture({
   };
 
   return (
-    <figure className={cx("du-media-picture", className)} style={style}>
+    <figure ref={ref} className={cx("du-media-picture", className)} style={style}>
       {phase === "failed" ? (
         <div {...frame}>
           <Empty icon={<Icon name="broken" size="xl" />} tone="danger" actions={<Button size="sm" onClick={() => setAttempt((old) => old + 1)}>{words.retry}</Button>} title={<>{words.pictureFailed}

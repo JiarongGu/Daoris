@@ -1,3 +1,4 @@
+import type { RootProps } from "../foundation/utils.ts";
 import { useFileWords, type FileWords } from "./words.ts";
 import { Input } from "../foundation/input.tsx";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -50,7 +51,7 @@ export interface FilePickerResult {
   overwrite: boolean;
 }
 
-export interface FilePickerProps extends Pick<PathBarProps, "onSubmitPath" | "suggest" | "onBack" | "onForward" | "onUp" | "canBack" | "canForward" | "canUp" | "separator"> {
+export interface FilePickerProps extends Pick<PathBarProps, "onSubmitPath" | "suggest" | "onBack" | "onForward" | "onUp" | "canBack" | "canForward" | "canUp" | "separator">, Pick<RootProps, "className" | "style"> {
   mode?: FilePickerMode;
   /** 弹窗是否开着。inline 时不用写。 */
   open?: boolean;
@@ -86,7 +87,6 @@ export interface FilePickerProps extends Pick<PathBarProps, "onSubmitPath" | "su
   confirmError?: string | null;
   defaultLayout?: FileLayout;
   now?: FileTime;
-  className?: string;
 }
 
 const titles = (w: FileWords): Record<FilePickerMode, string> => ({ open: w.chooseAFile, "open-many": w.chooseSomeFiles, folder: w.chooseAFolder, save: w.saveWhere });
@@ -101,13 +101,13 @@ export function FilePicker(props: FilePickerProps) {
 
   if (inline) {
     return (
-      <section aria-labelledby={id} className={cx("du-files-root du-files-picker", className)}>
+      <section style={props.style} aria-labelledby={id} className={cx("du-files-root du-files-picker", className)}>
         <Body {...props} titleId={id} title={title} />
       </section>
     );
   }
   return (
-    <dialog
+    <dialog style={props.style}
       {...modal}
       aria-labelledby={id}
       className={cx("du-files-root du-files-picker du-files-picker-modal", className)}

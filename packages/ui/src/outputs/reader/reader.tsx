@@ -2,9 +2,11 @@
   旁边的阅读区：上面是它是什么、从哪句话来，中间是内容，底下一行始终在，说清截到哪里、成没成、后面又有什么。
   做完、失败、来了新的一项都只改底下那行，不往内容上面塞东西，正在看的那一行就不会动。
 */
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type UIEvent, type WheelEvent } from "react";
 import { Button, IconButton, TextButton } from "../../foundation/button.tsx";
-import { useWidth } from "../../foundation/hooks.ts";
+import { useWidth, useMergedRef } from "../../foundation/hooks.ts";
 import { Icon } from "../../foundation/icon.tsx";
 import { Duration, Timestamp } from "../../foundation/time.tsx";
 import { Truncate } from "../../foundation/text.tsx";
@@ -25,7 +27,7 @@ import { ReaderSlot } from "./slot.ts";
 import "../styles/parts.css";
 import "../styles/reader.css";
 
-export interface OutputReaderProps {
+export interface OutputReaderProps extends RootProps<HTMLElement> {
   item: OutputItem;
   /** 现在看得见。看不见的留在原处，只是不去取内容。 */
   active?: boolean;
@@ -43,7 +45,7 @@ export interface OutputReaderProps {
 
 const upward = new Set(["ArrowUp", "PageUp", "Home", " "]);
 
-export function OutputReader({ item, active = true, onBack, steps, tight, more = [], end }: OutputReaderProps) {
+export function OutputReader({ item, active = true, onBack, steps, tight, more = [], end, className, style, ref }: OutputReaderProps) {
   const words = useWords();
   const { locale } = useSharedWords();
   const { store, handlers, all, allTurns } = useOutputParts();
@@ -69,6 +71,7 @@ export function OutputReader({ item, active = true, onBack, steps, tight, more =
 
   // 内容自己带着一排动作时，那一排放到标题右边，这里的取回、带回和复制位置就不再重复。
   const root = useRef<HTMLElement>(null), width = useWidth(root);
+  const outer = useMergedRef(root, ref);
   const [actions, setActions] = useState<HTMLElement | null>(null), [said, setSaid] = useState<HTMLElement | null>(null), [taken, setTaken] = useState(0);
   const take = useCallback(() => { setTaken((n) => n + 1); return () => setTaken((n) => n - 1); }, []);
   const most = tight || width > 0 && width < 420 ? 1 : width > 0 && width < 560 ? 3 : undefined;
@@ -91,7 +94,7 @@ export function OutputReader({ item, active = true, onBack, steps, tight, more =
   const pressed = (event: KeyboardEvent) => { if (upward.has(event.key) || !live && event.key !== "Tab" && event.key !== "Escape") hold(); };
 
   return (
-    <article ref={root} className="du-outputs-reader" data-output={item.id} data-state={item.state} aria-label={item.title} tabIndex={-1}>
+    <article style={style} ref={outer} className={cx("du-outputs-reader", className)} data-output={item.id} data-state={item.state} aria-label={item.title} tabIndex={-1}>
       <header className="du-outputs-reader-head">
         {onBack && <IconButton size="sm" icon="chevronLeft" label={words.back} onClick={onBack} />}
         <span className="du-outputs-reader-icon">{item.state === "done" ? <Icon name={iconOf(item)} size="md" /> : <OutputMark item={item} size="md" />}</span>

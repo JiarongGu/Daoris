@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { useMemo, useState } from "react";
 import type { Member, MemberHandlers, Role } from "../core/types.ts";
 import { useAccessWords } from "../settings.tsx";
@@ -8,7 +9,7 @@ import "../styles/base.css";
 import "../styles/people.css";
 
 /** 自己不能改别人时，就不给那几个回调。 */
-export interface MemberListProps extends MemberHandlers {
+export interface MemberListProps extends MemberHandlers, RootProps<HTMLElement> {
   members: readonly Member[];
   roles: readonly Role[];
   seats?: { used: number; total: number };
@@ -17,14 +18,14 @@ export interface MemberListProps extends MemberHandlers {
 }
 
 /** 组织里有谁、各是什么角色。至少留一位所有者：最后一位降不了级，也移不走。 */
-export function MemberList({ members, roles, seats, checkHandle, ...acts }: MemberListProps) {
+export function MemberList({ members, roles, seats, checkHandle, className, style, ref, ...acts }: MemberListProps) {
   const words = useAccessWords(), w = words.members, report = useReport<MemberHandlers>(acts), [query, setQuery] = useState(""), [inviting, setInviting] = useState(false), [ask, question] = useConfirm();
   const owners = useMemo(() => new Set(roles.filter((role) => role.owner).map((role) => role.id)), [roles]);
   const active = members.filter((one) => one.state === undefined || one.state === "active");
   const lastOwner = (one: Member) => owners.has(one.role) && active.filter((other) => owners.has(other.role)).length <= 1;
   const text = query.trim().toLocaleLowerCase(), shown = members.filter((one) => !text || `${one.name} ${one.handle ?? ""}`.toLocaleLowerCase().includes(text));
   return (
-    <Panel title={w.title} description={[w.count(active.length), seats && w.seats(seats.used, seats.total)].filter(Boolean).join(" · ")} actions={report.takes("onInvite") && <Button size="sm" icon="plus" onClick={() => setInviting(true)}>{w.invite}</Button>}>
+    <Panel className={className} style={style} ref={ref} title={w.title} description={[w.count(active.length), seats && w.seats(seats.used, seats.total)].filter(Boolean).join(" · ")} actions={report.takes("onInvite") && <Button size="sm" icon="plus" onClick={() => setInviting(true)}>{w.invite}</Button>}>
       {members.length > 8 && <SearchField label={w.search} value={query} onChange={setQuery} />}
       {shown.length === 0 && <Empty layout="line" title={w.none} />}
       <ul className="du-identity-list">

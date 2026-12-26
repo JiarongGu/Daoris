@@ -1,8 +1,10 @@
 /* 听写。说的话先在这里成形，采用以后才进草稿，放弃就当没说过。 */
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from "react";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { Hint } from "../../foundation/hint.tsx";
-import { useLatest, useNow } from "../../foundation/hooks.ts";
+import { useLatest, useNow, useMergedRef } from "../../foundation/hooks.ts";
 import { Icon } from "../../foundation/icon.tsx";
 import { Spinner } from "../../foundation/spinner.tsx";
 import { clockText } from "../core/format.ts";
@@ -14,7 +16,7 @@ import "../styles/chip.css";
 import "../styles/send.css";
 import "../styles/voice.css";
 
-export interface DictateButtonProps {
+export interface DictateButtonProps extends RootProps<HTMLElement> {
   onStart: () => void;
   /** 给了它就能按住说话：按下开始，松开调用它。短按仍是点一下开始。 */
   onRelease?: () => void;
@@ -24,7 +26,7 @@ export interface DictateButtonProps {
   size?: "sm" | "md";
 }
 
-export function DictateButton({ onStart, onRelease, unavailable, active, shortcut, size = "md" }: DictateButtonProps) {
+export function DictateButton({ onStart, onRelease, unavailable, active, shortcut, size = "md", className, style, ref }: DictateButtonProps) {
   const words = usePromptWords();
   const start = useLatest(onStart), release = useLatest(onRelease);
   /** 这一次是按住，松开以后跟着来的点击不算。 */
@@ -46,7 +48,7 @@ export function DictateButton({ onStart, onRelease, unavailable, active, shortcu
     window.addEventListener("pointercancel", done);
   };
   return (
-    <Hint content={unavailable ?? (onRelease ? `${words.voice.dictate}，${words.voice.hold}` : words.voice.dictate)} shortcut={unavailable ? undefined : shortcut}>
+    <Hint className={className} style={style} ref={ref} content={unavailable ?? (onRelease ? `${words.voice.dictate}，${words.voice.hold}` : words.voice.dictate)} shortcut={unavailable ? undefined : shortcut}>
       <button type="button" className="du-prompt-chip du-prompt-chip-bare" data-size={size} aria-label={words.voice.dictate} aria-pressed={active} aria-disabled={unavailable ? true : undefined}
         onPointerDown={down} onContextMenu={event => { if (held.current) event.preventDefault(); }}
         onClick={() => { if (!unavailable && !held.current) onStart(); held.current = false; }}>
@@ -56,7 +58,7 @@ export function DictateButton({ onStart, onRelease, unavailable, active, shortcu
   );
 }
 
-export interface DictationPanelProps {
+export interface DictationPanelProps extends RootProps {
   state: VoiceState;
   levels?: LevelSource;
   /** 采用：把已定的字交出来。还在听时如果给了 onFinish，会改为调用它。 */
@@ -72,12 +74,13 @@ export interface DictationPanelProps {
 }
 
 /** 听写时占住输入框里文字的位置。 */
-export function DictationPanel({ state, levels, onAccept, onDiscard, onPause, onResume, onFinish, onRetry, autoFocus = true }: DictationPanelProps) {
+export function DictationPanel({ state, levels, onAccept, onDiscard, onPause, onResume, onFinish, onRetry, autoFocus = true, className, style, ref }: DictationPanelProps) {
   const words = usePromptWords();
   const { phase, text, partial, error, problemText } = state;
   const live = phase === "listening";
   const now = useNow(state.since === undefined ? 0 : 250);
   const root = useRef<HTMLDivElement>(null);
+  const outer = useMergedRef(root, ref);
   const script = useRef<HTMLDivElement>(null);
   const waiting = phase === "asking" || phase === "connecting" || phase === "finishing" || phase === "reconnecting";
   const all = joinSpeech(text, partial);
@@ -96,7 +99,7 @@ export function DictationPanel({ state, levels, onAccept, onDiscard, onPause, on
     else if (event.key === " " && event.target === root.current) { event.preventDefault(); if (live) onPause?.(); else if (phase === "paused") onResume?.(); }
   };
   return (
-    <div ref={root} role="group" tabIndex={-1} aria-label={words.voice.dictate} className="du-prompt-dictation" data-phase={phase} onKeyDown={keys}>
+    <div style={style} ref={outer} role="group" tabIndex={-1} aria-label={words.voice.dictate} className={cx("du-prompt-dictation", className)} data-phase={phase} onKeyDown={keys}>
       <div ref={script} className="du-prompt-dictation-text" aria-live="polite">
         {all ? <><span>{text}</span>{partial && <span data-partial="">{joinSpeech(text, partial).slice(text.length)}</span>}</> : phase === "failed" ? null : <span data-partial="">{live ? words.voice.listening : words.voice.phases[phase]}</span>}
         {phase === "failed" && <p role="alert"><Icon name="alert" size="md" />{problemText ?? words.voice.problems[error ?? "other"]}</p>}

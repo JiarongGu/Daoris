@@ -1,9 +1,10 @@
+import type { RootProps } from "../foundation/utils.ts";
 import { useFileWords } from "./words.ts";
 import { useMemo, useState, type DragEvent } from "react";
 import { announce } from "../foundation/announce.ts";
 import { Icon, type IconSource } from "../foundation/icon.tsx";
 import { useControlled } from "../foundation/hooks.ts";
-import { Tree, type TreeDrops } from "../navigation/collections/Tree.tsx";
+import { Tree, type TreeDrops, type TreeHandle } from "../navigation/collections/Tree.tsx";
 import type { TreeNode } from "../navigation/collections/tree-model.ts";
 import type { MenuEntryList } from "../navigation/overlay/Menu.tsx";
 import { beginFileDrag, isOutsideDrag, readFileDrag, readOutsideFiles, setFileDragImage, wantsCopy, type FileDrag } from "./drag.ts";
@@ -25,7 +26,7 @@ export interface FolderNode {
   lockedReason?: string;
 }
 
-export interface FolderTreeProps {
+export interface FolderTreeProps extends RootProps<TreeHandle> {
   nodes: readonly FolderNode[];
   label: string;
   selected?: string | null;
@@ -49,14 +50,13 @@ export interface FolderTreeProps {
 
   /** 里面叫 rename、又没写 onSelect 的一条，就在这一行改名。 */
   menu?: (node: FolderNode) => MenuEntryList;
-  className?: string;
 }
 
 const draft = "\0draft";
 const nowhere: readonly string[] = [];
 
 /** 文件夹的目录树：导航的 Tree，加上文件夹的图标、名字规矩，和与文件格之间的拖放。 */
-export function FolderTree({ nodes, label, selected = null, onSelect, open: heldExpanded, defaultOpen = nowhere, onOpenChange, loadChildren, onRename, creatingIn, onCreate, onCreateCancel, onMove, canDrop, onReceive, menu, className }: FolderTreeProps) {
+export function FolderTree({ nodes, label, selected = null, onSelect, open: heldExpanded, defaultOpen = nowhere, onOpenChange, loadChildren, onRename, creatingIn, onCreate, onCreateCancel, onMove, canDrop, onReceive, menu, className, style, ref }: FolderTreeProps) {
   const w = useFileWords();
   const [expanded, setExpanded] = useControlled<readonly string[]>(heldExpanded, defaultOpen, (ids) => onOpenChange?.([...ids]));
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -111,7 +111,7 @@ export function FolderTree({ nodes, label, selected = null, onSelect, open: held
   };
 
   return (
-    <Tree<FolderNode> label={label} nodes={shown} className={className} toggleOnPress={false} drops={drops}
+    <Tree<FolderNode> style={style} ref={ref} label={label} nodes={shown} className={className} toggleOnPress={false} drops={drops}
       open={creatingIn ? [...new Set([...expanded, creatingIn])] : expanded} onOpenChange={setExpanded}
       selected={selected === null ? [] : [selected]} onSelectedChange={([id]) => { const folder = id === undefined ? undefined : parents.get(id)?.level.find((node) => node.id === id); if (folder) onSelect(folder); }}
       onOpen={() => undefined /* 回车就是选中 */}

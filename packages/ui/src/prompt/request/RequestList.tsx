@@ -4,9 +4,9 @@
 */
 import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { ParticipantMark } from "../../conversation/parts/person.tsx";
-import { useControlled, useNow } from "../../foundation/hooks.ts";
+import { useControlled, useNow, useMergedRef } from "../../foundation/hooks.ts";
 import { Counter } from "../../foundation/status.tsx";
-import { isComposing } from "../../foundation/utils.ts";
+import { isComposing, type RootProps, cx } from "../../foundation/utils.ts";
 import { agoText, clockText, timeOf } from "../core/format.ts";
 import type { Moment, Participant } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
@@ -30,7 +30,7 @@ export interface RequestItem {
   writes?: boolean | undefined;
 }
 
-export interface RequestListProps {
+export interface RequestListProps extends RootProps<HTMLElement> {
   items: readonly RequestItem[];
   title?: string;
   openId?: string;
@@ -48,9 +48,10 @@ export function nextRequest(ids: readonly string[], open: string | undefined, be
   return before.slice(at + 1).find(id => ids.includes(id)) ?? before.slice(0, Math.max(at, 0)).findLast(id => ids.includes(id)) ?? ids[0];
 }
 
-export function RequestList({ items, title, openId, onOpenChange, onEmpty, children }: RequestListProps) {
+export function RequestList({ items, title, openId, onOpenChange, onEmpty, children, className, style, ref }: RequestListProps) {
   const words = usePromptWords();
   const root = useRef<HTMLElement>(null);
+  const outer = useMergedRef(root, ref);
   const ids = items.map(item => item.id);
   const [open, setOpen] = useControlled<string | undefined>(openId, ids[0], onOpenChange);
   const before = useRef<readonly string[]>(ids);
@@ -95,7 +96,7 @@ export function RequestList({ items, title, openId, onOpenChange, onEmpty, child
     );
   };
   return (
-    <section ref={root} className="du-prompt-requests" aria-label={title ?? words.request.list} onKeyDown={keyed}
+    <section style={style} ref={outer} className={cx("du-prompt-requests", className)} aria-label={title ?? words.request.list} onKeyDown={keyed}
       onFocus={() => { inside.current = true; }} onBlur={event => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) inside.current = false; }}>
       <header><h2>{title ?? words.request.list}</h2><Counter value={items.length} tone="accent" />{items.length > 1 && <small>{words.request.turn}</small>}</header>
       <ol>{items.map(item => <li key={item.id} data-id={item.id} data-open={item.id === shown || undefined}>{item.id === shown ? children(item) : line(item)}</li>)}</ol>

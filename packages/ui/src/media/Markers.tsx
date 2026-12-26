@@ -1,7 +1,8 @@
+import type { RootProps } from "../foundation/utils.ts";
 import { UndoNotice } from "../foundation/toast.tsx";
 import { InlineField } from "../forms/inputs/Inline.tsx";
 import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
-import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Icon } from "./core/icons.tsx";
 import { IconButton } from "../foundation/button.tsx";
 import { idleDeck, useDeckPick, type MediaDeck } from "./core/deck.ts";
@@ -14,7 +15,7 @@ import "./styles/markers.css";
 import { Empty } from "../foundation/empty.tsx";
 import "./styles/wave.css";
 
-export interface MarkerListProps {
+export interface MarkerListProps extends RootProps<HTMLElement> {
   markers: readonly Marker[];
   deck?: MediaDeck;
   /** 没有播放机时给当前秒数。 */
@@ -26,8 +27,6 @@ export interface MarkerListProps {
   author?: string;
   empty?: ReactNode;
   label?: string;
-  className?: string;
-  style?: CSSProperties;
 }
 
 const tones: MarkerTone[] = ["accent", "warning", "success", "info", "danger", "neutral"];
@@ -40,7 +39,7 @@ function freshId(markers: readonly Marker[]): string {
 }
 
 /** 在时间轴上留话。写在当前位置，点一条跳过去；删错了可以撤销。 */
-export function MarkerList({ markers, deck, time = 0, onSeek, onChange, author, empty, label, className, style }: MarkerListProps) {
+export function MarkerList({ markers, deck, time = 0, onSeek, onChange, author, empty, label, className, style, ref }: MarkerListProps) {
   const words = useMediaWords();
   const sorted = useMemo(() => [...markers].sort((a, b) => a.time - b.time), [markers]);
   const tenth = useDeckPick(deck ?? idleDeck, (now) => Math.floor((deck ? now : time) * 10 + 1e-6)) / 10;
@@ -73,7 +72,7 @@ export function MarkerList({ markers, deck, time = 0, onSeek, onChange, author, 
   };
 
   return (
-    <section className={cx("du-media-markers", className)} style={style} aria-label={label ?? words.markers}>
+    <section ref={ref} className={cx("du-media-markers", className)} style={style} aria-label={label ?? words.markers}>
       {onChange && (
         <div className="du-media-marker-new">
           <span aria-hidden="true">{formatTime(held ?? tenth, { digits: 1 })}</span>

@@ -1,4 +1,5 @@
 // A whole conversation: its head, the flow, the place to write at its foot and what stands beside it. Each part is given; this only arranges them.
+import type { RootProps } from "../foundation/utils.ts";
 import { InlineField } from "../forms/inputs/Inline.tsx";
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { IconButton } from "../foundation/button.tsx";
@@ -19,7 +20,7 @@ import type { MenuEntryList } from "../navigation/overlay/Menu.tsx";
 import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
 import "./conversation.css";
 
-export interface ConversationHeaderProps {
+export interface ConversationHeaderProps extends RootProps<HTMLElement> {
   title: string;
   /** 标题下面的一行小字，例如项目或文件夹。 */
   description?: ReactNode;
@@ -36,11 +37,11 @@ export interface ConversationHeaderProps {
   size?: ConversationSize;
 }
 
-export function ConversationHeader({ title, description, people = [], state, onRename, onBack, menu = [], children, size }: ConversationHeaderProps) {
+export function ConversationHeader({ title, description, people = [], state, onRename, onBack, menu = [], children, size, className, style, ref }: ConversationHeaderProps) {
   const words = useWords(), scale = useSize(size), say = words.header, [naming, setNaming] = useState(false), name = useRef<HTMLButtonElement>(null), back = useRef(false), shown = title || say.untitled, mark = state === "idle" || state === "done" ? undefined : state;
   useEffect(() => { if (!naming && back.current) { back.current = false; name.current?.focus(); } }, [naming]);
   const entries: MenuEntryList = [...onRename ? [{ id: "rename", label: say.rename, icon: "edit" as const, shortcut: "F2", onSelect: () => setNaming(true) }] : [], ...menu];
-  return <header className="du-conversation du-conversation-header" data-size={scale} onKeyDown={event => { if (event.key === "F2" && onRename && !naming) { event.preventDefault(); setNaming(true); } }}>
+  return <header style={style} ref={ref} className={cx("du-conversation du-conversation-header", className)} data-size={scale} onKeyDown={event => { if (event.key === "F2" && onRename && !naming) { event.preventDefault(); setNaming(true); } }}>
     {onBack && <IconButton size="sm" icon="chevronLeft" label={words.back} onClick={onBack} />}
     {people.length > 0 && <span className="du-conversation-header-people">{people.length > 1 ? <ParticipantStack people={people} most={3} size="sm" /> : <ParticipantMark who={people[0]!} size="md" label />}</span>}
     <div className="du-conversation-header-words" data-marked={mark !== undefined && !naming || undefined}>
@@ -52,7 +53,7 @@ export function ConversationHeader({ title, description, people = [], state, onR
   </header>;
 }
 
-export interface ConversationOutlineProps { flow: RefObject<ConversationFlowHandle | null>; entries: ConversationEntry[]; /** 至少有几个提问才显示。 */ from?: number; most?: number }
+export interface ConversationOutlineProps extends RootProps<HTMLElement> { flow: RefObject<ConversationFlowHandle | null>; entries: ConversationEntry[]; /** 至少有几个提问才显示。 */ from?: number; most?: number }
 
 /** 这么多节的回答，只问了一次也值得给一条目录。 */
 const parted = 3;
@@ -61,7 +62,7 @@ const parted = 3;
 interface Mark { key: string; id: string; text: string; late?: boolean; under?: boolean }
 
 /** 问过的话，在右边缘排成一列短线，移上去展开成文字。有事等人决定的那一问颜色不同。回信晚到、隔了别的提问才写出来的回答，列在它自己那一问下面。正在看的那一答分了几节时，各节也列在它下面。 */
-export function ConversationOutline({ flow, entries, from = 3, most = 40 }: ConversationOutlineProps) {
+export function ConversationOutline({ flow, entries, from = 3, most = 40, className, style, ref }: ConversationOutlineProps) {
   const words = useWords(), say = useReadingWords(), [at, setAt] = useState<string>(), [part, setPart] = useState<string>(), list = useRef<HTMLUListElement>(null), aimed = useRef<{ at: string; part?: string }>(undefined);
   const { marks, stops } = useMemo(() => {
     const asks = entries.filter(asked).slice(-most), replied = repliedIn(entries), order = new Map(entries.map(({ id }, n) => [id, n])), names = asks.map(({ id }) => stretchOf(entries, id));
@@ -116,13 +117,13 @@ export function ConversationOutline({ flow, entries, from = 3, most = 40 }: Conv
     const presses = [...list.current?.querySelectorAll<HTMLButtonElement>("button") ?? []], to = stride(event.key, presses.indexOf(document.activeElement as HTMLButtonElement), presses.length);
     if (to !== undefined) { event.preventDefault(); presses[to]?.focus(); }
   };
-  return <nav className="du-conversation-outline" aria-label={words.flow.outline}><ul ref={list} onKeyDown={move}>{marks.map(mark => <Fragment key={mark.key}><li data-late={mark.late}>
+  return <nav style={style} ref={ref} className={cx("du-conversation-outline", className)} aria-label={words.flow.outline}><ul ref={list} onKeyDown={move}>{marks.map(mark => <Fragment key={mark.key}><li data-late={mark.late}>
     <button type="button" tabIndex={mark.key === stop ? 0 : -1} aria-current={mark === current && !within ? "location" : undefined} data-within={mark === current && within !== undefined || undefined} data-waits={mark.id === waits || undefined} title={mark.id === waits ? words.states["needs-you"] : undefined} onClick={() => toMark(mark)}><span>{mark.text}</span><i /></button></li>
     {mark === current && sections.map(one => { const name = nameOf(one); return <li key={name} data-section><button type="button" tabIndex={name === stop ? 0 : -1} aria-current={name === within ? "location" : undefined} onClick={() => go(one)}><span>{one.text}</span><i /></button></li>; })}</Fragment>)}</ul></nav>;
 }
 const nameOf = ({ entry, n }: { entry: string; n: number }) => `${entry}/${n}`;
 
-export interface ConversationProps {
+export interface ConversationProps extends RootProps {
   header?: ReactNode;
   /** 会话流。 */
   children: ReactNode;
@@ -135,10 +136,9 @@ export interface ConversationProps {
   asideOpen?: boolean;
   onAsideClose?: () => void;
   size?: ConversationSize;
-  className?: string;
 }
 
-export function Conversation({ header, children, dock, aside, asideLabel, asideOpen, onAsideClose, size, className }: ConversationProps) {
+export function Conversation({ header, children, dock, aside, asideLabel, asideOpen, onAsideClose, size, className, style, ref }: ConversationProps) {
   const words = useWords(), scale = useSize(size), side = useRef<HTMLElement>(null), from = useRef<HTMLElement>(null), shown = !!aside && !!asideOpen;
   // Laid over the flow it is a place of its own: it takes the focus and gives it back. Beside the flow it does neither.
   useEffect(() => {
@@ -148,7 +148,7 @@ export function Conversation({ header, children, dock, aside, asideLabel, asideO
     node.focus({ preventScroll: true });
     return () => { if (from.current?.isConnected) from.current.focus({ preventScroll: true }); };
   }, [shown]);
-  return <div className={cx("du-conversation du-conversation-whole", className)} data-size={scale} data-aside={shown || undefined}>
+  return <div style={style} ref={ref} className={cx("du-conversation du-conversation-whole", className)} data-size={scale} data-aside={shown || undefined}>
     <div className="du-conversation-main">{header}<div className="du-conversation-room">{children}</div>{dock && <div className="du-conversation-dock"><div>{dock}</div></div>}</div>
     {shown && <><button type="button" className="du-conversation-scrim" tabIndex={-1} aria-label={words.close} onClick={onAsideClose} />
       <aside ref={side} tabIndex={-1} aria-label={asideLabel} onKeyDown={event => { if (event.key === "Escape" && onAsideClose && !event.defaultPrevented) { event.stopPropagation(); onAsideClose(); } }}>

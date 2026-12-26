@@ -1,3 +1,4 @@
+import type { RootProps } from "../foundation/utils.ts";
 import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
 import type { KeyboardEvent } from "react";
 import { Button, IconButton, type ButtonSize, type ButtonVariant } from "../foundation/button.tsx";
@@ -19,35 +20,35 @@ export interface DeckPartProps {
   disabled?: boolean;
 }
 
-export function PlayButton({ deck, size = "md", disabled, variant = "solid" }: DeckPartProps & { variant?: ButtonVariant }) {
+export function PlayButton({ deck, size = "md", disabled, variant = "solid", className, style, ref }: DeckPartProps & { variant?: ButtonVariant } & RootProps<HTMLButtonElement>) {
   const words = useMediaWords();
   const { playing, ended } = useDeckState(deck);
   const label = playing ? words.pause : ended ? words.replay : words.play;
-  return <IconButton round size={size} variant={variant} icon={playing ? "pause" : ended ? "rotateLeft" : "play"} label={label} shortcut="K" disabled={disabled} onClick={deck.toggle} />;
+  return <IconButton className={className} style={style} ref={ref} round size={size} variant={variant} icon={playing ? "pause" : ended ? "rotateLeft" : "play"} label={label} shortcut="K" disabled={disabled} onClick={deck.toggle} />;
 }
 
-export interface SkipButtonProps extends DeckPartProps {
+export interface SkipButtonProps extends DeckPartProps, RootProps<HTMLButtonElement> {
   /** 负数是后退。 */
   seconds: number;
 }
 
-export function SkipButton({ deck, seconds, size = "md", disabled }: SkipButtonProps) {
+export function SkipButton({ deck, seconds, size = "md", disabled, className, style, ref }: SkipButtonProps) {
   const words = useMediaWords();
   const { ready, live } = useDeckState(deck);
   const back = seconds < 0;
   return (
-    <IconButton size={size} icon={<SkipIcon seconds={seconds} size={size === "sm" ? 18 : 21} />} label={back ? words.back(-seconds) : words.forward(seconds)}
-      shortcut={Math.abs(seconds) === 10 ? (back ? "J" : "L") : undefined} className="du-media-skip" disabled={disabled || !ready || live} onClick={() => deck.skip(seconds)} />
+    <IconButton style={style} ref={ref} size={size} icon={<SkipIcon seconds={seconds} size={size === "sm" ? 18 : 21} />} label={back ? words.back(-seconds) : words.forward(seconds)}
+      shortcut={Math.abs(seconds) === 10 ? (back ? "J" : "L") : undefined} className={cx("du-media-skip", className)} disabled={disabled || !ready || live} onClick={() => deck.skip(seconds)} />
   );
 }
 
 /** 静音按钮和音量滑块。窄的时候滑块收起，只留按钮。 */
-export function VolumeControl({ deck, size = "md", disabled }: DeckPartProps) {
+export function VolumeControl({ deck, size = "md", disabled, className, style, ref }: DeckPartProps & RootProps<HTMLSpanElement>) {
   const words = useMediaWords();
   const { volume, muted } = useDeckState(deck);
   const level = muted ? 0 : volume;
   return (
-    <span className="du-media-volume">
+    <span style={style} ref={ref} className={cx("du-media-volume", className)}>
       <IconButton size={size} icon={level === 0 ? "speakerOff" : level < 0.5 ? "speakerLow" : "speaker"} label={muted ? words.unmute : words.mute} shortcut="M" disabled={disabled} onClick={() => deck.setMuted(!muted)} />
       <Range label={words.volume} value={level} text={`${Math.round(level * 100)}%`} disabled={disabled} onChange={deck.setVolume} />
     </span>
@@ -56,11 +57,11 @@ export function VolumeControl({ deck, size = "md", disabled }: DeckPartProps) {
 
 export const defaultRates: readonly number[] = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
-export function RateMenu({ deck, size = "md", disabled, rates = defaultRates }: DeckPartProps & { rates?: readonly number[] }) {
+export function RateMenu({ deck, size = "md", disabled, rates = defaultRates, className }: DeckPartProps & { rates?: readonly number[] } & Pick<RootProps, "className">) {
   const words = useMediaWords();
   const { rate } = useDeckState(deck);
   return (
-    <MenuButton label={words.rate} size={size} variant="ghost" end={false} side="top" align="center" disabled={disabled} tone={rate === 1 ? undefined : "accent"} entries={[{
+    <MenuButton className={className} label={words.rate} size={size} variant="ghost" end={false} side="top" align="center" disabled={disabled} tone={rate === 1 ? undefined : "accent"} entries={[{
       type: "choice",
       id: "rate",
       label: words.rate,
@@ -73,7 +74,7 @@ export function RateMenu({ deck, size = "md", disabled, rates = defaultRates }: 
   );
 }
 
-export interface TimeReadoutProps {
+export interface TimeReadoutProps extends RootProps<HTMLSpanElement> {
   deck: MediaDeck;
   /** 文件还没读到总长时先用这个。 */
   duration?: number;
@@ -82,18 +83,18 @@ export interface TimeReadoutProps {
 }
 
 /** 时间读数，每秒更新一次。数字等宽，走动时不抖。 */
-export function TimeReadout({ deck, duration = 0, show = "both" }: TimeReadoutProps) {
+export function TimeReadout({ deck, duration = 0, show = "both", className, style, ref }: TimeReadoutProps) {
   const words = useMediaWords();
   const state = useDeckState(deck);
   const second = useDeckPick(deck, Math.floor);
   const total = state.duration || duration;
   const hours = total >= 3600;
-  if (state.live) return <span className="du-media-readout" data-live="">{words.live}</span>;
+  if (state.live) return <span style={style} ref={ref} className={cx("du-media-readout", className)} data-live="">{words.live}</span>;
   if (show === "left") {
     // 剩余向上取整，最后一秒不显示成 0
-    return <span className="du-media-readout">{second ? "−" : ""}{formatTime(second ? Math.ceil(total - second) : total, { hours })}</span>;
+    return <span style={style} ref={ref} className={cx("du-media-readout", className)}>{second ? "−" : ""}{formatTime(second ? Math.ceil(total - second) : total, { hours })}</span>;
   }
-  return <span className="du-media-readout"><span>{formatTime(second, { hours })}</span><span aria-hidden="true">/</span><span>{formatTime(total, { hours })}</span></span>;
+  return <span style={style} ref={ref} className={cx("du-media-readout", className)}><span>{formatTime(second, { hours })}</span><span aria-hidden="true">/</span><span>{formatTime(total, { hours })}</span></span>;
 }
 
 export interface DeckKeyActions {

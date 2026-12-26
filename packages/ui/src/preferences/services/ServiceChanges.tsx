@@ -1,3 +1,5 @@
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useMemo, useState, type ReactNode } from "react";
 import { Button, ToggleButton } from "../../foundation/button.tsx";
 import { dateFormat, toTime, type Moment } from "../../foundation/format.ts";
@@ -40,7 +42,7 @@ function describe(words: ServiceWords, change: ServiceChange): { title: ReactNod
   }
 }
 
-export interface ServiceChangesProps {
+export interface ServiceChangesProps extends RootProps<HTMLElement> {
   /** 宿主比出来的变化，也可以并进运行记录里的事。先后不限。 */
   changes: readonly ServiceChange[];
   since?: Moment;
@@ -53,7 +55,7 @@ export interface ServiceChangesProps {
 }
 
 /** 从起点以来看到的变化，新的在上。停住之后新来的只计数，正在读的一行不会被推走。 */
-export function ServiceChanges({ changes, since = 0, onMark, plugin, onLocate, initial = 30 }: ServiceChangesProps) {
+export function ServiceChanges({ changes, since = 0, onMark, plugin, onLocate, initial = 30, className, style, ref }: ServiceChangesProps) {
   const words = useServiceWords(), { locale } = useWords();
   const [held, hold] = useState<readonly ServiceChange[]>(), [only, setOnly] = useState(true), [all, setAll] = useState(false);
   const fresh = useMemo(() => { const known = new Set(held?.map(({ id }) => id)); return held ? changes.filter(({ id }) => !known.has(id)).length : 0; }, [held, changes]);
@@ -62,7 +64,7 @@ export function ServiceChanges({ changes, since = 0, onMark, plugin, onLocate, i
     return [arrangeChanges(mine.filter(({ at }) => toTime(at) >= from)), arrangeChanges(mine.filter(({ at }) => toTime(at) < from))];
   }, [held, changes, only, plugin, since]);
   const lines = [...recent, ...older], shown = all ? lines : recent.slice(0, initial);
-  return <section className="du-preferences-changes" aria-label={words.changes}>
+  return <section style={style} ref={ref} className={cx("du-preferences-changes", className)} aria-label={words.changes}>
     <header>
       <div><h3>{words.changes}</h3><p>{words.changesNote}{toTime(since) > 0 && ` ${words.since} ${clock(since, locale)}`}</p></div>
       <div className="du-preferences-changes-actions">

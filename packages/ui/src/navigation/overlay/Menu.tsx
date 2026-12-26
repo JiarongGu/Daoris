@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import {
   createContext, useContext, useEffect, useId, useMemo, useRef, useState,
   type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode, type RefObject,
@@ -178,7 +179,7 @@ export function Menu({ trigger, open: held, defaultOpen = false, onOpenChange, l
 /** Where a menu opens: beside an element or a box, or at a point. */
 export type MenuPlace = Box | Element | { x: number; y: number };
 
-export interface MenuAtProps {
+export interface MenuAtProps extends Pick<RootProps, "className"> {
   /** Null keeps it closed. */
   at: MenuPlace | null;
   onClose: (reason: DismissReason) => void;
@@ -193,7 +194,7 @@ export interface MenuAtProps {
 }
 
 /** A menu at a place, held by the caller. One of these serves a list of a thousand rows. */
-export function MenuAt({ at, onClose, label, keyed, from, align = "start", size, children, entries }: MenuAtProps) {
+export function MenuAt({ at, onClose, label, keyed, from, align = "start", size, children, entries, className }: MenuAtProps) {
   const own = useSize(size), panel = useRef<HTMLDivElement>(null);
   const kept = useRef({ at, children, entries });
   // What it showed stays while it goes.
@@ -208,7 +209,7 @@ export function MenuAt({ at, onClose, label, keyed, from, align = "start", size,
     window.addEventListener("resize", gone);
     return () => { window.removeEventListener("scroll", scrolled, { capture: true }); window.removeEventListener("resize", gone); };
   }, [at, gone]);
-  return <MenuPanel open={!!at} close={onClose} root={onClose} entering={keyed ? "first" : "panel"} anchor={() => { const to = kept.current.at; return to && !("getBoundingClientRect" in to) && !("width" in to) ? { ...to, width: 0, height: 0 } : to; }} from={from} panel={panel} label={label}
+  return <MenuPanel className={className} open={!!at} close={onClose} root={onClose} entering={keyed ? "first" : "panel"} anchor={() => { const to = kept.current.at; return to && !("getBoundingClientRect" in to) && !("width" in to) ? { ...to, width: 0, height: 0 } : to; }} from={from} panel={panel} label={label}
     side="bottom" align={align} gap={point ? 2 : 6} offset={point ? 2 : 0} size={own}>
     {current.entries ? <MenuEntries entries={current.entries} /> : current.children}
   </MenuPanel>;
@@ -251,7 +252,7 @@ export function ContextMenu({ label, size, disabled, onOpenChange, menu, entries
   </>;
 }
 
-export interface MenuItemProps {
+export interface MenuItemProps extends Pick<RootProps, "className" | "style"> {
   children: ReactNode;
   icon?: IconLike;
   description?: ReactNode;
@@ -265,7 +266,6 @@ export interface MenuItemProps {
   /** Keep the menu open after it is chosen. Preventing the default in `onSelect` does the same. */
   keepOpen?: boolean;
   onSelect?: (event: MouseEvent) => void;
-  className?: string;
 }
 
 function useItem(off: boolean | undefined, reason?: string) {
@@ -301,7 +301,7 @@ const Body = ({ mark, icon, children, description, end }: { mark?: ReactNode; ic
   {end && <span className="du-navigation-menu-trailing">{end}</span>}
 </>;
 
-export function MenuItem({ children, icon, description, shortcut, end, danger, disabledReason, disabled = !!disabledReason, href, keepOpen, onSelect, className }: MenuItemProps) {
+export function MenuItem({ children, icon, description, shortcut, end, danger, disabledReason, disabled = !!disabledReason, href, keepOpen, onSelect, className, style }: MenuItemProps) {
   const { level, pointer } = useItem(disabled, disabledReason);
   const shared = {
     ...pointer, role: "menuitem", tabIndex: -1, "data-du-nav-item": "", "data-danger": danger ? "" : undefined, "aria-disabled": disabled || undefined, "data-reason": disabledReason ? "" : undefined,
@@ -313,17 +313,17 @@ export function MenuItem({ children, icon, description, shortcut, end, danger, d
     },
   };
   const body = <Body icon={icon} description={disabledReason ?? description} end={end ?? (shortcut && <Shortcut keys={shortcut} plain />)}>{children}</Body>;
-  return href ? <a {...shared} href={disabled ? undefined : href}>{body}</a> : <button type="button" {...shared}>{body}</button>;
+  return href ? <a style={style} {...shared} href={disabled ? undefined : href}>{body}</a> : <button style={style} type="button" {...shared}>{body}</button>;
 }
 
-export interface MenuCheckItemProps extends Omit<MenuItemProps, "onSelect" | "href" | "danger"> {
+export interface MenuCheckItemProps extends Omit<MenuItemProps, "onSelect" | "href" | "danger">, Pick<RootProps<HTMLButtonElement>, "style" | "ref"> {
   checked: boolean | "mixed";
   onChange?: (checked: boolean) => void;
 }
 
-export function MenuCheckItem({ checked, onChange: onCheckedChange, children, icon, description, shortcut, end, disabledReason, disabled = !!disabledReason, keepOpen, className }: MenuCheckItemProps) {
+export function MenuCheckItem({ checked, onChange: onCheckedChange, children, icon, description, shortcut, end, disabledReason, disabled = !!disabledReason, keepOpen, className, style, ref }: MenuCheckItemProps) {
   const { level, pointer } = useItem(disabled, disabledReason);
-  return <button type="button" {...pointer} role="menuitemcheckbox" tabIndex={-1} data-du-nav-item="" aria-checked={checked} aria-disabled={disabled || undefined} data-reason={disabledReason ? "" : undefined}
+  return <button style={style} ref={ref} type="button" {...pointer} role="menuitemcheckbox" tabIndex={-1} data-du-nav-item="" aria-checked={checked} aria-disabled={disabled || undefined} data-reason={disabledReason ? "" : undefined}
     className={cx("du-navigation-menu-item", className)}
     onClick={() => { if (disabled) return; onCheckedChange?.(checked !== true); if (!keepOpen) level.close("select"); }}>
     <Body mark={checked === "mixed" ? <Icon name="minus" /> : checked && <Icon name="check" />} icon={icon} description={disabledReason ?? description}
@@ -343,11 +343,11 @@ export function MenuRadioGroup({ label, value, onChange, children }: MenuRadioGr
   </Choice>;
 }
 
-export interface MenuRadioItemProps extends Omit<MenuItemProps, "onSelect" | "href" | "danger"> { value: string }
+export interface MenuRadioItemProps extends Omit<MenuItemProps, "onSelect" | "href" | "danger">, Pick<RootProps<HTMLButtonElement>, "style" | "ref"> { value: string }
 
-export function MenuRadioItem({ value, children, icon, description, shortcut, end, disabledReason, disabled = !!disabledReason, keepOpen, className }: MenuRadioItemProps) {
+export function MenuRadioItem({ value, children, icon, description, shortcut, end, disabledReason, disabled = !!disabledReason, keepOpen, className, style, ref }: MenuRadioItemProps) {
   const { level, pointer } = useItem(disabled, disabledReason), group = useContext(Choice), on = group.value === value;
-  return <button type="button" {...pointer} role="menuitemradio" tabIndex={-1} data-du-nav-item="" data-current={on ? "" : undefined} aria-checked={on} aria-disabled={disabled || undefined} data-reason={disabledReason ? "" : undefined}
+  return <button style={style} ref={ref} type="button" {...pointer} role="menuitemradio" tabIndex={-1} data-du-nav-item="" data-current={on ? "" : undefined} aria-checked={on} aria-disabled={disabled || undefined} data-reason={disabledReason ? "" : undefined}
     className={cx("du-navigation-menu-item", className)} onClick={() => { if (disabled) return; group.choose(value); if (!keepOpen) level.close("select"); }}>
     <Body mark={on && <Icon name="check" />} icon={icon} description={disabledReason ?? description} end={end ?? (shortcut && <Shortcut keys={shortcut} plain />)}>{children}</Body>
   </button>;
@@ -355,9 +355,9 @@ export function MenuRadioItem({ value, children, icon, description, shortcut, en
 
 export const MenuSeparator = () => <div role="separator" className="du-navigation-menu-separator" />;
 
-export function MenuSection({ label, children }: { label: ReactNode; children: ReactNode }) {
+export function MenuSection({ label, children, className, style, ref }: { label: ReactNode; children: ReactNode } & RootProps) {
   const id = useId();
-  return <div role="group" aria-labelledby={id}><div id={id} className="du-navigation-menu-label">{label}</div>{children}</div>;
+  return <div className={className} style={style} ref={ref} role="group" aria-labelledby={id}><div id={id} className="du-navigation-menu-label">{label}</div>{children}</div>;
 }
 
 export interface MenuSubProps { label: ReactNode; icon?: IconLike; description?: ReactNode; disabled?: boolean; children?: ReactNode; entries?: MenuEntryList }

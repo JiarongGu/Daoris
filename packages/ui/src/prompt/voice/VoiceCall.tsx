@@ -1,9 +1,9 @@
 /* 语音通话。bar 接在输入栏上，stage 占一整块。画面只反映应用报来的状态。 */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Button } from "../../foundation/button.tsx";
-import { useNow } from "../../foundation/hooks.ts";
+import { useNow, useMergedRef } from "../../foundation/hooks.ts";
 import { Icon } from "../../foundation/icon.tsx";
-import { cx } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import { clockText } from "../core/format.ts";
 import { OptionPicker } from "../pickers/PlacePicker.tsx";
 import type { LevelSource, VoiceDevice, VoiceState } from "../types.ts";
@@ -12,7 +12,7 @@ import { voiceSpent } from "./state.ts";
 import { Waveform } from "./Waveform.tsx";
 import "../styles/voice.css";
 
-export interface VoiceCallProps {
+export interface VoiceCallProps extends RootProps<HTMLElement> {
   state: VoiceState;
   /** 正在说话那一方的音量。 */
   levels?: LevelSource;
@@ -36,8 +36,9 @@ export interface VoiceCallProps {
 }
 
 /** 光球：随音量起伏，颜色跟着谁在说话。 */
-export function VoiceOrb({ state, levels, size = 148 }: { state: VoiceState; levels?: LevelSource | undefined; size?: number }) {
+export function VoiceOrb({ state, levels, size = 148, className, style, ref }: { state: VoiceState; levels?: LevelSource | undefined; size?: number } & RootProps) {
   const node = useRef<HTMLDivElement>(null);
+  const outer = useMergedRef(node, ref);
   useEffect(() => {
     let shown = 0, target = 0, frame = 0;
     const move = () => {
@@ -50,7 +51,7 @@ export function VoiceOrb({ state, levels, size = 148 }: { state: VoiceState; lev
     const off = levels?.subscribe(level => { target = Math.max(target, level); if (!frame) frame = requestAnimationFrame(move); });
     return () => { off?.(); cancelAnimationFrame(frame); };
   }, [levels]);
-  return <div ref={node} className="du-prompt-orb" data-phase={state.phase} data-muted={state.muted || undefined} aria-hidden="true" style={{ "--_size": `${size}px` } as CSSProperties}><i /><i /><i /></div>;
+  return <div ref={outer} className={cx("du-prompt-orb", className)} data-phase={state.phase} data-muted={state.muted || undefined} aria-hidden="true" style={{ "--_size": `${size}px`, ...style } as CSSProperties}><i /><i /><i /></div>;
 }
 
 function Captions({ state, name }: { state: VoiceState; name: string }) {
@@ -88,7 +89,7 @@ export function VoiceCall(props: VoiceCallProps) {
     </>
   );
   if (variant === "bar") return (
-    <section className="du-prompt-call-bar" aria-label={words.voice.call} data-phase={phase}>
+    <section style={props.style} ref={props.ref} className={cx("du-prompt-call-bar", props.className)} aria-label={words.voice.call} data-phase={phase}>
       <VoiceOrb state={state} levels={levels} size={30} />
       <div className="du-prompt-call-said"><span role="status">{status}</span>{last && !over ? <small>{last.text}</small> : over ? <small>{words.voice.lasted(time)}</small> : null}</div>
       {!over && <><Waveform levels={levels} live={(phase === "listening" && !muted) || phase === "speaking"} /><time role="timer">{time}</time></>}
@@ -96,7 +97,7 @@ export function VoiceCall(props: VoiceCallProps) {
     </section>
   );
   return (
-    <section className="du-prompt-call" aria-label={words.voice.call} data-phase={phase}>
+    <section style={props.style} ref={props.ref} className={cx("du-prompt-call", props.className)} aria-label={words.voice.call} data-phase={phase}>
       <header>
         <span>{name}</span><time role="timer">{over ? words.voice.lasted(time) : time}</time>
         <div>

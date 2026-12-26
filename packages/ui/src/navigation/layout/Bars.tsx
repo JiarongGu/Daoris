@@ -1,3 +1,5 @@
+import { useMergedRef } from "../../foundation/hooks.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { Hint } from "../../foundation/hint.tsx";
@@ -9,7 +11,7 @@ import { ContextMenu, Menu, MenuEntries, type MenuEntry, type MenuEntryList } fr
 import "../core/tokens.css";
 import "./workspace.css";
 
-export interface TitleBarProps {
+export interface TitleBarProps extends RootProps<HTMLElement> {
   /** `windows` draws the three window buttons; `mac` leaves room for the system's own; `web` does neither. */
   platform?: "windows" | "mac" | "web";
   title?: ReactNode;
@@ -23,13 +25,12 @@ export interface TitleBarProps {
   onMinimize?: () => void;
   onMaximize?: () => void;
   onClose?: () => void;
-  className?: string;
 }
 
 /** The window's own top edge. It is held to move the window, everywhere but on the controls in it. */
-export function TitleBar({ platform = isMac() ? "mac" : "windows", title, start, center, end, active = true, maximized = false, onMinimize, onMaximize, onClose, className }: TitleBarProps) {
+export function TitleBar({ platform = isMac() ? "mac" : "windows", title, start, center, end, active = true, maximized = false, onMinimize, onMaximize, onClose, className, style, ref }: TitleBarProps) {
   const labels = useLabels();
-  return <header className={cx("du-navigation-scope du-navigation-titlebar", className)} data-platform={platform} data-idle={active ? undefined : ""} aria-label={labels.titleBar}
+  return <header style={style} ref={ref} className={cx("du-navigation-scope du-navigation-titlebar", className)} data-platform={platform} data-idle={active ? undefined : ""} aria-label={labels.titleBar}
     onDoubleClick={event => { if (!(event.target as Element).closest("button, a, input, [data-no-drag]")) onMaximize?.(); }}>
     <div className="du-navigation-titlebar-part">{start}</div>
     <div className="du-navigation-titlebar-middle">{center ?? <span className="du-navigation-titlebar-title">{title}</span>}</div>
@@ -74,8 +75,8 @@ export function HistoryButtons({ places, index, onNavigate }: HistoryButtonsProp
   return <>{side(-1)}{side(1)}</>;
 }
 
-export function StatusBar({ start, end, className }: { start?: ReactNode; end?: ReactNode; className?: string }) {
-  return <footer className={cx("du-navigation-scope du-navigation-statusbar", className)} aria-label={useLabels().statusBar} data-du-nav-region="" tabIndex={-1}>
+export function StatusBar({ start, end, className, style, ref }: { start?: ReactNode; end?: ReactNode } & RootProps<HTMLElement>) {
+  return <footer style={style} ref={ref} className={cx("du-navigation-scope du-navigation-statusbar", className)} aria-label={useLabels().statusBar} data-du-nav-region="" tabIndex={-1}>
     <div className="du-navigation-statusbar-part">{start}</div><div className="du-navigation-statusbar-part">{end}</div>
   </footer>;
 }
@@ -101,13 +102,14 @@ export type ToolbarEntry =
   | { type: "separator" }
   | { type: "node"; id: string; node: ReactNode };
 
-export interface ToolbarProps { label: string; items: readonly ToolbarEntry[]; orientation?: "horizontal" | "vertical"; size?: Size; className?: string }
+export interface ToolbarProps extends RootProps { label: string; items: readonly ToolbarEntry[]; orientation?: "horizontal" | "vertical"; size?: Size; }
 
 const keyOf = (item: ToolbarEntry, at: number) => item.type === "separator" ? "line" + at : item.id;
 
 /** Acts in a row, one stop for Tab. Those that no longer fit go into a menu at the end, the last ones first. */
-export function Toolbar({ label, items, orientation = "horizontal", size, className }: ToolbarProps) {
+export function Toolbar({ label, items, orientation = "horizontal", size, className, style, ref }: ToolbarProps) {
   const labels = useLabels(), own = useSize(size), root = useRef<HTMLDivElement>(null), widths = useRef(new Map<string, number>());
+  const outer = useMergedRef(root, ref);
   const [near, setNear] = useState<string | null>(null), across = orientation === "horizontal";
   const shape = items.map((item, at) => keyOf(item, at) + (item.type === "separator" || item.type === "node" ? "" : item.words ? item.label : "")).join("\n") + own;
   const [fit, setFit] = useState({ shape, count: items.length });
@@ -148,7 +150,7 @@ export function Toolbar({ label, items, orientation = "horizontal", size, classN
     event.preventDefault();
     all[next]?.focus();
   };
-  return <div ref={root} role="toolbar" aria-label={label} aria-orientation={orientation} data-orientation={orientation} data-size={own} className={cx("du-navigation-scope du-navigation-toolbar", className)} onKeyDown={press}>
+  return <div style={style} ref={outer} role="toolbar" aria-label={label} aria-orientation={orientation} data-orientation={orientation} data-size={own} className={cx("du-navigation-scope du-navigation-toolbar", className)} onKeyDown={press}>
     {shown.map((item, at) => {
       const key = keyOf(item, at);
       if (item.type === "separator") return <span key={key} data-tool={key} role="separator" aria-orientation={across ? "vertical" : "horizontal"} className="du-navigation-toolbar-line" />;

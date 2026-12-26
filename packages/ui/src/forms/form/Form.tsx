@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { createContext, useContext, useEffect, useInsertionEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { Spinner } from "../../foundation/spinner.tsx";
@@ -39,7 +40,7 @@ export function useFormState<T extends object, R>(form: FormStore<T>, pick: (sta
 
 const Current = createContext<FormStore<any> | null>(null);
 
-export interface FormProps<T extends object> {
+export interface FormProps<T extends object> extends Pick<RootProps, "className" | "style"> {
   form: FormStore<T>;
   /** 提交成功之后 */
   onSaved?: (values: T) => void;
@@ -47,19 +48,18 @@ export interface FormProps<T extends object> {
   saveKey?: boolean;
   size?: Size;
   disabled?: boolean;
-  className?: string;
   "aria-label"?: string;
   children: ReactNode;
 }
 
-export function Form<T extends object>({ form, onSaved, saveKey, className, children, ...rest }: FormProps<T>) {
+export function Form<T extends object>({ form, onSaved, saveKey, className, children, style, ...rest }: FormProps<T>) {
   const submit = useEvent(async () => {
     const values = form.state.values;
     if (await form.submit()) onSaved?.(values);
   });
   const { size, disabled } = rest;
   return (
-    <form
+    <form style={style}
       noValidate
       ref={(node) => {
         form.root = node;
@@ -130,7 +130,7 @@ export function useFormField<T extends object, P extends Path<T>>(form: FormStor
 }
 
 export interface FormFieldProps<T extends object, P extends Path<T>>
-  extends Omit<FieldProps, "children" | "error" | "warning" | "busy" | "path" | "success"> {
+  extends Omit<FieldProps, "children" | "error" | "warning" | "busy" | "path" | "success">, Pick<RootProps, "style" | "ref"> {
   form: FormStore<T>;
   name: P;
   /** 检查通过、且这一格填过之后显示的一句话 */
@@ -139,7 +139,7 @@ export interface FormFieldProps<T extends object, P extends Path<T>>
 }
 
 /** 表单里的一格：把值、错误、检查中的状态接到里面的控件上。 */
-export function FormField<T extends object, P extends Path<T>>({ form, name, success, children, ...rest }: FormFieldProps<T, P>) {
+export function FormField<T extends object, P extends Path<T>>({ form, name, success, children, style, ref, ...rest }: FormFieldProps<T, P>) {
   const field = useFormField(form, name);
   const label = typeof rest.label === "string" ? rest.label : "";
   useEffect(() => {
@@ -153,7 +153,7 @@ export function FormField<T extends object, P extends Path<T>>({ form, name, suc
     : undefined;
   return (
     // 焦点离开整格（连同它的下拉层）才算填完
-    <div
+    <div style={style} ref={ref}
       className="du-forms-bare"
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) form.leave(name);
@@ -196,13 +196,12 @@ export function FormList<T extends object, P extends Path<T>>({ form, name, chil
   });
 }
 
-export interface FormIssuesProps<T extends object> {
+export interface FormIssuesProps<T extends object> extends RootProps {
   form: FormStore<T>;
-  className?: string;
 }
 
 /** 提交后还有错时的汇总。点一条就到那一格。改好一条少一条，全好了自己消失。 */
-export function FormIssues<T extends object>({ form, className }: FormIssuesProps<T>) {
+export function FormIssues<T extends object>({ form, className, style, ref }: FormIssuesProps<T>) {
   const words = useWords();
   const shown = useFormState(form, (state) => state.attempts > 0 || state.failure !== null);
   const failure = useFormState(form, (state) => state.failure);
@@ -210,7 +209,7 @@ export function FormIssues<T extends object>({ form, className }: FormIssuesProp
   const errors = shown ? form.errors() : [];
   if (!shown || (!errors.length && failure === null)) return null;
   return (
-    <div role="alert" className={cx("du-forms-issues", className)}>
+    <div style={style} ref={ref} role="alert" className={cx("du-forms-issues", className)}>
       <Icon name="alert" size="lg" />
       <div>
         <strong>{failure !== null ? failure || words.submitFailed : words.errorCount(errors.length)}</strong>
@@ -231,7 +230,7 @@ export function FormIssues<T extends object>({ form, className }: FormIssuesProp
   );
 }
 
-export interface FormBarProps<T extends object> {
+export interface FormBarProps<T extends object> extends RootProps {
   form: FormStore<T>;
   /** 提交按钮上的字 */
   submitLabel?: string;
@@ -240,18 +239,17 @@ export interface FormBarProps<T extends object> {
   always?: boolean;
   /** 贴在滚动区底部 */
   sticky?: boolean;
-  className?: string;
   children?: ReactNode;
 }
 
 /** 表单的收尾：左边说现在什么情况，右边是放弃与提交。 */
-export function FormBar<T extends object>({ form, submitLabel, discardLabel, always, sticky, className, children }: FormBarProps<T>) {
+export function FormBar<T extends object>({ form, submitLabel, discardLabel, always, sticky, className, children, style, ref }: FormBarProps<T>) {
   const words = useWords();
   const { dirty, submitting, saved } = useFormState(form, (state) => ({
     dirty: state.dirty, submitting: state.submitting, saved: state.saved,
   }));
   return (
-    <div className={cx("du-forms-bar", sticky && "is-sticky", className)}>
+    <div style={style} ref={ref} className={cx("du-forms-bar", sticky && "is-sticky", className)}>
       <div className="du-forms-bar-state" role="status">
         {submitting ? (
           <><Spinner size="sm" />{words.saving}</>

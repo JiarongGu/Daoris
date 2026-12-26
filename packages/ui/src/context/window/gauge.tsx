@@ -4,10 +4,10 @@
 */
 import { useId, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 import { Button } from "../../foundation/button.tsx";
-import { cx } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
 import { compactNumber } from "../core/text.ts";
-import type { Awaitable, RootProps } from "../core/types.ts";
+import type { Awaitable } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { Floating } from "../parts/floating.tsx";
 import { UsageHead, UsageLists, useUsageReading } from "./breakdown.tsx";
@@ -32,7 +32,7 @@ export interface ContextCompaction {
   after?: number;
 }
 
-export interface ContextGaugeProps extends RootProps {
+export interface ContextGaugeProps extends RootProps<HTMLSpanElement> {
   /** 眼下知道的读数。没有就不给，小条画成虚线，不写成零。只知道上限时给空的 `shares` 和 `limit`，会写出上限。 */
   usage?: ContextUsage;
   /** 点开以后才取回的明细。没取到之前浮窗里先放 usage。 */
@@ -56,7 +56,7 @@ export interface ContextGaugeProps extends RootProps {
   showText?: boolean;
 }
 
-export function ContextGauge({ usage, detail, name, loading, error, onRetry, asides = [], open: given, onOpenChange, onCompact, compaction, onDetails, showText = true, className, id }: ContextGaugeProps) {
+export function ContextGauge({ usage, detail, name, loading, error, onRetry, asides = [], open: given, onOpenChange, onCompact, compaction, onDetails, showText = true, className, style, ref }: ContextGaugeProps) {
   const { contextWindow: w } = useContextWords();
   const [own, setOwn] = useState(false);
   const open = given ?? own;
@@ -80,7 +80,7 @@ export function ContextGauge({ usage, detail, name, loading, error, onRetry, asi
     if (to instanceof Node && !event.currentTarget.contains(to) && !to.contains(event.currentTarget) && !anchor.current?.contains(to)) set(false);
   };
   return (
-    <span id={id} className={cx("du-context", "du-context-gauge-slot", className)}>
+    <span style={style} ref={ref} className={cx("du-context", "du-context-gauge-slot", className)}>
       <button ref={anchor} type="button" className="du-context-gauge" data-state={state} data-busy={underway(compaction) || undefined} aria-haspopup="dialog" aria-expanded={open} title={open ? undefined : hint}
         aria-label={[name, text ? w.gauge(text) : `${w.title} ${w.unread}`, size, reading?.warning, underway(compaction) && compaction?.text].filter(Boolean).join(" · ")} onClick={() => set(!open)}>
         {name && <span className="du-context-gauge-name">{name}</span>}

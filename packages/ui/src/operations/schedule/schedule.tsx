@@ -1,4 +1,6 @@
 // 定时工作：按时自己开始的事，接下来哪些会跑，以前跑得怎么样。
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useCalendarWords } from "../../calendar/words.ts";
 import { useMemo, type ReactNode } from "react";
 import type { ScheduleRule } from "../core/schedule.ts";
@@ -64,10 +66,10 @@ const outcomeIcon: Record<ScheduleOutcome["state"], IconName> = { done: "check",
 const outcomeTone: Record<ScheduleOutcome["state"], Tone> = { done: "success", failed: "danger", skipped: "neutral", missed: "warning", stopped: "neutral", running: "accent" };
 
 /** 最近几次，一格一次。每格都能按下去看那一次。 */
-export function OutcomeStrip({ outcomes, most = 10, onOpen }: { outcomes: readonly ScheduleOutcome[]; most?: number; onOpen?: (outcome: ScheduleOutcome) => void }) {
+export function OutcomeStrip({ outcomes, most = 10, onOpen, className, style, ref }: { outcomes: readonly ScheduleOutcome[]; most?: number; onOpen?: (outcome: ScheduleOutcome) => void } & RootProps<HTMLOListElement>) {
   const { words, zone, locale } = useOperationsSettings(), now = useClock();
   return (
-    <ol className="du-operations du-operations-outcomes" aria-label={words.schedule.recent}>
+    <ol style={style} ref={ref} className={cx("du-operations du-operations-outcomes", className)} aria-label={words.schedule.recent}>
       {outcomes.slice(-most).map((one) => {
         const at = momentText(new Date(one.at).getTime(), now, zone, locale);
         const said = [at, words.schedule.outcomes[one.state], one.took !== undefined && words.span(spanParts(one.took)), one.text].filter(Boolean).join(" · ");
@@ -78,7 +80,7 @@ export function OutcomeStrip({ outcomes, most = 10, onOpen }: { outcomes: readon
   );
 }
 
-export function ScheduleRow({ schedule, onOpen, onToggle, onRunNow, onEdit, onCopy, onDelete, onOutcome }: { schedule: ScheduleData } & ScheduleHandlers) {
+export function ScheduleRow({ schedule, onOpen, onToggle, onRunNow, onEdit, onCopy, onDelete, onOutcome, className, style, ref }: { schedule: ScheduleData } & ScheduleHandlers & RootProps<HTMLLIElement>) {
   const words = useWords(), w = words.schedule, act = useAct(), text = useRuleText();
   const { id, rule, zone, on, error } = schedule, next = on ? schedule.next?.[0] : undefined;
   const entries: (MenuEntry | false)[] = [
@@ -90,7 +92,7 @@ export function ScheduleRow({ schedule, onOpen, onToggle, onRunNow, onEdit, onCo
   ];
   const listed = entries.filter((entry): entry is MenuEntry => !!entry);
   return (
-    <li className="du-operations-schedule" data-off={!on || undefined}>
+    <li style={style} ref={ref} className={cx("du-operations-schedule", className)} data-off={!on || undefined}>
       <Switch aria-label={w.switch(schedule.title)} checked={on} disabled={!onToggle} onChange={(value: boolean) => {
         const answer = onToggle?.(id, value);
         // 开关自己拨回去，这里负责说为什么。
@@ -133,7 +135,7 @@ export function ScheduleList({ schedules, onCreate, empty, ...on }: ScheduleList
   );
 }
 
-export interface UpcomingRunsProps {
+export interface UpcomingRunsProps extends RootProps {
   schedules: readonly ScheduleData[];
   /** 往后看多少小时。 */
   hours?: number;
@@ -143,7 +145,7 @@ export interface UpcomingRunsProps {
 }
 
 /** 接下来一段时间会自己开始的事。上面是时间轴，看得出挤在一起的时候；下面是逐条的时刻。 */
-export function UpcomingRuns({ schedules, hours = 24, most = 6, onOpen }: UpcomingRunsProps) {
+export function UpcomingRuns({ schedules, hours = 24, most = 6, onOpen, className, style, ref }: UpcomingRunsProps) {
   const { words, zone, locale } = useOperationsSettings(), w = words.schedule, now = useClock();
   const minute = Math.floor(now / 60_000) * 60_000, end = minute + hours * HOUR;
   const runs = useMemo(() => schedules.filter((one) => one.on)
@@ -162,7 +164,7 @@ export function UpcomingRuns({ schedules, hours = 24, most = 6, onOpen }: Upcomi
   const listed = runs.slice(0, most), today = todayIn(zone, now);
   let day = "";
   return (
-    <div className="du-operations du-operations-upcoming">
+    <div style={style} ref={ref} className={cx("du-operations du-operations-upcoming", className)}>
       <div className="du-operations-axis" aria-hidden="true">
         {ticks.map((at) => <span key={at} style={{ insetInlineStart: place(at) }}>{hours > 48 ? new Intl.DateTimeFormat(locale, { timeZone: zone, weekday: "short" }).format(at) : momentText(at, at, zone, locale).slice(-5)}</span>)}
         {runs.map((run, at) => <i key={`${run.schedule.id}-${run.at}-${at}`} style={{ insetInlineStart: place(run.at) }} />)}

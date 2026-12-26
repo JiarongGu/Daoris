@@ -1,9 +1,9 @@
-import { isComposing } from "../../foundation/utils.ts";
+import { isComposing, type RootProps } from "../../foundation/utils.ts";
 import { useRef, useState } from "react";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { useTask } from "../core/hooks.ts";
 import { matches } from "../core/text.ts";
-import type { Actor, Awaitable, RootProps } from "../core/types.ts";
+import type { Actor, Awaitable } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorMark, Section } from "../parts/basics.tsx";
 import { Floating } from "../parts/floating.tsx";
@@ -31,7 +31,7 @@ export interface ProjectAccessProps extends RootProps {
 }
 
 /** 谁能用这个项目，各能做什么。最后一位拥有者不能降级或移除。 */
-export function ProjectAccess({ visibility, onVisibilityChange, members, candidates = [], onAdd, onRoleChange, onRemove, selfId, className, id }: ProjectAccessProps) {
+export function ProjectAccess({ visibility, onVisibilityChange, members, candidates = [], onAdd, onRoleChange, onRemove, selfId, className,  }: ProjectAccessProps) {
   const { project: w, common } = useContextWords();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -40,7 +40,7 @@ export function ProjectAccess({ visibility, onVisibilityChange, members, candida
   const owners = members.filter((member) => member.role === "owner").length;
   const found = candidates.filter((actor) => !members.some((member) => member.actor.id === actor.id) && matches(query, actor.name, actor.role));
   return (
-    <Section id={id} className={className} title={w.access} description={w.accessHint} actions={onAdd && <Button ref={anchor} size="sm" icon="plus" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>{w.invite}</Button>}>
+    <Section className={className} title={w.access} description={w.accessHint} actions={onAdd && <Button ref={anchor} size="sm" icon="plus" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>{w.invite}</Button>}>
       {onVisibilityChange && <RadioGroup layout="cards" size="sm" aria-label={w.access} columns={2} value={visibility} onChange={(next) => void task.run(() => onVisibilityChange(next))} options={[{ value: "private", label: w.private, description: w.privateHint, icon: "lock" }, { value: "team", label: w.team, description: w.teamHint, icon: "people" }]} />}
       {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       <ul className="du-context-lines">

@@ -1,4 +1,6 @@
 // Several agents on one piece of work: who is at it, what they said to each other, what one found in another's work, and several answers to one question.
+import { cx } from "../foundation/utils.ts";
+import type { RootProps } from "../foundation/utils.ts";
 import { Area, Input } from "../foundation/input.tsx";
 import type { MenuEntryList } from "../navigation/overlay/Menu.tsx";
 import { use, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent } from "react";
@@ -28,7 +30,7 @@ type Standing = "needs" | "busy" | "held" | "idle" | "finished";
 const standings: Standing[] = ["needs", "busy", "held", "idle", "finished"];
 const standing = ({ state, held }: TeamMember): Standing => state === "needs-you" ? "needs" : held || state === "waiting" || state === "failed" ? "held" : state === "running" ? "busy" : state === "done" || state === "stopped" ? "finished" : "idle";
 
-export interface TeamPanelProps {
+export interface TeamPanelProps extends RootProps<HTMLElement> {
   members: TeamMember[];
   current?: string;
   onOpen?: (member: TeamMember) => void;
@@ -72,9 +74,9 @@ function Member({ member, current, onOpen, onSay, onStop, menu }: { member: Team
 }
 
 /** 一起做事的成员，等人决定的排在最前。 */
-export function TeamPanel({ members, current, heading = true, size, ...acts }: TeamPanelProps) {
+export function TeamPanel({ members, current, heading = true, size, className, style, ref, ...acts }: TeamPanelProps) {
   const words = useWords(), scale = useSize(size), say = words.team, [finished, setFinished] = useState(false), id = useId(), count = (state: Standing) => members.filter(member => standing(member) === state).length;
-  return <section className="du-conversation du-conversation-team" data-size={scale} aria-label={say.title}>
+  return <section style={style} ref={ref} className={cx("du-conversation du-conversation-team", className)} data-size={scale} aria-label={say.title}>
     {heading && <header><h3>{say.title}</h3>{members.length > 0 && <small>{say.counts(count("busy"), count("needs"))}</small>}</header>}
     {!members.length && <p className="du-conversation-team-none">{say.none}</p>}
     {standings.map(state => {
@@ -87,12 +89,12 @@ export function TeamPanel({ members, current, heading = true, size, ...acts }: T
   </section>;
 }
 
-export interface ExchangeCardProps { exchange: ExchangeData; onOpenLink?: ConversationHandlers["onOpenLink"]; onOpenParticipant?: ConversationHandlers["onOpenParticipant"]; defaultOpen?: boolean; size?: ConversationSize }
+export interface ExchangeCardProps extends RootProps<HTMLElement> { exchange: ExchangeData; onOpenLink?: ConversationHandlers["onOpenLink"]; onOpenParticipant?: ConversationHandlers["onOpenParticipant"]; defaultOpen?: boolean; size?: ConversationSize }
 
 /** 智能体之间的往来。平时一行说清谈了什么、结果如何，想看再点开。 */
-export function ExchangeCard({ exchange: { topic, lines, state, outcome }, onOpenLink, onOpenParticipant, defaultOpen = false, size }: ExchangeCardProps) {
+export function ExchangeCard({ exchange: { topic, lines, state, outcome }, onOpenLink, onOpenParticipant, defaultOpen = false, size, className, style, ref }: ExchangeCardProps) {
   const words = useWords(), scale = useSize(size), say = words.exchange, id = useId(), [open, turn] = useFoldable("lines", ({ part }) => part.startsWith("line/") || part === "outcome", undefined, defaultOpen), people = [...new Map(lines.map(({ from }) => [from.id, from])).values()], last = lines.at(-1);
-  return <section className="du-conversation du-conversation-exchange" data-state={state} data-size={scale} data-open={open || undefined}>
+  return <section style={style} ref={ref} className={cx("du-conversation du-conversation-exchange", className)} data-state={state} data-size={scale} data-open={open || undefined}>
     <button type="button" className="du-conversation-exchange-line" aria-expanded={open} aria-controls={id} onClick={turn}><ParticipantStack people={people} size="xs" />
       <span className="du-conversation-exchange-words"><b data-part="topic">{topic}</b><span>{outcome ?? (last && `${last.from.name}：${previewText(last.text, 140)}`)}</span></span>
       <Badge tone={state === "open" ? "accent" : undefined}>{state === "open" ? say.open : say.settled}</Badge><small>{say.lines(lines.length)}</small><span className="du-conversation-turning"><Icon name="chevronRight" size="sm" /></span></button>
@@ -103,7 +105,7 @@ export function ExchangeCard({ exchange: { topic, lines, state, outcome }, onOpe
   </section>;
 }
 
-export interface ReviewCardProps {
+export interface ReviewCardProps extends RootProps<HTMLElement> {
   review: ReviewData;
   onFinding?: (finding: string, act: FindingAct, note?: string) => Handled;
   /** 哪些问题可以带人去看位置。不写就是标了位置的那些。 */
@@ -136,7 +138,7 @@ function FindingRow({ finding, onFinding, canShow, onOpenLink, size }: { finding
   </li>;
 }
 
-export function ReviewCard({ review: { from, subject, state, summary, findings, covered = [], at }, onFinding, canShow, onOpenLink, onOpenParticipant, size }: ReviewCardProps) {
+export function ReviewCard({ review: { from, subject, state, summary, findings, covered = [], at }, onFinding, canShow, onOpenLink, onOpenParticipant, size, className, style, ref }: ReviewCardProps) {
   const words = useWords(), scale = useSize(size), say = words.review, ids = useId(), behind = findings.filter(({ state }) => state === "fixed" || state === "dismissed");
   const [expanded, toggle] = useFoldable("report", ({ part }) => part === "summary" || part === "title");
   const [show, turnShow] = useFoldable("behind", ({ part }) => behind.some(({ id }) => part === `finding/${id}` || part.startsWith(`finding/${id}/`))), [checked, turnChecked] = useFoldable("covered", ({ part }) => part === "covered");
@@ -144,7 +146,7 @@ export function ReviewCard({ review: { from, subject, state, summary, findings, 
   const rows = (list: Finding[]) => <ul className="du-conversation-findings">{list.map(finding => <FindingRow size={scale} key={finding.id} finding={finding} onFinding={onFinding} canShow={canShow} onOpenLink={onOpenLink} />)}</ul>;
   if (state === "passed" && summary && !findings.length && !covered.length) {
     const said = [say.states[state], from.name, from.model].filter(Boolean).join(" · ");
-    return <section className="du-conversation du-conversation-report" data-size={scale} aria-label={words.list([said, subject])}>
+    return <section style={style} ref={ref} className={cx("du-conversation du-conversation-report", className)} data-size={scale} aria-label={words.list([said, subject])}>
       <WorkLine said={said} open={expanded} controls={ids} onTurn={toggle}>
         <StateMark state="done" size="sm" /><span className="du-conversation-tool-words"><span>{said}</span></span>
       </WorkLine>
@@ -157,7 +159,7 @@ export function ReviewCard({ review: { from, subject, state, summary, findings, 
       </Fold>
     </section>;
   }
-  return <section className="du-conversation du-conversation-card du-conversation-review" data-state={state} data-size={scale} aria-label={words.list([from.name, subject, say.states[state]])}>
+  return <section style={style} ref={ref} className={cx("du-conversation du-conversation-card du-conversation-review", className)} data-state={state} data-size={scale} aria-label={words.list([from.name, subject, say.states[state]])}>
     <header><ParticipantMark who={from} size="sm" /><span><ParticipantName who={from} onOpen={onOpenParticipant} /><h4 data-part="title">{subject}</h4></span>
       <Badge tone={reviewTones[state]} icon={<StateMark state={reviewMarks[state]} size="xs" />}>{say.states[state]}</Badge>{open > 0 && <small>{say.open(open)}</small>}<TimeOf at={at} /></header>
     {summary && <Prose part="summary" text={summary} onOpenLink={onOpenLink} size={scale} />}
@@ -169,10 +171,10 @@ export function ReviewCard({ review: { from, subject, state, summary, findings, 
   </section>;
 }
 
-export interface CompareAnswersProps { compare: CompareData; onSelect?: (answer: string) => Handled; onOpenLink?: ConversationHandlers["onOpenLink"]; size?: ConversationSize }
+export interface CompareAnswersProps extends RootProps<HTMLElement> { compare: CompareData; onSelect?: (answer: string) => Handled; onOpenLink?: ConversationHandlers["onOpenLink"]; size?: ConversationSize }
 
 /** 同一个问题的几份回答。宽时并排，窄时一次看一份。 */
-export function CompareAnswers({ compare: { question, answers, picked }, onSelect, onOpenLink, size }: CompareAnswersProps) {
+export function CompareAnswers({ compare: { question, answers, picked }, onSelect, onOpenLink, size, className, style, ref }: CompareAnswersProps) {
   const words = useWords(), scale = useSize(size), say = words.compare, [at, setAt] = useState(() => Math.max(0, answers.findIndex(({ id }) => id === picked))), pick = useAction(onSelect), [pressed, setPressed] = useState<string>(), ids = useId(), tabs = useRef<HTMLDivElement>(null);
   // What is gone to may be in an answer that is not the one shown while only one of them fits.
   const seeking = use(SeekingContext), entry = use(EntryContext), read = () => { const now = seeking.now(); return now?.entry === entry && now?.part.startsWith("answer/") ? now : undefined; }, sought = useSyncExternalStore(seeking.subscribe, read, read), [followed, setFollowed] = useState<typeof sought>();
@@ -184,7 +186,7 @@ export function CompareAnswers({ compare: { question, answers, picked }, onSelec
     setAt(to);
     tabs.current?.querySelectorAll<HTMLElement>("[role=tab]")[to]?.focus();
   };
-  return <section className="du-conversation du-conversation-compare" data-size={scale} style={{ "--du-conversation-count": answers.length } as CSSProperties} aria-label={words.list([say.title, question])}>
+  return <section ref={ref} className={cx("du-conversation du-conversation-compare", className)} data-size={scale} style={{ "--du-conversation-count": answers.length, ...style } as CSSProperties} aria-label={words.list([say.title, question])}>
     <p className="du-conversation-compare-asked"><Icon name="scales" /><span data-part="title">{question}</span></p>
     <div ref={tabs} role="tablist" aria-label={say.answers} className="du-conversation-compare-tabs" onKeyDown={move}>{answers.map((answer, n) => <button key={answer.id} type="button" role="tab" id={`${ids}-t${n}`} aria-controls={`${ids}-p${n}`} aria-selected={n === shown} tabIndex={n === shown ? 0 : -1} onClick={() => setAt(n)}>
       <ParticipantMark who={answer.from} size="xs" />{answer.from.name}{answer.id === picked && <Icon name="check" size="sm" />}</button>)}</div>
@@ -199,16 +201,16 @@ export function CompareAnswers({ compare: { question, answers, picked }, onSelec
   </section>;
 }
 
-export interface PresenceLineProps { people: { state: RunState }[]; open?: boolean; onOpen?: () => void; size?: ConversationSize }
+export interface PresenceLineProps extends RootProps { people: { state: RunState }[]; open?: boolean; onOpen?: () => void; size?: ConversationSize }
 
 /** 同一模型可承担多个角色。标题栏数会话，点开再看各自的分工。 */
-export function PresenceLine({ people, onOpen, open, size }: PresenceLineProps) {
+export function PresenceLine({ people, onOpen, open, size, className, style, ref }: PresenceLineProps) {
   const words = useWords(), scale = useSize(size), busy = people.filter(({ state }) => state === "running").length, needs = people.filter(({ state }) => state === "needs-you").length;
   const activity = needs || busy ? words.team.counts(busy, needs) : undefined;
   const label = words.list([words.team.title, words.team.people(people.length), ...(activity ? [activity] : [])]);
   const inner = <><Icon name="people" size="md" /><span>{people.length}</span>
     {activity && <StateMark state={needs ? "needs-you" : "running"} size="xs" />}</>;
-  return <div className="du-conversation du-conversation-presence" data-size={scale} title={label}>
+  return <div style={style} ref={ref} className={cx("du-conversation du-conversation-presence", className)} data-size={scale} title={label}>
     {onOpen ? <button type="button" data-command="participants" aria-label={label} aria-expanded={open} onClick={onOpen}>{inner}</button>
       : <span role="img" aria-label={label}>{inner}</span>}
   </div>;

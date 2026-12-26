@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import { IconButton } from "../../foundation/button.tsx";
 import { Icon } from "../../foundation/icon.tsx";
-import { useControlled, useElementSize } from "../../foundation/hooks.ts";
-import { cx } from "../../foundation/utils.ts";
+import { useControlled, useElementSize, useMergedRef } from "../../foundation/hooks.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import { lookProps, type ArticleLook } from "../article/article.tsx";
 import { BlockView } from "../article/blocks.tsx";
 import { ArticleContext, MarksContext, type ArticleParts, type ArticleValue, type LeafMark, type MarkMap } from "../article/context.ts";
@@ -18,7 +18,7 @@ import "./compare.css";
 
 export type CompareLayout = "side" | "inline";
 
-export interface DocumentCompareProps extends Omit<HTMLAttributes<HTMLElement>, "content">, Omit<ArticleLook, "measure"> {
+export interface DocumentCompareProps extends Omit<HTMLAttributes<HTMLElement>, "content">, Omit<ArticleLook, "measure">, Pick<RootProps<HTMLElement>, "ref"> {
   /** 旧版。字符串按 Markdown 读。 */
   before: DocumentContent | readonly Block[] | string;
   after: DocumentContent | readonly Block[] | string;
@@ -58,10 +58,11 @@ type Group = { type: "rows"; rows: ComparedBlock[]; at: number } | { type: "fold
 /** 两个版本对着看。改过的段落仍按文章排版，逐词标出增删；窄处自动合并成一栏。 */
 export function DocumentCompare({
   before, after, beforeLabel, afterLabel, layout: givenLayout, onLayoutChange, onlyChanges, onOnlyChangesChange, around = 1, sources = noSources, parts = noParts,
-  scale, typeface, leading, indent, justify, className, ...rest
+  scale, typeface, leading, indent, justify, className, ref, ...rest
 }: DocumentCompareProps) {
   const words = useDocumentWords();
   const root = useRef<HTMLElement>(null);
+  const outer = useMergedRef(root, ref);
   const size = useElementSize(root);
   const [layout, setLayout] = useControlled<CompareLayout>(givenLayout, "side", onLayoutChange);
   const [only, setOnly] = useControlled(onlyChanges, false, onOnlyChangesChange);
@@ -130,7 +131,7 @@ export function DocumentCompare({
   };
 
   return (
-    <section ref={root} aria-label={words.compare} {...rest} className={cx("du-documents-compare", className)} data-layout={shown}>
+    <section ref={outer} aria-label={words.compare} {...rest} className={cx("du-documents-compare", className)} data-layout={shown}>
       <header className="du-documents-compare-bar">
         <span className="du-documents-compare-summary" role="status">{total === 0 ? words.noChanges : words.changesSummary(comparison.added, comparison.removed, comparison.changed)}</span>
         {total > 0 && (

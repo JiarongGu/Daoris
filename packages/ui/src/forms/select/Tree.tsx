@@ -1,3 +1,5 @@
+import { useMergedRef } from "../../foundation/hooks.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useWords as useCommonWords } from "../../foundation/words.tsx";
 import { Badge } from "../../foundation/status.tsx";
 import { CheckMark } from "../../foundation/check.tsx";
@@ -62,7 +64,7 @@ export function summarize(nodes: readonly TreeNode[], picked: ReadonlySet<string
   });
 }
 
-export interface TreeListProps {
+export interface TreeListProps extends RootProps {
   nodes: readonly TreeNode[];
   /** 选中的末级值。单选时最多一个，也可以是有下级的那一层 */
   value: readonly string[];
@@ -80,7 +82,6 @@ export interface TreeListProps {
   /** 焦点在外面的搜索框时，由它把键盘交进来 */
   keys?: { current: ((event: KeyboardEvent) => void) | null };
   onActive?: (id: string | undefined) => void;
-  className?: string;
 }
 
 /** 可展开的多级列表。多选时勾上级等于勾齐下级；搜索时只留下命中的枝。 */
@@ -107,6 +108,7 @@ export function TreeList(props: TreeListProps) {
   const [fetched, setFetched] = useState<ReadonlyMap<string, readonly TreeNode[] | "loading" | "failed">>(new Map());
   const [active, setActive] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  const outer = useMergedRef(box, props.ref);
   const focused = useRef(false);
 
   const lines = useMemo(() => {
@@ -219,9 +221,9 @@ export function TreeList(props: TreeListProps) {
   }, [keys, onKey]);
 
   return (
-    <div
+    <div style={props.style}
       {...names}
-      ref={box}
+      ref={outer}
       id={base}
       role="tree"
       aria-multiselectable={multiple || undefined}
@@ -310,7 +312,7 @@ const pathTo = (nodes: readonly TreeNode[], value: string): TreeNode[] | null =>
   return null;
 };
 
-export interface TreeSelectProps extends ControlProps {
+export interface TreeSelectProps extends ControlProps, RootProps {
   nodes: readonly TreeNode[];
   value?: readonly string[];
   defaultValue?: readonly string[];
@@ -324,7 +326,6 @@ export interface TreeSelectProps extends ControlProps {
   showPath?: boolean;
   loadChildren?: TreeListProps["loadChildren"];
   defaultOpen?: readonly string[];
-  className?: string;
 }
 
 function TreeButton({ ref, control, open, popup, title, show, close, clear, children }: {
@@ -403,7 +404,7 @@ export function TreeSelect(props: TreeSelectProps) {
     setQuery("");
   };
   return (
-    <div className={cx("du-forms-select", className)}>
+    <div style={props.style} ref={props.ref} className={cx("du-forms-select", className)}>
       <TreeButton
         ref={outline} control={control} open={open} popup="tree"
         title={listed(names)} show={() => setOpen(true)} close={close}
@@ -467,7 +468,7 @@ export function TreeSelect(props: TreeSelectProps) {
   );
 }
 
-export interface CascaderProps extends ControlProps {
+export interface CascaderProps extends ControlProps, RootProps {
   nodes: readonly TreeNode[];
   /** 从最上级到选中一级的值 */
   value?: readonly string[];
@@ -475,7 +476,6 @@ export interface CascaderProps extends ControlProps {
   onChange?: ValueChange<string[]>;
   placeholder?: string;
   clearable?: boolean;
-  className?: string;
 }
 
 /** 级联：一级一列，左右键换列，上下键换行。打字就在整条路径里搜。 */
@@ -576,7 +576,7 @@ export function Cascader(props: CascaderProps) {
   };
 
   return (
-    <div className={cx("du-forms-select", className)}>
+    <div style={props.style} ref={props.ref} className={cx("du-forms-select", className)}>
       <TreeButton
         ref={outline} control={control} open={open} popup="dialog"
         show={start} close={() => setOpen(false)}

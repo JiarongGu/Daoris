@@ -4,11 +4,11 @@ import { Badge } from "../../foundation/status.tsx";
 import { Button } from "../../foundation/button.tsx";
 import { useRoving } from "../../foundation/hooks.ts";
 import { Icon } from "../../foundation/icon.tsx";
-import { cx, isComposing } from "../../foundation/utils.ts";
+import { cx, isComposing, type RootProps } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
 import { matches } from "../core/text.ts";
 import { toTime } from "../core/time.ts";
-import type { Actor, Awaitable, Origin, RootProps } from "../core/types.ts";
+import type { Actor, Awaitable, Origin } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Meta, originIcon, ScopeTag, Section } from "../parts/basics.tsx";
 import type { Claim, ConflictAnswer, PastAnswer, StandingAnswer } from "./types.ts";
@@ -38,7 +38,7 @@ export interface ConflictResolverProps extends RootProps {
 const letter = (at: number) => String.fromCharCode(65 + at);
 
 /** 几种说法不一致时请人定一个。可以选一个、写清各自的场合，或者重新写；数字键直接选。 */
-export function ConflictResolver({ claims, suggestion, affected, onSettle, onLater, onOpenOrigin, className, id }: ConflictResolverProps) {
+export function ConflictResolver({ claims, suggestion, affected, onSettle, onLater, onOpenOrigin, className,  }: ConflictResolverProps) {
   const { conflicts: w } = useContextWords();
   const [choice, setChoice] = useState<string>();
   const [when, setWhen] = useState<Record<string, string>>({});
@@ -58,7 +58,7 @@ export function ConflictResolver({ claims, suggestion, affected, onSettle, onLat
   };
   const tab = (value: string) => (choice === value || (!choice && value === values[0]) ? 0 : -1);
   return (
-    <Section id={id} className={className} title={w.title} description={w.hint}>
+    <Section className={className} title={w.title} description={w.hint}>
       <div className="du-context-stack" onKeyDown={(event) => {
         if (isComposing(event)) return;
         if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); settle(); return; }
@@ -105,7 +105,7 @@ export function ConflictResolver({ claims, suggestion, affected, onSettle, onLat
   );
 }
 
-export interface RepeatQuestionProps extends RootProps {
+export interface RepeatQuestionProps extends RootProps<HTMLElement> {
   question: string;
   by?: Actor;
   /** 以前的回答，新的在前。 */
@@ -119,7 +119,7 @@ export interface RepeatQuestionProps extends RootProps {
 }
 
 /** 同一个问题又来了：先摆出上次的回答，一下就能沿用，也可以让它以后别再问。 */
-export function RepeatQuestion({ question, by, answers, why, onReuse, onAnswer, onOpenOrigin, className, id }: RepeatQuestionProps) {
+export function RepeatQuestion({ question, by, answers, why, onReuse, onAnswer, onOpenOrigin, className, style, ref }: RepeatQuestionProps) {
   const { repeats: w, common } = useContextWords();
   const [writing, setWriting] = useState(false);
   const [text, setText] = useState("");
@@ -129,7 +129,7 @@ export function RepeatQuestion({ question, by, answers, why, onReuse, onAnswer, 
   const differs = new Set(answers.map((answer) => answer.text.trim())).size > 1;
   const answer = () => { if (text.trim()) void task.run(() => onAnswer(text.trim(), always)); };
   return (
-    <section id={id} role="group" aria-label={question} className={cx("du-context", "du-context-panel", "du-context-pad", "du-context-stack", className)}>
+    <section style={style} ref={ref} role="group" aria-label={question} className={cx("du-context", "du-context-panel", "du-context-pad", "du-context-stack", className)}>
       <Meta><span>{w.title}</span><span>{w.asked(answers.length)}</span>{by && <span>{w.askedBy}<ActorName actor={by} /></span>}</Meta>
       <h3 className="du-context-question">{question}</h3>
       {why && <p className="du-context-note">{w.why}：{why}</p>}
@@ -166,7 +166,7 @@ export interface StandingAnswersProps extends RootProps {
 }
 
 /** 已经不用再问的事。看得见它替你答了多少次，随时可以收回来。 */
-export function StandingAnswers({ answers, onEdit, onStop, className, id }: StandingAnswersProps) {
+export function StandingAnswers({ answers, onEdit, onStop, className,  }: StandingAnswersProps) {
   const { repeats: w, common } = useContextWords();
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<{ id: string; text: string }>();
@@ -178,7 +178,7 @@ export function StandingAnswers({ answers, onEdit, onStop, className, id }: Stan
     void task.run(() => onEdit?.(each, text)).then((done) => { if (done) setEditing(undefined); });
   };
   return (
-    <Section id={id} className={className} title={w.standing} description={w.standingHint}>
+    <Section className={className} title={w.standing} description={w.standingHint}>
       {answers.length > 6 && <SearchField label={w.search} value={query} onChange={setQuery} />}
       {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       {answers.length === 0 ? <Empty art={<Icon name="help" size="xl" />} title={w.none} description={w.noneHint} /> : shown.length === 0 ? <Empty art={<Icon name="search" size="xl" />} title={common.nothingFound(query)} /> : (

@@ -1,7 +1,7 @@
 import { use, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { Icon } from "../../foundation/icon.tsx";
 import { useControlled } from "../../foundation/hooks.ts";
-import { cx, isComposing } from "../../foundation/utils.ts";
+import { cx, isComposing, type RootProps } from "../../foundation/utils.ts";
 import { formatNumber, formatPercent } from "../core/format.ts";
 import { colorOf, type DataColor } from "../core/palette.ts";
 import { useDataWords } from "../core/words.tsx";
@@ -12,7 +12,7 @@ import "../styles/chart.css";
 
 export interface TreeNode { key: string; name: string; /** 有下级时可以不给，按下级合计。 */ value?: number; note?: string; color?: DataColor; children?: readonly TreeNode[] }
 
-export interface TreemapProps {
+export interface TreemapProps extends Pick<RootProps, "className" | "style"> {
   label: string;
   nodes: readonly TreeNode[];
   height?: number;
@@ -22,7 +22,6 @@ export interface TreemapProps {
   onPathChange?: (path: readonly string[]) => void;
   /** 点到没有下级的一块。 */
   onLeafOpen?: (node: TreeNode, path: readonly string[]) => void;
-  className?: string;
 }
 
 export const weigh = (node: TreeNode): number => node.value ?? (node.children ?? []).reduce((sum, child) => sum + weigh(child), 0);
@@ -61,7 +60,7 @@ export function squarify<T>(items: readonly { item: T; value: number }[], width:
 }
 
 /** 占用的构成，能一层层走进去。回车进入，退格返回上一级。 */
-export function Treemap({ label, nodes, height = 280, format, path: givenPath, onPathChange, onLeafOpen, className }: TreemapProps) {
+export function Treemap({ label, nodes, height = 280, format, path: givenPath, onPathChange, onLeafOpen, className, style }: TreemapProps) {
   const w = useDataWords();
   const view = use(ChartViewContext);
   const [width, measure] = useChartWidth();
@@ -105,8 +104,8 @@ export function Treemap({ label, nodes, height = 280, format, path: givenPath, o
     best?.focus();
   };
 
-  if (!nodes.length) return <DataNotice kind="empty" small description="" title={w.noData} />;
-  return <figure className={cx("du-data-treemap", className)} aria-label={label}>
+  if (!nodes.length) return <DataNotice style={style} kind="empty" small description="" title={w.noData} />;
+  return <figure style={style} className={cx("du-data-treemap", className)} aria-label={label}>
     <nav className="du-data-treemap-trail" aria-label={w.trail}>
       {[{ name: label, depth: 0 }, ...trail.map((node, index) => ({ name: node.name, depth: index + 1 }))].map((item, index, all) => <span key={item.depth}>{index > 0 && <Icon name="chevronRight" size="xs" />}
         {index === all.length - 1 ? <strong>{item.name}</strong> : <button type="button" onClick={() => climb(item.depth)}>{item.name}</button>}</span>)}

@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { useId, useState, type ReactNode } from "react";
 import { Button, Checkbox, cx, Icon, InlineMessage, Spinner, useActing } from "../base.ts";
 import type { LinkReading } from "../core/link.ts";
@@ -6,7 +7,7 @@ import { useCompanionWords } from "../words.tsx";
 import { SessionFace } from "./SessionReturn.tsx";
 import "./link.css";
 
-export interface LinkGateProps {
+export interface LinkGateProps extends RootProps<HTMLElement> {
   /** 宿主读出来的结果。读不懂时直接说是哪一种不对。 */
   reading: LinkReading;
   /** checking 正在找；ask 找到了，等人答应；missing 没有；elsewhere 在另一台设备上；opening 正在打开。 */
@@ -22,14 +23,13 @@ export interface LinkGateProps {
   /** 会话不在时，去找别的。 */
   onFind?: () => void;
   onCancel: () => void;
-  className?: string;
 }
 
 /**
  * 从别的应用来的链接，先问一声。谁都能写一个链接，所以来源只算自称，带来的文字全部摆出来，
  * 并且只进输入框。放在小窗的正文或对话框里用。
  */
-export function LinkGate({ reading, state = "ask", session, place, onOpen, onNew, onFind, onCancel, className }: LinkGateProps) {
+export function LinkGate({ reading, state = "ask", session, place, onOpen, onNew, onFind, onCancel, className, style, ref }: LinkGateProps) {
   const words = useCompanionWords();
   const id = useId();
   const acting = useActing(words.failed);
@@ -70,7 +70,7 @@ export function LinkGate({ reading, state = "ask", session, place, onOpen, onNew
     );
   }
   return (
-    <section aria-labelledby={id} aria-busy={state === "checking" || opening || undefined} data-state={link ? state : "invalid"} className={cx("du-companion-link", "du-companion-link-gate", className)}>
+    <section style={style} ref={ref} aria-labelledby={id} aria-busy={state === "checking" || opening || undefined} data-state={link ? state : "invalid"} className={cx("du-companion-link", "du-companion-link-gate", className)}>
       <header>
         {link && state === "checking" ? <Spinner size="lg" /> : <Icon name={link && (state === "ask" || state === "opening") ? "link" : "alert"} size="lg" />}
         <div role="status"><h3 id={id}>{title}</h3>{link && <span>{link.from ? words.link.from(link.from) : words.link.outside}</span>}</div>

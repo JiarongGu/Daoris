@@ -1,4 +1,6 @@
 // 该让人知道的事。要人决定的排最前，同一处的合在一起，看过的安静下来。
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { PickMark } from "../../foundation/check.tsx";
 import { Callout } from "../../foundation/feedback.tsx";
@@ -32,7 +34,7 @@ export interface AlertHandlers {
   onMute?: (source: string) => Handled;
 }
 
-export interface AlertRowProps extends AlertHandlers {
+export interface AlertRowProps extends AlertHandlers, RootProps<HTMLLIElement> {
   alert: AlertData;
   /** 查找的字，命中的标出来。 */
   query?: string;
@@ -41,7 +43,7 @@ export interface AlertRowProps extends AlertHandlers {
   selected?: boolean;
 }
 
-export function AlertRow({ alert, query, selected, onSelect, onOpen, onAction, onRead, onSnooze, onRemove, onMute }: AlertRowProps) {
+export function AlertRow({ alert, query, selected, onSelect, onOpen, onAction, onRead, onSnooze, onRemove, onMute, className, style, ref }: AlertRowProps) {
   const words = useWords(), w = words.alerts, act = useAct();
   const { source } = alert;
   const more = [
@@ -64,7 +66,7 @@ export function AlertRow({ alert, query, selected, onSelect, onOpen, onAction, o
     </>
   );
   return (
-    <li className="du-operations-alert" data-pick-row={onSelect ? "" : undefined} data-selected={selected || undefined} data-read={alert.read || undefined}>
+    <li style={style} ref={ref} className={cx("du-operations-alert", className)} data-pick-row={onSelect ? "" : undefined} data-selected={selected || undefined} data-read={alert.read || undefined}>
       <div className="du-operations-alert-line">
         {onSelect && <PickMark aria-label={w.pick(alert.title)} checked={!!selected} onChange={(_, { shift }) => onSelect(shift)}>{mark}</PickMark>}
         {onOpen ? <button type="button" className="du-operations-alert-open" onClick={() => { onOpen(alert.id); if (!alert.read) void onRead?.([alert.id], true); }}>{body}</button> : <div className="du-operations-alert-open">{body}</div>}
@@ -82,7 +84,7 @@ export function AlertRow({ alert, query, selected, onSelect, onOpen, onAction, o
 
 export type AlertView = "all" | "needs-you" | "unread";
 
-export interface AlertCenterProps extends AlertHandlers {
+export interface AlertCenterProps extends AlertHandlers, RootProps {
   alerts: readonly AlertData[];
   view?: AlertView;
   /** 勿扰中：到这一刻为止；true 是一直。 */
@@ -102,7 +104,7 @@ export interface AlertCenterProps extends AlertHandlers {
 }
 
 /** 收着所有通知。没看的等你决定的排最前，其余按天分段。 */
-export function AlertCenter({ alerts, view, quiet, onQuiet, full, onRestore, loading, error, onRetry, onLoadMore, actions, ...on }: AlertCenterProps) {
+export function AlertCenter({ alerts, view, quiet, onQuiet, full, onRestore, loading, error, onRetry, onLoadMore, actions, className, style, ref, ...on }: AlertCenterProps) {
   const words = useWords(), w = words.alerts, { locale } = useOperationsSettings(), act = useAct(), now = useClock(), [own, setOwn] = useState<AlertView>(view ?? "all"), [query, setQuery] = useState("");
   const [picked, setPicked] = useState<readonly string[]>([]), [gone, setGone] = useState<readonly string[]>([]), last = useRef<string>(undefined);
   // 推迟的先不出现，到点自己回来。
@@ -125,7 +127,7 @@ export function AlertCenter({ alerts, view, quiet, onQuiet, full, onRestore, loa
       <ul>{items.map((one) => <AlertRow key={one.id} alert={one} query={query} {...on} {...(remove ? { onRemove: remove } : {})} {...(many ? { selected: chosen.includes(one.id), onSelect: (range: boolean) => pick(one.id, range) } : {})} />)}</ul></section>
   );
   return (
-    <div className="du-operations du-operations-alerts" data-picking={chosen.length > 0 || undefined}>
+    <div style={style} ref={ref} className={cx("du-operations du-operations-alerts", className)} data-picking={chosen.length > 0 || undefined}>
       <header>
         {chosen.length > 0 ? <>
           <span role="status">{w.picked(chosen.length)}</span><span />

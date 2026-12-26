@@ -1,3 +1,5 @@
+import { cx } from "../foundation/utils.ts";
+import type { RootProps } from "../foundation/utils.ts";
 import { useWorkspaceWords } from "./words.ts";
 import type { ReactNode } from "react";
 import { Icon } from "../foundation/icon.tsx";
@@ -16,18 +18,18 @@ export interface StatusOption {
   disabled?: boolean;
 }
 
-export function StatusDot({ tone = "neutral", progress }: { tone?: Tone; progress?: number }) {
-  if (progress === undefined) return <span className="du-workspace-dot" data-tone={tone} aria-hidden="true" />;
+export function StatusDot({ tone = "neutral", progress, className, style }: { tone?: Tone; progress?: number } & Pick<RootProps, "className" | "style">) {
+  if (progress === undefined) return <span style={style} className={cx("du-workspace-dot", className)} data-tone={tone} aria-hidden="true" />;
   const amount = Math.min(Math.max(progress, 0), 1);
   return (
-    <svg className="du-workspace-ring" data-tone={tone} width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+    <svg style={style} className={cx("du-workspace-ring", className)} data-tone={tone} width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
       <circle cx="7" cy="7" r="5.75" fill="none" stroke="currentColor" strokeWidth="1.5" />
       <circle cx="7" cy="7" r="2" fill="none" stroke="currentColor" strokeWidth="4" pathLength="1" strokeDasharray={`${amount} 1`} transform="rotate(-90 7 7)" />
     </svg>
   );
 }
 
-export interface StatusPickerProps {
+export interface StatusPickerProps extends Pick<RootProps, "className"> {
   options: readonly StatusOption[];
   value: string;
   onChange?: (value: string) => void;
@@ -37,7 +39,7 @@ export interface StatusPickerProps {
 }
 
 /** 状态由使用方定义；组件不预设任何一套流程。 */
-export function StatusPicker({ options, value, onChange, label: ownLabel, disabled, readOnly }: StatusPickerProps) {
+export function StatusPicker({ options, value, onChange, label: ownLabel, disabled, readOnly, className }: StatusPickerProps) {
   const w = useWorkspaceWords();
   const label = ownLabel ?? w.status;
   const current = options.find((option) => option.value === value);
@@ -47,9 +49,9 @@ export function StatusPicker({ options, value, onChange, label: ownLabel, disabl
       <span>{current?.label ?? w.unknownStatus}</span>
     </>
   );
-  if (readOnly || !onChange) return <span className="du-workspace-status" data-tone={current?.tone ?? "neutral"}>{body}</span>;
+  if (readOnly || !onChange) return <span className={cx("du-workspace-status", className)} data-tone={current?.tone ?? "neutral"}>{body}</span>;
   return (
-    <MenuButton label={label} variant="soft" disabled={disabled} entries={options.map((option) => ({
+    <MenuButton className={className} label={label} variant="soft" disabled={disabled} entries={options.map((option) => ({
         id: option.value,
         label: option.label,
         description: option.hint,
@@ -68,10 +70,10 @@ export type Priority = "urgent" | "high" | "normal" | "low";
 const PRIORITIES: readonly Priority[] = ["urgent", "high", "normal", "low"];
 
 /** 旗子的颜色之外总带文字，不只靠颜色区分。 */
-export function PriorityMark({ priority }: { priority: Priority }) {
+export function PriorityMark({ priority, className, style, ref }: { priority: Priority } & RootProps<HTMLSpanElement>) {
   const w = useWorkspaceWords();
   return (
-    <span className="du-workspace-priority" data-priority={priority}>
+    <span style={style} ref={ref} className={cx("du-workspace-priority", className)} data-priority={priority}>
       <Icon name="flag" size="sm" />
       <span className="du-foundation-hidden">{w.priority}</span>
       {w.priorities[priority]}
@@ -79,16 +81,16 @@ export function PriorityMark({ priority }: { priority: Priority }) {
   );
 }
 
-export interface PriorityPickerProps {
+export interface PriorityPickerProps extends Pick<RootProps, "className"> {
   value: Priority;
   onChange: (value: Priority) => void;
   disabled?: boolean;
 }
 
-export function PriorityPicker({ value, onChange, disabled }: PriorityPickerProps) {
+export function PriorityPicker({ value, onChange, disabled, className }: PriorityPickerProps) {
   const w = useWorkspaceWords();
   return (
-    <MenuButton label={w.priority} variant="soft" disabled={disabled} entries={PRIORITIES.map((item) => ({
+    <MenuButton className={className} label={w.priority} variant="soft" disabled={disabled} entries={PRIORITIES.map((item) => ({
         id: item,
         label: w.priorities[item],
         icon: <span className="du-workspace-priority" data-priority={item}><Icon name="flag" size="sm" /></span>,

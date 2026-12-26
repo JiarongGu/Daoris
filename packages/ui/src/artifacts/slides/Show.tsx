@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { clock } from "../core/format.ts";
 import { useModal } from "../../foundation/modal.ts";
@@ -7,7 +8,7 @@ import { SlideFit, type Slide } from "./Deck.tsx";
 import "../browser/browser.css";
 import "./show.css";
 
-export interface SlideShowProps {
+export interface SlideShowProps extends Pick<RootProps, "className" | "style"> {
   title: string;
   slides: readonly Slide[];
   startAt?: string | undefined;
@@ -21,7 +22,7 @@ export interface SlideShowProps {
 }
 
 /** 放映。方向键、空格、翻页笔都能翻；数字加回车跳页，B 黑屏，N 开关备注，Esc 结束。 */
-export function SlideShow({ title, slides, startAt, width = 1280, height = 720, presenter = false, renderSlide, onClose }: SlideShowProps) {
+export function SlideShow({ title, slides, startAt, width = 1280, height = 720, presenter = false, renderSlide, onClose, className, style }: SlideShowProps) {
   const t = useArtifactWords();
   const visible = slides.filter((slide) => !slide.hidden || slide.id === startAt);
   const [at, setAt] = useState(() => Math.max(0, visible.findIndex((slide) => slide.id === startAt)));
@@ -68,7 +69,7 @@ export function SlideShow({ title, slides, startAt, width = 1280, height = 720, 
 
   if (!slide) return null;
   return (
-    <dialog {...modal} aria-label={t.slides.showing(title)} tabIndex={-1} className={cx("du-artifacts-show", speaking && "du-artifacts-show-speaking")} data-idle={(idle && !speaking) || undefined} data-theme="dark"
+    <dialog style={style} {...modal} aria-label={t.slides.showing(title)} tabIndex={-1} className={cx("du-artifacts-show", speaking && "du-artifacts-show-speaking", className)} data-idle={(idle && !speaking) || undefined} data-theme="dark"
       onPointerMove={stir}
       onKeyDown={(event) => {
         modal.onKeyDown(event);

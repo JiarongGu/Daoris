@@ -1,3 +1,5 @@
+import { useMergedRef } from "../../foundation/hooks.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { Children, useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { cx, firstFocusable, IconButton, isComposing, Spinner, useLatest } from "../base.ts";
 import type { CompanionStatus, Size, SourceApp } from "../types.ts";
@@ -7,7 +9,7 @@ import "./window.css";
 
 export type HideReason = "escape" | "button" | "blur";
 
-export interface CompanionWindowProps {
+export interface CompanionWindowProps extends RootProps<HTMLElement> {
   /** 刚被唤起时为真。变成真的那一刻，焦点进到输入框；没有输入框就进正文。 */
   open?: boolean;
   /** 读屏用的名字，默认就是标题。 */
@@ -46,17 +48,17 @@ export interface CompanionWindowProps {
   onMoveStart?: (event: PointerEvent<HTMLElement>) => void;
   /** 内容要多大。宿主按它调整窗口，免得留白或者被裁掉。 */
   onMeasure?: (size: Size) => void;
-  className?: string;
 }
 
 /** 从桌面唤起的小窗：标题、正文、取来的内容、输入框和底栏，都是槽位。 */
 export function CompanionWindow({
   open = true, label, title, variant, status, source, onSource, heading, actions, notice, materials, composer, footer, children, bodyHeight,
-  pinned, onPinnedChange, onExpand, onHide, hideOnBlur, onMoveStart, onMeasure, className,
+  pinned, onPinnedChange, onExpand, onHide, hideOnBlur, onMoveStart, onMeasure, className, style, ref,
 }: CompanionWindowProps) {
   const words = useCompanionWords();
   const id = useId();
   const root = useRef<HTMLElement>(null);
+  const outer = useMergedRef(root, ref);
   const input = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const hide = useLatest(onHide);
@@ -107,7 +109,7 @@ export function CompanionWindow({
   const hasBody = Children.toArray(children).length > 0;
   const head = title || heading || source || actions || onPinnedChange || onExpand || onHide || status;
   return (
-    <section ref={root} tabIndex={-1} role="dialog" {...(label ? { "aria-label": label } : title ? { "aria-labelledby": id } : { "aria-label": words.handle.open })}
+    <section style={style} ref={outer} tabIndex={-1} role="dialog" {...(label ? { "aria-label": label } : title ? { "aria-labelledby": id } : { "aria-label": words.handle.open })}
       data-variant={variant ?? (hasBody ? "panel" : "bar")} data-status={status} data-pinned={pinned || undefined} className={cx("du-companion-window", className)} onKeyDown={keys}>
       {head && (
         <header className="du-companion-window-head" data-du-companion-drag="" data-movable={onMoveStart ? "" : undefined} onPointerDown={press}>

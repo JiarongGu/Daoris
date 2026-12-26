@@ -1,4 +1,5 @@
 // 各处都用的小部件：标签、进度、时间、人、空白和报错。
+import type { RootProps } from "../../foundation/utils.ts";
 import { Callout } from "../../foundation/feedback.tsx";
 import { Person } from "../../foundation/person.tsx";
 import { SectionHead } from "../../foundation/layout.tsx";
@@ -43,7 +44,7 @@ export function Elapsed({ from, to, live }: { from?: Moment; to?: Moment; live?:
 }
 
 /** 倒数到某一刻。一小时以内走秒，更久只说几小时几分。到点叫一次 onDone。 */
-export function Countdown({ to, prefix, onDone }: { to: Moment; prefix?: (time: string) => string; onDone?: () => void }) {
+export function Countdown({ to, prefix, onDone, className, style, ref }: { to: Moment; prefix?: (time: string) => string; onDone?: () => void } & RootProps<HTMLSpanElement>) {
   const words = useWords(), at = moment(to), rough = useClock();
   const near = at !== undefined && at - rough < HOUR && at - rough > -HOUR;
   const now = useClock(near ? "second" : "minute"), left = at === undefined ? 0 : at - now, over = left <= 0;
@@ -54,7 +55,7 @@ export function Countdown({ to, prefix, onDone }: { to: Moment; prefix?: (time: 
   }, [over, tell]);
   if (at === undefined) return null;
   const said = over ? words.soon : left < HOUR ? clockText(left + 999) : words.span(spanParts(left));
-  return <span className="du-operations-time" role="timer" aria-live="off">{over || !prefix ? said : prefix(said)}</span>;
+  return <span style={style} ref={ref} className={cx("du-operations-time", className)} role="timer" aria-live="off">{over || !prefix ? said : prefix(said)}</span>;
 }
 
 /** 多久以前；隔天就写日期。悬停看完整时刻。 */

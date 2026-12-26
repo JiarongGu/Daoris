@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { useState } from "react";
 import { needsPerson } from "../core/state.ts";
 import type { Credential, CredentialAct, CredentialHandlers, FieldSpec, Provider } from "../core/types.ts";
@@ -9,7 +10,7 @@ import { SecretField, type SecretFieldProps } from "../parts/secret.tsx";
 import { Button, Empty, Icon, IconButton, InlineEdit, Menu, Timestamp, useConfirm, type MenuEntry } from "../parts/shared.ts";
 import "../styles/base.css";
 
-export interface CredentialListProps extends CredentialHandlers {
+export interface CredentialListProps extends CredentialHandlers, RootProps<HTMLElement> {
   credentials: readonly Credential[];
   providers?: readonly Provider[];
   /** 添加时要填的格子。和 onAdd 一起给才有添加。 */
@@ -20,14 +21,14 @@ export interface CredentialListProps extends CredentialHandlers {
 }
 
 /** 自带的密钥。只显示结尾几位，能换、能查、能删，写明谁在用它。 */
-export function CredentialList({ credentials, providers = [], addFields, recognize, store, ...acts }: CredentialListProps) {
+export function CredentialList({ credentials, providers = [], addFields, recognize, store, className, style, ref, ...acts }: CredentialListProps) {
   const words = useAccessWords(), w = words.credentials, report = useReport<CredentialHandlers>(acts);
   const [adding, setAdding] = useState(false), [changing, setChanging] = useState<string>(), [secret, setSecret] = useState<string>(), [ask, question] = useConfirm();
   const may = (one: Credential, act: CredentialAct) => report.takes(handlerOf(act)) && (one.can?.includes(act) ?? !one.managed), adds = addFields && report.takes("onAdd");
   const close = () => { setChanging(undefined); setSecret(undefined); };
   const add = adds && <Button size="sm" icon="plus" onClick={() => setAdding(true)}>{w.add}</Button>;
   return (
-    <Panel title={w.title} description={w.detail} actions={credentials.length > 0 && add}>
+    <Panel className={className} style={style} ref={ref} title={w.title} description={w.detail} actions={credentials.length > 0 && add}>
       {credentials.length === 0 && <Empty layout="line" title={w.empty} actions={add} />}
       {credentials.length > 0 && (
         <ul className="du-identity-list">

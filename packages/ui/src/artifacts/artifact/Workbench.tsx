@@ -1,3 +1,5 @@
+import { useMergedRef } from "../../foundation/hooks.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { ResizeEdge } from "../../navigation/layout/ResizeEdge.tsx";
 import { useFileWords } from "../../files/words.ts";
 import { InlineEdit } from "../../forms/inputs/Inline.tsx";
@@ -49,7 +51,7 @@ export interface WorkbenchSide {
   footer?: ReactNode;
 }
 
-export interface ArtifactWorkbenchProps {
+export interface ArtifactWorkbenchProps extends RootProps<HTMLElement> {
   artifact: Artifact;
   /** 几种看法，通常是预览和源代码。切走再切回来，原来的滚动和状态都在。 */
   views: readonly WorkbenchView[];
@@ -99,7 +101,6 @@ export interface ArtifactWorkbenchProps {
   overlay?: ReactNode;
   /** 贴在底部的一条，通常是修改请求的输入框。 */
   footer?: ReactNode;
-  className?: string | undefined;
 }
 
 /**
@@ -109,11 +110,12 @@ export interface ArtifactWorkbenchProps {
 export function ArtifactWorkbench({
   artifact, views, view, defaultView, onViewChange, artifacts, onSelectArtifact, versionId, defaultVersionId, onVersionChange,
   onRestore, onCompare, onNameVersion, sides = [], side, onSideChange, onRename, copyText, copyMenu = [], onRefresh, onShare, shared,
-  menu = [], tools, expanded, onExpandedChange, onClose, cover, overlay, footer, className,
+  menu = [], tools, expanded, onExpandedChange, onClose, cover, overlay, footer, className, style, ref,
 }: ArtifactWorkbenchProps) {
   const t = useArtifactWords(), v = useFileWords();
   const look = useKind(artifact.kind);
   const root = useRef<HTMLElement>(null);
+  const outer = useMergedRef(root, ref);
   const size = useElementSize(root);
   const width: WorkbenchContext["width"] = size === undefined || size.width >= 760 ? "wide" : size.width >= 620 ? "medium" : "narrow";
   const wide = width === "wide";
@@ -205,7 +207,7 @@ export function ArtifactWorkbench({
   const stepper = !cover && <VersionStepper versions={artifact.versions} value={spot.version?.id} onChange={showVersion} onOpenHistory={() => showSide("history")} />;
 
   return (
-    <section ref={root} aria-label={t.workbench.label(artifact.title)} data-width={width} data-full={full || undefined} className={cx("du-artifacts-workbench", className)} onKeyDown={onKeyDown}>
+    <section style={style} ref={outer} aria-label={t.workbench.label(artifact.title)} data-width={width} data-full={full || undefined} className={cx("du-artifacts-workbench", className)} onKeyDown={onKeyDown}>
       <header className="du-artifacts-workbench-head">
         <div className="du-artifacts-workbench-name">
           <KindMark kind={artifact.kind} size="sm" />
@@ -271,22 +273,22 @@ export function ArtifactWorkbench({
   );
 }
 
-export interface ArtifactTabsProps {
+export interface ArtifactTabsProps extends RootProps {
   artifacts: readonly ArtifactSummary[];
   value: string;
   onChange: (id: string) => void;
   onClose?: ((id: string) => void) | undefined;
-  className?: string | undefined;
 }
 
 /** 同时开着几个产物时的标签条。Delete 关掉当前的，中键也行。 */
-export function ArtifactTabs({ artifacts, value, onChange, onClose, className }: ArtifactTabsProps) {
+export function ArtifactTabs({ artifacts, value, onChange, onClose, className, style, ref }: ArtifactTabsProps) {
   const t = useArtifactWords(), v = useFileWords();
   const row = useRef<HTMLDivElement>(null);
+  const outer = useMergedRef(row, ref);
   useEffect(() => { revealWithin(row.current, row.current?.querySelector("[aria-selected=true]")); }, [value]);
   const focusAt = (index: number) => row.current?.querySelectorAll<HTMLElement>("[role=tab]")[index]?.focus();
   return (
-    <div ref={row} role="tablist" aria-label={t.workbench.open} className={cx("du-artifacts-tabs", className)}>
+    <div style={style} ref={outer} role="tablist" aria-label={t.workbench.open} className={cx("du-artifacts-tabs", className)}>
       {artifacts.map((artifact, index) => {
         const on = artifact.id === value;
         return (

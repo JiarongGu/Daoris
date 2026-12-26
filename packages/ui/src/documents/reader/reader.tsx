@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type PointerEvent, type ReactNode } from "react";
 import { IconButton } from "../../foundation/button.tsx";
-import { useControlled, useElementSize, useLatest } from "../../foundation/hooks.ts";
-import { commandKey, cx, isComposing } from "../../foundation/utils.ts";
+import { useControlled, useElementSize, useLatest, useMergedRef } from "../../foundation/hooks.ts";
+import { commandKey, cx, isComposing, type RootProps } from "../../foundation/utils.ts";
 import { useWords } from "../../foundation/words.tsx";
 import { CommentPanel, CommentThread, MarginNotes, type CommentHandlers, type MarginNote } from "../annotate/comments.tsx";
 import { CommentComposer } from "../annotate/composer.tsx";
@@ -39,7 +39,7 @@ export interface SuggestionDraft {
   reason?: string;
 }
 
-export interface DocumentReaderProps extends Omit<HTMLAttributes<HTMLElement>, "title" | "content"> {
+export interface DocumentReaderProps extends Omit<HTMLAttributes<HTMLElement>, "title" | "content">, Pick<RootProps<HTMLElement>, "ref"> {
   title: ReactNode;
   /** 还没到时不给，会显示占位。 */
   content?: DocumentContent | readonly Block[] | undefined;
@@ -96,11 +96,12 @@ const DRAFT = "du-draft";
 export function DocumentReader({
   title, content: given, state, header, notice, sources, me, annotations = none, onAnnotate, people, comments = {}, revisions = none, onSuggest, review = {},
   onQuote, selectionActions, currentMark, onCurrentMarkChange, preferences: givenPreferences, onPreferencesChange, article: options = {}, start: leading, actions,
-  defaultOutline = true, shortcuts = "inside", className, ...rest
+  defaultOutline = true, shortcuts = "inside", className, ref, ...rest
 }: DocumentReaderProps) {
   const words = useDocumentWords();
   const common = useWords();
   const root = useRef<HTMLElement>(null);
+  const outer = useMergedRef(root, ref);
   const text = useRef<HTMLElement>(null);
   const settingsButton = useRef<HTMLButtonElement>(null);
   const size = useElementSize(root);
@@ -311,7 +312,7 @@ export function DocumentReader({
   const layoutKey = [preferences.scale, preferences.measure, preferences.typeface, preferences.leading, preferences.indent, preferences.justify].join("|");
 
   return (
-    <section ref={root} aria-label={typeof title === "string" ? title : undefined} {...rest} className={cx("du-documents-reader", className)} data-room={room} data-mode={preferences.mode} data-over={width < 900 || undefined}>
+    <section ref={outer} aria-label={typeof title === "string" ? title : undefined} {...rest} className={cx("du-documents-reader", className)} data-room={room} data-mode={preferences.mode} data-over={width < 900 || undefined}>
       <header className="du-documents-reader-bar">
         {leading}
         {ready && room === "wide" && !paged && outline.length > 0 && <IconButton size="sm" icon="panelLeft" label={words.outline} pressed={outlined} onClick={() => setOutlined(!outlined)} />}

@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { CheckInput } from "../../foundation/check.tsx";
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
@@ -15,7 +16,7 @@ import "../revise/ask.css";
 
 /* ---------- 谁在操作 ---------- */
 
-export interface ControlBannerProps {
+export interface ControlBannerProps extends RootProps {
   /** working 助手在动手   waiting 停下来等你   handed 交给你了   done 做完了 */
   state: "working" | "waiting" | "handed" | "done";
   actor?: Actor | undefined;
@@ -29,12 +30,12 @@ export interface ControlBannerProps {
 }
 
 /** 画面上方的一条：现在是谁在操作，随时可以接过来或叫停。 */
-export function ControlBanner({ state, actor, doing, onTakeOver, onHandBack, onStop }: ControlBannerProps) {
+export function ControlBanner({ state, actor, doing, onTakeOver, onHandBack, onStop, className, style, ref }: ControlBannerProps) {
   const t = useArtifactWords();
   const act = useAct((work: () => unknown) => work());
   const name = actor?.name ?? t.agent.assistant;
   return (
-    <div className="du-artifacts-control-banner" data-state={state}>
+    <div style={style} ref={ref} className={cx("du-artifacts-control-banner", className)} data-state={state}>
       <Icon name={state === "handed" ? "person" : state === "waiting" ? "circlePause" : state === "done" ? "check" : "sparkle"} size="md" />
       <span role="status"><b>{t.agent.states[state](name)}</b>{doing && <span className={state === "working" ? "du-artifacts-shimmer" : undefined}>{doing}</span>}</span>
       {act.error && <span role="alert">{act.error}</span>}
@@ -45,7 +46,7 @@ export function ControlBanner({ state, actor, doing, onTakeOver, onHandBack, onS
   );
 }
 
-export interface AgentPointerProps {
+export interface AgentPointerProps extends RootProps<HTMLSpanElement> {
   /** 0 到 1，画面里的位置。undefined 就不显示。 */
   at: { x: number; y: number } | undefined;
   name?: string | undefined;
@@ -56,10 +57,10 @@ export interface AgentPointerProps {
 }
 
 /** 助手的指针。和你自己的鼠标样子不同，不会认错。 */
-export function AgentPointer({ at, name, clicks = 0, typing }: AgentPointerProps) {
+export function AgentPointer({ at, name, clicks = 0, typing, className, style, ref }: AgentPointerProps) {
   if (!at) return null;
   return (
-    <span aria-hidden="true" className="du-artifacts-agent-pointer" style={{ left: `${at.x * 100}%`, top: `${at.y * 100}%` } as CSSProperties}>
+    <span ref={ref} aria-hidden="true" className={cx("du-artifacts-agent-pointer", className)} style={{ left: `${at.x * 100}%`, top: `${at.y * 100}%`, ...style } as CSSProperties}>
       {clicks > 0 && <i key={clicks} />}
       <svg width="20" height="22" viewBox="0 0 20 22"><path d="M2.5 1.8 17 9.6a.9.9 0 0 1-.2 1.7l-5.9 1.5-3 5.4a.9.9 0 0 1-1.7-.2L1.3 2.8a.9.9 0 0 1 1.2-1Z" /></svg>
       {(typing || name) && <span>{typing ?? name}</span>}
@@ -89,11 +90,11 @@ const actionIcons: Record<BrowserActionKind, IconName> = {
 };
 
 /** 助手在网页上一步步做了什么。换了网站时插一行网站名。 */
-export function BrowserActivity({ actions, onOpenShot, className }: { actions: readonly BrowserAction[]; onOpenShot?: ((action: BrowserAction) => void) | undefined; className?: string | undefined }) {
+export function BrowserActivity({ actions, onOpenShot, className, style }: { actions: readonly BrowserAction[]; onOpenShot?: ((action: BrowserAction) => void) | undefined } & Pick<RootProps, "className" | "style">) {
   const t = useArtifactWords();
-  if (actions.length === 0) return <Empty icon="globe" title={t.agent.noActions} />;
+  if (actions.length === 0) return <Empty style={style} icon="globe" title={t.agent.noActions} />;
   return (
-    <ol className={cx("du-artifacts-activity", className)} aria-label={t.agent.activity}>
+    <ol style={style} className={cx("du-artifacts-activity", className)} aria-label={t.agent.activity}>
       {actions.map((action, index) => {
         const host = action.address ? hostOf(action.address) : undefined;
         const before = actions.slice(0, index).findLast((item) => item.address)?.address;
@@ -276,13 +277,13 @@ export interface SitePlan {
 }
 
 /** 动手之前把整个计划摆出来：去哪些网站、做哪几步、绝不做什么。点头之后，计划内的不再一件件问。 */
-export function SitePlanRequest({ plan, onApprove, onDeny, onEdit }: { plan: SitePlan; onApprove: (sites: string[]) => unknown; onDeny: () => unknown; onEdit?: (() => void) | undefined }) {
+export function SitePlanRequest({ plan, onApprove, onDeny, onEdit, className, style, ref }: { plan: SitePlan; onApprove: (sites: string[]) => unknown; onDeny: () => unknown; onEdit?: (() => void) | undefined } & RootProps<HTMLElement>) {
   const t = useArtifactWords();
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
   const act = useAct((work: () => unknown) => work());
   const kept = plan.sites.filter((site) => !skipped.has(site.address));
   return (
-    <section aria-label={plan.title} className="du-artifacts-site du-artifacts-plan">
+    <section style={style} ref={ref} aria-label={plan.title} className={cx("du-artifacts-site du-artifacts-plan", className)}>
       <header><span><Icon name="checklist" size="lg" /></span><div><h3>{plan.title}</h3><p>{t.site.planAbout}</p></div></header>
       <ol>{plan.steps.map((step, index) => <li key={index}>{step}</li>)}</ol>
       <div role="group" aria-label={t.site.planSites}>
@@ -317,7 +318,7 @@ export interface SiteRule {
 }
 
 /** 哪些网站可以直接操作、哪些要问、哪些不许去。 */
-export function SiteRuleList({ rules, onChange, onRemove, onAdd }: { rules: readonly SiteRule[]; onChange: (rule: SiteRule, next: SiteRule["rule"]) => unknown; onRemove?: ((rule: SiteRule) => unknown) | undefined; onAdd?: ((host: string) => unknown) | undefined }) {
+export function SiteRuleList({ rules, onChange, onRemove, onAdd, className, style, ref }: { rules: readonly SiteRule[]; onChange: (rule: SiteRule, next: SiteRule["rule"]) => unknown; onRemove?: ((rule: SiteRule) => unknown) | undefined; onAdd?: ((host: string) => unknown) | undefined } & RootProps) {
   const t = useArtifactWords();
   const [text, setText] = useState("");
   const act = useAct((work: () => unknown) => work());
@@ -327,7 +328,7 @@ export function SiteRuleList({ rules, onChange, onRemove, onAdd }: { rules: read
     if (await act.run(() => onAdd(hostOf(raw.includes("://") ? raw : `https://${raw}`)))) setText("");
   };
   return (
-    <div className="du-artifacts-rules">
+    <div style={style} ref={ref} className={cx("du-artifacts-rules", className)}>
       {onAdd && (
         <div>
           <Input value={text} aria-label={t.site.addSite} placeholder="example.com" onChange={setText} onKeyDown={(event) => { if (event.key === "Enter" && !isComposing(event)) { event.preventDefault(); void add(); } }} />

@@ -6,8 +6,8 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { SearchField } from "../../forms/index.ts";
 import { IconButton } from "../../foundation/button.tsx";
 import { Empty } from "../../foundation/empty.tsx";
-import { useWidth } from "../../foundation/hooks.ts";
-import { commandKey, isComposing } from "../../foundation/utils.ts";
+import { useWidth, useMergedRef } from "../../foundation/hooks.ts";
+import { commandKey, isComposing, type RootProps, cx } from "../../foundation/utils.ts";
 import { Menu, type MenuEntryList } from "../../navigation/overlay/Menu";
 import { outputKey, outputOrder, type OutputStop } from "../core/gather.ts";
 import { OutputList, useLeads } from "../list/list.tsx";
@@ -20,7 +20,7 @@ import "../styles/desk.css";
 
 const KEPT = 5;
 
-export interface OutputDeskProps {
+export interface OutputDeskProps extends RootProps {
   /** 只留最要紧的：没有来源、翻页和部件自己的工具栏。浮窗用它。 */
   tight?: boolean;
   /** 够这么宽就清单和阅读区并排。 */
@@ -35,11 +35,12 @@ export interface OutputDeskProps {
   onLeave?: () => void;
 }
 
-export function OutputDesk({ tight = false, splitAt = 780, end, arrange = [], empty, onLeave }: OutputDeskProps) {
+export function OutputDesk({ tight = false, splitAt = 780, end, arrange = [], empty, onLeave, className, style, ref }: OutputDeskProps) {
   const words = useWords();
   const { all } = useOutputParts();
   const { items, turns, view, current, latest, open, list, follow, hold, change } = useOutputs();
   const root = useRef<HTMLDivElement>(null);
+  const outer = useMergedRef(root, ref);
   const width = useWidth(root);
   const split = !tight && width >= splitAt;
   const [searching, setSearching] = useState(false);
@@ -84,7 +85,7 @@ export function OutputDesk({ tight = false, splitAt = 780, end, arrange = [], em
   };
 
   return (
-    <div ref={root} className="du-outputs-desk" data-split={split || undefined} data-tight={tight || undefined} onKeyDown={pressed}>
+    <div style={style} ref={outer} className={cx("du-outputs-desk", className)} data-split={split || undefined} data-tight={tight || undefined} onKeyDown={pressed}>
       <div className="du-outputs-lists" data-finds={items.length > 0 || undefined} inert={side === "reader"} data-away={side === "reader" || undefined}>
         <header className="du-outputs-desk-head">
           <h2>{words.outputs}</h2>

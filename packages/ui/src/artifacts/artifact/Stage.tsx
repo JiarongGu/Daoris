@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { Input } from "../../foundation/input.tsx";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
@@ -17,7 +18,7 @@ export interface StageProblem {
   description?: string;
 }
 
-export interface ArtifactStageProps {
+export interface ArtifactStageProps extends RootProps {
   status?: ArtifactStatus | undefined;
   /** 决定骨架画成什么样。 */
   kind?: ArtifactKind | undefined;
@@ -40,12 +41,11 @@ export interface ArtifactStageProps {
   /** 被拦下时能做的事，例如去开权限。 */
   blockedActions?: ReactNode;
   children?: ReactNode;
-  className?: string | undefined;
 }
 
 /** 内容的舞台。正常时只显示内容；正在写、没做成、停下、被拦时各有说法和去路。 */
 export function ArtifactStage({
-  status = "ready", kind, progress, error, loading, live, onStop, onRetry, onResume, onRepair, onFallback, fallbackLabel, blockedActions, children, className,
+  status = "ready", kind, progress, error, loading, live, onStop, onRetry, onResume, onRepair, onFallback, fallbackLabel, blockedActions, children, className, style, ref,
 }: ArtifactStageProps) {
   const t = useArtifactWords();
   const act = useAct((work: () => unknown) => work());
@@ -78,7 +78,7 @@ export function ArtifactStage({
   }
 
   return (
-    <div className={cx("du-artifacts-stage", className)} data-status={status} aria-busy={status === "generating" || Boolean(loading)}>
+    <div style={style} ref={ref} className={cx("du-artifacts-stage", className)} data-status={status} aria-busy={status === "generating" || Boolean(loading)}>
       {(dim || status === "generating") && <ProgressBar size="sm" max={1} className="du-artifacts-stage-meter" label={progress?.label ?? t.stage.loading} value={status === "generating" ? progress?.value : undefined} />}
       <div className="du-artifacts-stage-body" data-dim={dim || undefined}>{body}</div>
       {status === "generating" && (
@@ -100,10 +100,10 @@ export function ArtifactStage({
 }
 
 /** 等内容时的骨架，按种类画出大概的样子。 */
-export function StageSkeleton({ kind = "document" }: { kind?: ArtifactKind | undefined }) {
+export function StageSkeleton({ kind = "document", className, style, ref }: { kind?: ArtifactKind | undefined } & RootProps) {
   const shape = kind === "code" || kind === "data" ? "code" : kind === "slides" || kind === "image" || kind === "video" || kind === "diagram" ? "frame" : kind === "page" || kind === "app" ? "page" : kind === "sheet" ? "grid" : "text";
   const count = { code: 14, frame: 1, page: 7, grid: 40, text: 10 }[shape];
-  return <div aria-hidden="true" className="du-artifacts-skeleton" data-shape={shape}>{Array.from({ length: count }, (_, at) => <span key={at} />)}</div>;
+  return <div style={style} ref={ref} aria-hidden="true" className={cx("du-artifacts-skeleton", className)} data-shape={shape}>{Array.from({ length: count }, (_, at) => <span key={at} />)}</div>;
 }
 
 function ProblemDetail({ text }: { text: string }) {
@@ -117,13 +117,13 @@ function ProblemDetail({ text }: { text: string }) {
 }
 
 /** “让助手修好它”：可以直接交，也可以先补一句。 */
-export function RepairBox({ onRepair, label, compact }: { onRepair: (note: string) => unknown; label?: string | undefined; compact?: boolean | undefined }) {
+export function RepairBox({ onRepair, label, compact, className, style, ref }: { onRepair: (note: string) => unknown; label?: string | undefined; compact?: boolean | undefined } & RootProps) {
   const t = useArtifactWords();
   const [note, setNote] = useState("");
   const act = useAct(onRepair);
   const send = async () => { if (await act.run(note.trim())) setNote(""); };
   return (
-    <div className="du-artifacts-repair" data-compact={compact || undefined}>
+    <div style={style} ref={ref} className={cx("du-artifacts-repair", className)} data-compact={compact || undefined}>
       <Input value={note} aria-label={t.stage.repairNote} placeholder={t.stage.repairNote} onChange={setNote}
         onKeyDown={(event) => { if (event.key === "Enter" && !isComposing(event)) { event.preventDefault(); void send(); } }} />
       <Button variant="solid" size={compact ? "sm" : "md"} icon="sparkle" busy={act.busy} onClick={() => void send()}>{label ?? t.stage.repair}</Button>
@@ -132,7 +132,7 @@ export function RepairBox({ onRepair, label, compact }: { onRepair: (note: strin
   );
 }
 
-export interface RuntimeProblemsProps {
+export interface RuntimeProblemsProps extends RootProps<HTMLElement> {
   problems: readonly RuntimeProblem[];
   onRepair?: ((problems: readonly RuntimeProblem[], note: string) => unknown) | undefined;
   /** 点出处时跳到源代码。 */
@@ -142,7 +142,7 @@ export interface RuntimeProblemsProps {
 }
 
 /** 预览里跑出来的问题。收着时只占一行，不挡内容；有新问题时数字会动一下。 */
-export function RuntimeProblems({ problems, onRepair, onOpenSource, onClear, defaultOpen = false }: RuntimeProblemsProps) {
+export function RuntimeProblems({ problems, onRepair, onOpenSource, onClear, defaultOpen = false, className, style, ref }: RuntimeProblemsProps) {
   const t = useArtifactWords();
   const [open, setOpen] = useState(defaultOpen);
   const total = problems.reduce((sum, problem) => sum + (problem.count ?? 1), 0);
@@ -151,7 +151,7 @@ export function RuntimeProblems({ problems, onRepair, onOpenSource, onClear, def
   useEffect(() => { if (total > last.current) setBump((old) => old + 1); last.current = total; }, [total]);
   if (problems.length === 0) return null;
   return (
-    <section className="du-artifacts-runtime" aria-label={t.stage.runtime(total)} data-open={open || undefined}>
+    <section style={style} ref={ref} className={cx("du-artifacts-runtime", className)} aria-label={t.stage.runtime(total)} data-open={open || undefined}>
       <header>
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
           <Icon name="warning" size="md" /><span key={bump} role="status">{t.stage.runtime(total)}</span><Icon name={open ? "chevronDown" : "chevronUp"} size="sm" />

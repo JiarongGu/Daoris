@@ -1,4 +1,5 @@
 // 一次运行的处境。形状先说清楚，颜色只是加重；和会话里相同的状态，用会话里同一个记号。
+import type { RootProps } from "../../foundation/utils.ts";
 import type { ReactNode } from "react";
 import type { RunState } from "../../conversation/types.ts";
 import { glyphs } from "../../foundation/glyphs.ts";
@@ -28,44 +29,44 @@ export const phaseTone: Record<Phase, Tone> = {
   manual: "info", moving: "info", recovering: "warning", stopping: "neutral", done: "success", failed: "danger", stopped: "neutral",
 };
 
-export interface PhaseMarkProps {
+export interface PhaseMarkProps extends RootProps<HTMLSpanElement> {
   phase: Phase;
   size?: IconSize;
   /** 旁边没有字时，让读屏说出状态。 */
   label?: boolean;
 }
 
-export function PhaseMark({ phase, size = "md", label }: PhaseMarkProps) {
+export function PhaseMark({ phase, size = "md", label, className, style, ref }: PhaseMarkProps) {
   const words = useWords(), known = shared[phase], says = words.phases[phase];
   return (
-    <span className={cx("du-operations-phase", `du-operations-phase-${phase}`)} data-tone={phaseTone[phase]} {...(label ? { role: "img", "aria-label": says, title: says } : { "aria-hidden": true })}>
+    <span style={style} ref={ref} className={cx("du-operations-phase", `du-operations-phase-${phase}`, className)} data-tone={phaseTone[phase]} {...(label ? { role: "img", "aria-label": says, title: says } : { "aria-hidden": true })}>
       {known ? <StateMark state={known} size={size} /> : <GlyphDrawing glyph={own[phase]!} size={size} />}
     </span>
   );
 }
 
 /** 记号加状态的名字。 */
-export function PhaseTag({ phase }: { phase: Phase }) {
+export function PhaseTag({ phase, className, style, ref }: { phase: Phase } & RootProps<HTMLSpanElement>) {
   const words = useWords();
-  return <Badge tone={phaseTone[phase]} icon={<PhaseMark phase={phase} size="sm" />}>{words.phases[phase]}</Badge>;
+  return <Badge ref={ref} className={className} style={style} tone={phaseTone[phase]} icon={<PhaseMark phase={phase} size="sm" />}>{words.phases[phase]}</Badge>;
 }
 
 const holdIcon: Record<NonNullable<RunData["hold"]>["reason"], IconName> = {
   limit: "bolt", approval: "shieldCheck", answer: "chat", dependency: "link", schedule: "clock", slot: "layers", person: "person",
 };
 
-export interface RunNoticeProps {
+export interface RunNoticeProps extends RootProps {
   run: Pick<RunData, "phase" | "hold" | "error">;
   /** 右边的操作。 */
   actions?: ReactNode;
 }
 
 /** 被什么拦住、出了什么错。没有要说的就什么都不画。 */
-export function RunNotice({ run, actions }: RunNoticeProps) {
+export function RunNotice({ run, actions, className, style, ref }: RunNoticeProps) {
   const words = useWords(), { hold, error } = run;
   if (!hold && !error) return null;
   return (
-    <div className="du-operations du-operations-notice" data-tone={error ? "danger" : phaseTone[run.phase]} role={error ? "alert" : "status"}>
+    <div style={style} ref={ref} className={cx("du-operations du-operations-notice", className)} data-tone={error ? "danger" : phaseTone[run.phase]} role={error ? "alert" : "status"}>
       <Icon name={error ? "alert" : holdIcon[hold!.reason]} size="md" />
       <span>{error ?? hold!.text}{!error && hold!.until !== undefined && <> · <Countdown to={hold!.until} prefix={words.goesOnIn} /></>}</span>
       {actions && <div className="du-operations-acts">{actions}</div>}

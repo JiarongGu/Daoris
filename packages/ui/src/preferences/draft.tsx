@@ -3,7 +3,7 @@ import { Button } from "../foundation/button.tsx";
 import { Callout } from "../foundation/feedback.tsx";
 import { useRoving } from "../foundation/hooks.ts";
 import { Icon } from "../foundation/icon.tsx";
-import { cx, isComposing } from "../foundation/utils.ts";
+import { cx, isComposing, type RootProps } from "../foundation/utils.ts";
 import { usePreferenceWords } from "./words.ts";
 import "./draft.css";
 import "./rows.css";
@@ -67,7 +67,7 @@ export function SettingsDraft({ children, onSave, onDiscard, busy, blocked, dirt
   </div>;
 }
 
-export interface SettingsConfirmProps {
+export interface SettingsConfirmProps extends Pick<RootProps, "className" | "style"> {
   /** 按钮上的字。 */
   children: string;
   /** 读屏听到的整句，说清动的是哪一个。 */
@@ -84,7 +84,7 @@ export interface SettingsConfirmProps {
 }
 
 /** 影响会一直留着的事，在原地说清后果再做，不弹窗。 */
-export function SettingsConfirm({ children, label, words, confirm, cancel, tone = "danger", locked, asking = false, onConfirm }: SettingsConfirmProps) {
+export function SettingsConfirm({ children, label, words, confirm, cancel, tone = "danger", locked, asking = false, onConfirm, className, style }: SettingsConfirmProps) {
   const [open, ask] = useState(asking), opener = useRef<HTMLButtonElement>(null), first = useRef<HTMLButtonElement>(null), back = useRef(false);
   useEffect(() => {
     if (open) first.current?.focus();
@@ -92,8 +92,8 @@ export function SettingsConfirm({ children, label, words, confirm, cancel, tone 
     back.current = false;
   }, [open]);
   const leave = () => { back.current = true; ask(false); };
-  if (!open) return <Button ref={opener} size="sm" variant="ghost" tone={tone === "danger" ? "danger" : undefined} aria-label={label} disabledReason={locked} onClick={() => ask(true)}>{children}</Button>;
-  return <div role="group" aria-label={label} className="du-preferences-confirm" onKeyDown={event => {
+  if (!open) return <Button className={className} style={style} ref={opener} size="sm" variant="ghost" tone={tone === "danger" ? "danger" : undefined} aria-label={label} disabledReason={locked} onClick={() => ask(true)}>{children}</Button>;
+  return <div style={style} role="group" aria-label={label} className={cx("du-preferences-confirm", className)} onKeyDown={event => {
     if (event.key !== "Escape" || isComposing(event)) return;
     event.stopPropagation();
     event.preventDefault();
@@ -114,7 +114,7 @@ export interface SettingsChoiceOption {
   tone?: "success" | "warning" | "danger";
 }
 
-export interface SettingsChoiceProps {
+export interface SettingsChoiceProps extends RootProps {
   label: string;
   options: readonly SettingsChoiceOption[];
   value?: string;
@@ -124,9 +124,9 @@ export interface SettingsChoiceProps {
 }
 
 /** 两三个里选一个，按下就生效。方向键只移动焦点，不会一路走一路改。 */
-export function SettingsChoice({ label, options, value, locked, onChange }: SettingsChoiceProps) {
+export function SettingsChoice({ label, options, value, locked, onChange, className, style, ref }: SettingsChoiceProps) {
   const move = useRoving({ selector: "button", loop: false });
-  return <div role="group" aria-label={label} title={locked} className="du-preferences-choice" onKeyDown={move}>
+  return <div style={style} ref={ref} role="group" aria-label={label} title={locked} className={cx("du-preferences-choice", className)} onKeyDown={move}>
     {options.map(option => <button key={option.value} type="button" aria-pressed={option.value === value} data-tone={option.tone} disabled={!!locked}
       onClick={() => { if (option.value !== value) onChange(option.value); }}>{option.label}</button>)}
   </div>;

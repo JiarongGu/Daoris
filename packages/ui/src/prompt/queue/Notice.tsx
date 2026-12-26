@@ -1,4 +1,6 @@
 /* 贴在输入框上沿的一条：额度快用完、连接断了、这里有新版本。 */
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import type { ReactNode } from "react";
 import { useNow } from "../../foundation/hooks.ts";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
@@ -9,7 +11,7 @@ import { usePromptWords } from "../words.tsx";
 import { Switch } from "../../forms/choice/Choice.tsx";
 import "../styles/queue.css";
 
-export interface ComposerNoticeProps {
+export interface ComposerNoticeProps extends RootProps {
   tone?: "neutral" | "accent" | "warning" | "danger";
   icon?: IconName;
   children: ReactNode;
@@ -19,10 +21,10 @@ export interface ComposerNoticeProps {
   onDismiss?: (() => void) | undefined;
 }
 
-export function ComposerNotice({ tone = "neutral", icon, children, description, actions, onDismiss }: ComposerNoticeProps) {
+export function ComposerNotice({ tone = "neutral", icon, children, description, actions, onDismiss, className, style, ref }: ComposerNoticeProps) {
   const words = usePromptWords();
   return (
-    <div className="du-prompt-notice" data-tone={tone} role={tone === "danger" ? "alert" : "status"}>
+    <div style={style} ref={ref} className={cx("du-prompt-notice", className)} data-tone={tone} role={tone === "danger" ? "alert" : "status"}>
       <Icon name={icon ?? (tone === "danger" ? "alert" : tone === "warning" ? "warning" : "info")} size="md" />
       <div className="du-prompt-notice-text"><span>{children}</span>{description && <small>{description}</small>}</div>
       {actions && <div className="du-prompt-notice-acts">{actions}</div>}
@@ -31,7 +33,7 @@ export function ComposerNotice({ tone = "neutral", icon, children, description, 
   );
 }
 
-export interface LimitNoticeProps {
+export interface LimitNoticeProps extends RootProps {
   window: UsageWindow;
   /** 从用到多少开始提醒，默认 0.8。 */
   from?: number;
@@ -44,14 +46,14 @@ export interface LimitNoticeProps {
 }
 
 /** 额度的提醒。没有报告用量的不提醒；到了限额就不能关掉。 */
-export function LimitNotice({ window, from = 0.8, actions, resumes, onResumesChange, onDismiss }: LimitNoticeProps) {
+export function LimitNotice({ window, from = 0.8, actions, resumes, onResumesChange, onDismiss, className, style, ref }: LimitNoticeProps) {
   const words = usePromptWords();
   const now = useNow(15_000);
   if (window.used === undefined || window.used < from) return null;
   const reached = window.used >= 1;
   const when = window.resets === undefined ? "" : untilText(window.resets, now, words);
   return (
-    <ComposerNotice tone={reached ? "danger" : "warning"} icon={reached ? "ban" : "chart"} actions={actions} onDismiss={reached ? undefined : onDismiss}
+    <ComposerNotice className={className} style={style} ref={ref} tone={reached ? "danger" : "warning"} icon={reached ? "ban" : "chart"} actions={actions} onDismiss={reached ? undefined : onDismiss}
       description={<>
         {when && (reached && resumes ? words.limit.waiting(when) : words.resets(when))}
         {!reached && <MeterTrack label={window.label} share={window.used} tone="warning" />}

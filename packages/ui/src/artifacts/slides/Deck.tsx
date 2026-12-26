@@ -1,3 +1,5 @@
+import { useMergedRef } from "../../foundation/hooks.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useReorder } from "../../foundation/reorder.ts";
 import { ResizeEdge } from "../../navigation/layout/ResizeEdge.tsx";
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentPropsWithRef, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
@@ -38,7 +40,7 @@ export interface SlideRenderContext {
   mode: "stage" | "thumbnail" | "show";
 }
 
-export interface SlideDeckProps {
+export interface SlideDeckProps extends Pick<RootProps, "className" | "style"> {
   title: string;
   slides: readonly Slide[];
   /** 画一页。按 width × height 的固定大小画，缩放由这里负责。 */
@@ -61,11 +63,10 @@ export interface SlideDeckProps {
   overlay?: ((slide: Slide) => ReactNode) | undefined;
   /** 放映时要不要给讲者视图。 */
   presenter?: boolean | undefined;
-  className?: string | undefined;
 }
 
 /** 幻灯片：缩略图、当前页、备注、总览、放映。缩略图可以拖动排序，Alt 加上下键也行。 */
-export function SlideDeck({ title, slides, renderSlide, width = 1280, height = 720, value, defaultValue, onChange, onReorder, onNotesChange, onAdd, onDuplicate, onHide, onDelete, onAsk, onRetry, overlay, presenter = true, className }: SlideDeckProps) {
+export function SlideDeck({ title, slides, renderSlide, width = 1280, height = 720, value, defaultValue, onChange, onReorder, onNotesChange, onAdd, onDuplicate, onHide, onDelete, onAsk, onRetry, overlay, presenter = true, className, style }: SlideDeckProps) {
   const t = useArtifactWords();
   const [current, setCurrent] = useControlled(value, defaultValue ?? slides[0]?.id ?? "", onChange);
   const found = slides.findIndex((slide) => slide.id === current);
@@ -102,11 +103,11 @@ export function SlideDeck({ title, slides, renderSlide, width = 1280, height = 7
     ];
   };
 
-  if (!slide) return <Empty fill icon="monitor" title={t.slides.empty} actions={onAdd && <Button variant="solid" icon="plus" onClick={() => void act.run(() => onAdd(undefined))}>{t.slides.add}</Button>} />;
+  if (!slide) return <Empty style={style} fill icon="monitor" title={t.slides.empty} actions={onAdd && <Button variant="solid" icon="plus" onClick={() => void act.run(() => onAdd(undefined))}>{t.slides.add}</Button>} />;
   const context = (at: number, mode: SlideRenderContext["mode"]): SlideRenderContext => ({ number: at + 1, total: slides.length, mode });
 
   return (
-    <section ref={root} aria-label={title} className={cx("du-artifacts-deck", className)} data-layout={layout} data-narrow={slim || undefined}
+    <section style={style} ref={root} aria-label={title} className={cx("du-artifacts-deck", className)} data-layout={layout} data-narrow={slim || undefined}
       onKeyDown={(event) => {
         if (event.defaultPrevented || isComposing(event) || event.altKey || event.ctrlKey || event.metaKey || (event.target as HTMLElement).closest("input, textarea, [role=radiogroup], [role=separator]")) return;
         if (event.key === "PageDown" || event.key === "ArrowRight") go(index + 1);
@@ -156,11 +157,12 @@ export function SlideDeck({ title, slides, renderSlide, width = 1280, height = 7
 }
 
 /** 固定大小的内容按比例放进所在的空间，永远完整可见。 */
-export function SlideFit({ width, height, children, className }: { width: number; height: number; children: ReactNode; className?: string }) {
+export function SlideFit({ width, height, children, className, style, ref }: { width: number; height: number; children: ReactNode } & RootProps) {
   const box = useRef<HTMLDivElement>(null);
+  const outer = useMergedRef(box, ref);
   const scale = useFit(box, width, height);
   return (
-    <div ref={box} className={cx("du-artifacts-fit", className)}>
+    <div style={style} ref={outer} className={cx("du-artifacts-fit", className)}>
       <div style={{ width: width * scale, height: height * scale }}><div className="du-artifacts-fit-page" style={{ width, height, transform: `scale(${scale})` }}>{children}</div></div>
     </div>
   );

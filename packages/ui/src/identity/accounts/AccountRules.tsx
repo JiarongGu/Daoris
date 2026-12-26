@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import type { Account, AccountRule, Place, Provider } from "../core/types.ts";
 import { useAccessWords } from "../settings.tsx";
 import { useReport } from "../parts/act.ts";
@@ -6,7 +7,7 @@ import { Badge, Field, Select, renderIcon } from "../parts/shared.ts";
 import "../styles/base.css";
 import "../styles/accounts.css";
 
-export interface AccountRulesProps {
+export interface AccountRulesProps extends RootProps<HTMLElement> {
   providers: readonly Provider[];
   accounts: readonly Account[];
   /** 从大到小排，前面的是后面的上级。第一处没有上级，不能沿用。 */
@@ -18,7 +19,7 @@ export interface AccountRulesProps {
 }
 
 /** 哪里用哪个账号。个人、组织与项目分开定，没定的沿用上级，并写出沿用的结果。 */
-export function AccountRules({ providers, accounts, places, rules, onChange, refuse }: AccountRulesProps) {
+export function AccountRules({ providers, accounts, places, rules, onChange, refuse, className, style, ref }: AccountRulesProps) {
   const words = useAccessWords().rules, report = useReport({ onChange });
   const find = (place: string, provider: string) => rules.find((rule) => rule.place === place && rule.provider === provider);
   const say = (rule: AccountRule | undefined) => (rule?.use === "none" ? words.none : rule?.use === "only" ? accounts.find((one) => one.id === rule.account)?.name ?? words.missing : words.auto);
@@ -26,7 +27,7 @@ export function AccountRules({ providers, accounts, places, rules, onChange, ref
   const above = (at: number, provider: string) => { for (let up = at - 1; up >= 0; up -= 1) { const rule = find(places[up]!.id, provider); if (rule && rule.use !== "inherit") return rule; } return undefined; };
   const shown = providers.filter((provider) => accounts.some((account) => account.provider === provider.id));
   return (
-    <Panel title={words.title} description={words.detail}>
+    <Panel className={className} style={style} ref={ref} title={words.title} description={words.detail}>
       <ul className="du-identity-list">
         {places.map((place, at) => (
           <li key={place.id} className="du-identity-rule">

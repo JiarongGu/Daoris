@@ -1,3 +1,5 @@
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useState } from "react";
 import type { AccessScope, ConnectorTool, ToolRule } from "../core/types.ts";
 import { useAccessWords } from "../settings.tsx";
@@ -8,7 +10,7 @@ import "../styles/connectors.css";
 
 const rules: readonly ToolRule[] = ["allow", "ask", "deny"];
 
-export interface ToolAccessProps {
+export interface ToolAccessProps extends RootProps {
   tools: readonly ConnectorTool[];
   value: Readonly<Record<string, ToolRule>>;
   onChange?: (value: Record<string, ToolRule>) => void;
@@ -22,13 +24,13 @@ export interface ToolAccessProps {
 export const usualRule = (tool: ConnectorTool): ToolRule => (tool.effect === "write" ? "ask" : "allow");
 
 /** 每个工具直接用、先问、还是不许用。可以整组一起改。 */
-export function ToolAccess({ tools, value, onChange, fallback = usualRule, granted, scopes = [] }: ToolAccessProps) {
+export function ToolAccess({ tools, value, onChange, fallback = usualRule, granted, scopes = [], className, style, ref }: ToolAccessProps) {
   const w = useAccessWords().tools, [query, setQuery] = useState(""), text = query.trim().toLocaleLowerCase();
   const ruleOf = (tool: ConnectorTool) => value[tool.id] ?? fallback(tool);
   const shown = tools.filter((tool) => !text || `${tool.name} ${tool.description ?? ""}`.toLocaleLowerCase().includes(text));
   const options = rules.map((rule) => ({ value: rule, label: w[rule] }));
   return (
-    <div className="du-identity-tools">
+    <div style={style} ref={ref} className={cx("du-identity-tools", className)}>
       {tools.length > 8 && <SearchField label={w.search} value={query} onChange={setQuery} />}
       {shown.length === 0 && <Empty layout="line" title={w.none} />}
       {(["read", "write"] as const).map((effect) => {

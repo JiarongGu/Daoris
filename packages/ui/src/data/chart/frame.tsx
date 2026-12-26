@@ -1,5 +1,5 @@
 import { createContext, use, useCallback, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefCallback } from "react";
-import { cx, isComposing, type Tone } from "../../foundation/utils.ts";
+import { cx, isComposing, type Tone, type RootProps } from "../../foundation/utils.ts";
 import { Say } from "../core/controls.tsx";
 import { toneColor } from "../core/palette.ts";
 import { textWidth } from "../core/scale.ts";
@@ -15,18 +15,17 @@ export interface ChartTableData { head: readonly string[]; rows: readonly (reado
 
 export interface LegendItem { key: string; name: string; color: string; dashed?: boolean; value?: string }
 
-export interface ChartLegendProps {
+export interface ChartLegendProps extends RootProps {
   items: readonly LegendItem[];
   hidden?: ReadonlySet<string>;
   onToggle?: (key: string, solo: boolean) => void;
   onHover?: (key: string | null) => void;
-  className?: string;
 }
 
 /** 图例。点一下隐藏或显示，双击或按住 Alt 只看这一条。 */
-export function ChartLegend({ items, hidden, onToggle, onHover, className }: ChartLegendProps) {
+export function ChartLegend({ items, hidden, onToggle, onHover, className, style, ref }: ChartLegendProps) {
   const w = useDataWords();
-  return <div className={cx("du-data-legend", className)} role="group" aria-label={w.legend}>
+  return <div style={style} ref={ref} className={cx("du-data-legend", className)} role="group" aria-label={w.legend}>
     {items.map((item) => {
       const off = hidden?.has(item.key) ?? false;
       const inside = <><i style={{ background: item.dashed ? undefined : item.color, borderColor: item.color }} data-dashed={item.dashed || undefined} /><span>{item.name}</span>{item.value !== undefined && <strong>{item.value}</strong>}</>;
@@ -123,10 +122,10 @@ export function ChartFrame({ label, plot: [width, plotRef], height, blank, legen
   </figure>;
 }
 
-export interface ChartTableProps { label: string; data: ChartTableData; height?: number }
+export interface ChartTableProps extends RootProps { label: string; data: ChartTableData; height?: number }
 
-export function ChartTable({ label, data, height }: ChartTableProps) {
-  return <div className="du-data-chart-table" style={{ maxHeight: height && Math.max(220, height + 40) }} tabIndex={0} role="region" aria-label={label}>
+export function ChartTable({ label, data, height, className, style, ref }: ChartTableProps) {
+  return <div ref={ref} className={cx("du-data-chart-table", className)} style={{ maxHeight: height && Math.max(220, height + 40), ...style }} tabIndex={0} role="region" aria-label={label}>
     <table><caption className="du-foundation-hidden">{label}</caption>
       <thead><tr>{data.head.map((text, index) => <th key={index} scope="col">{text}</th>)}</tr></thead>
       <tbody>{data.rows.map((row, index) => <tr key={index}>{row.map((text, at) => at ? <td key={at}>{text}</td> : <th key={at} scope="row">{text}</th>)}</tr>)}</tbody>

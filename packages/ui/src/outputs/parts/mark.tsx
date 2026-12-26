@@ -1,4 +1,6 @@
 // 认出一项产出靠的两样东西：缩略图和状态记号。
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { isValidElement, useState } from "react";
 import { Icon, type IconName, type IconSize } from "../../foundation/icon.tsx";
 import { inferKind } from "../../files/format.ts";
@@ -21,7 +23,7 @@ export const fileIcon = (name: string): IconName => kindIcon[inferKind(name)];
 /** 一项产出该配哪个图标。只说是文件的，按名字再认一认。 */
 export const iconOf = ({ kind, title }: OutputItem): IconName => kind === "file" ? fileIcon(title) : outputIcon[kind];
 
-export interface OutputMarkProps {
+export interface OutputMarkProps extends RootProps<HTMLSpanElement> {
   item: OutputItem;
   size?: IconSize;
   /** 把状态写出来；默认只画记号，说法给读屏。 */
@@ -29,12 +31,12 @@ export interface OutputMarkProps {
 }
 
 /** 状态记号。形状各不相同，不靠颜色也分得清。 */
-export function OutputMark({ item, size = "sm", label }: OutputMarkProps) {
+export function OutputMark({ item, size = "sm", label, className, style, ref }: OutputMarkProps) {
   const words = useWords();
-  return <StateMark state={workState[item.state]} label={words.states[item.state]} iconOnly={!label} size={size} className="du-outputs-mark" />;
+  return <StateMark ref={ref} style={style} state={workState[item.state]} label={words.states[item.state]} iconOnly={!label} size={size} className={cx("du-outputs-mark", className)} />;
 }
 
-export interface OutputThumbProps {
+export interface OutputThumbProps extends Pick<RootProps, "className" | "style"> {
   item: OutputItem;
   /** 代替这一类的图标。 */
   icon?: IconName;
@@ -42,10 +44,10 @@ export interface OutputThumbProps {
 }
 
 /** 有画面的给一小张画面，别的给这一类的图标。只给眼睛看。 */
-export function OutputThumb({ item, icon = iconOf(item), size = "md" }: OutputThumbProps) {
+export function OutputThumb({ item, icon = iconOf(item), size = "md", className, style }: OutputThumbProps) {
   const { thumbnail, content } = item;
   const [broken, setBroken] = useState<string>();
   const src = typeof thumbnail === "string" ? thumbnail : thumbnail === undefined && content?.type === "image" ? content.src : undefined;
   const picture = src && broken !== src ? <img src={src} alt="" loading="lazy" draggable={false} onError={() => setBroken(src)} /> : isValidElement(thumbnail) && thumbnail;
-  return picture ? <span aria-hidden="true" className="du-outputs-thumb">{picture}</span> : <Icon name={icon} size={size} />;
+  return picture ? <span style={style} aria-hidden="true" className={cx("du-outputs-thumb", className)}>{picture}</span> : <Icon className={className} style={style} name={icon} size={size} />;
 }

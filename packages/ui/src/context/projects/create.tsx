@@ -2,11 +2,11 @@ import { useMemo, useRef, useState } from "react";
 import { Button } from "../../foundation/button.tsx";
 import { useRoving } from "../../foundation/hooks.ts";
 import { Icon, type IconSource } from "../../foundation/icon.tsx";
-import { cx, hueOf, isComposing } from "../../foundation/utils.ts";
+import { cx, hueOf, isComposing, type RootProps } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
 import { matches } from "../core/text.ts";
 import { toTime } from "../core/time.ts";
-import type { Awaitable, Hue, RootProps } from "../core/types.ts";
+import type { Awaitable, Hue } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { hueStyle } from "../parts/basics.tsx";
 import { Floating } from "../parts/floating.tsx";
@@ -83,7 +83,9 @@ export function ProjectDialog({ project, starts, isNameFree, onSubmit, onClose }
   );
 }
 
-export interface ProjectPickerProps extends RootProps {
+export interface ProjectPickerProps extends RootProps<HTMLSpanElement> {
+  /** 给外面的标签指过来。 */
+  id?: string;
   projects: readonly Project[];
   value: string | undefined;
   /** undefined 是不放进任何项目。 */
@@ -95,7 +97,7 @@ export interface ProjectPickerProps extends RootProps {
 }
 
 /** 给一次对话选项目。打开就能打字找；方向键选，回车定。 */
-export function ProjectPicker({ projects, value, onChange, onCreate, allowNone = true, disabled, className, id }: ProjectPickerProps) {
+export function ProjectPicker({ projects, value, onChange, onCreate, allowNone = true, disabled, className, id, style, ref }: ProjectPickerProps) {
   const { project: w, common } = useContextWords();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -123,7 +125,7 @@ export function ProjectPicker({ projects, value, onChange, onCreate, allowNone =
     }
   };
   return (
-    <span id={id} className={cx("du-context", className)}>
+    <span style={style} ref={ref} id={id} className={cx("du-context", className)}>
       <Button ref={anchor} size="sm" variant="ghost" icon={now ? <ProjectMark project={now} size="xs" /> : "folder"} end="chevronDown" disabled={disabled} busy={task.pending} aria-haspopup="dialog" aria-expanded={open}
         aria-label={`${w.current}：${now?.name ?? w.none}`} onClick={() => { setOpen(!open); setAt(Math.max(0, rows.findIndex((row) => row.kind === "project" ? row.project.id === value : row.kind === "none" && !value))); }}>
         {now?.name ?? w.none}

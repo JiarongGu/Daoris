@@ -2,6 +2,8 @@
   排期：一行一个人（或组、机器），一格一天。横着拖改日期，竖着拖换人，两头拖改长短，空白处拖出新的一段。
   还没排的放在下面，拖上去就排好了。
 */
+import { cx } from "../foundation/utils.ts";
+import type { RootProps } from "../foundation/utils.ts";
 import { useCalendarWords } from "./words.ts";
 import { Chip } from "../foundation/chip.tsx";
 import { RangeInput } from "../foundation/input.tsx";
@@ -91,7 +93,7 @@ export type TimelineProps = {
   actions?: ReactNode;
   label?: string;
   empty?: string;
-};
+} & Pick<RootProps, "className">;
 
 const WIDTHS: Record<TimelineZoom, number> = { day: 44, week: 24, month: 9 };
 const LANE = 30;
@@ -281,9 +283,9 @@ export function Timeline(props: TimelineProps) {
   const current = items.find((item) => item.id === open);
   const style = { "--day": `${width}px`, "--days": dates.length } as CSSProperties;
 
-  if (!rows.length) return <p className="du-calendar-empty">{empty}</p>;
+  if (!rows.length) return <p className={cx("du-calendar-empty", props.className)}>{empty}</p>;
   return (
-    <div className="du-calendar-timeline" role="region" aria-label={label} data-zoom={zoom} data-dragging={ghost ? "" : undefined}>
+    <div className={cx("du-calendar-timeline", props.className)} role="region" aria-label={label} data-zoom={zoom} data-dragging={ghost ? "" : undefined}>
       <div className="du-calendar-toolbar">
         <Button size="sm" onClick={() => showDay(today, true)}>{w.today}</Button>
         <strong className="du-calendar-timeline-range">{formatRange(w, range)}</strong>

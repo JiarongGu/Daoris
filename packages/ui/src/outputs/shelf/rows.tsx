@@ -2,6 +2,8 @@
   清单里的行，和不带标题、卡片、查找的一小段清单。`Shelf` 的每一组用它，别的窄栏里要列几样东西时也用它，所以同一样东西在哪里都是同一行。
   不需要 OutputsProvider，也不认识会话。每一行说什么、按下去做什么都由使用者给。
 */
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { Fragment, useMemo, type ReactNode } from "react";
 import { DiffStat } from "../../developer/diff/DiffStat.tsx";
 import { formatBytes, type Moment } from "../../foundation/format.ts";
@@ -100,14 +102,14 @@ export function Families({ items, most, keep, extent, children }: { items: reado
   </Fragment>}</Few></ul>;
 }
 
-export interface ShelfRowsProps {
+export interface ShelfRowsProps extends RootProps {
   items: readonly ShelfItem[];
   /** 先列几行，其余在原处展开。默认 6。 */
   most?: number;
 }
 
 /** 放进别的一栏里的几行。标题、收起和上下键都归那一栏，所以这里一行就是一行，不画卡片，也不另占一行说话。 */
-export function ShelfRows({ items, most = 6 }: ShelfRowsProps) {
+export function ShelfRows({ items, most = 6, className, style, ref }: ShelfRowsProps) {
   const apart = useMemo(() => apartIn([{ items }]), [items]), opens = useMemo(() => openApart(items), [items]);
-  return <div className="du-outputs-rows"><Families items={items} most={most}>{(item) => <Row key={item.id} item={item} apart={apart.get(item.id)} opens={opens.get(item.id)} current={false} />}</Families></div>;
+  return <div style={style} ref={ref} className={cx("du-outputs-rows", className)}><Families items={items} most={most}>{(item) => <Row key={item.id} item={item} apart={apart.get(item.id)} opens={opens.get(item.id)} current={false} />}</Families></div>;
 }

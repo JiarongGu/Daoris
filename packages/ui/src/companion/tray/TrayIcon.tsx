@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { cx } from "../base.ts";
 import type { CompanionStatus } from "../types.ts";
 import { useCompanionWords } from "../words.tsx";
@@ -19,22 +20,21 @@ const shapes: Record<CompanionStatus, { line: string; fill?: string; faint?: boo
   trouble: { line: `${whole}M7.8 7.8l4.4 4.4M12.2 7.8l-4.4 4.4` },
 };
 
-export interface TrayIconProps {
+export interface TrayIconProps extends RootProps<SVGSVGElement> {
   status: CompanionStatus;
   size?: number;
   /** 有几件在等人，读屏会念出来。 */
   count?: number;
   /** 旁边或外层已经说明了，就不再念。 */
   decorative?: boolean;
-  className?: string;
 }
 
 /** 托盘图标，跟着文字颜色走，深浅任务栏都看得见。 */
-export function TrayIcon({ status, size = 16, count = 0, decorative, className }: TrayIconProps) {
+export function TrayIcon({ status, size = 16, count = 0, decorative, className, style, ref }: TrayIconProps) {
   const words = useCompanionWords();
   const { line, fill, faint } = shapes[status];
   return (
-    <svg viewBox="0 0 20 20" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={size < 20 ? 1.8 : 1.6} strokeLinecap="round" strokeLinejoin="round" focusable="false"
+    <svg style={style} ref={ref} viewBox="0 0 20 20" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={size < 20 ? 1.8 : 1.6} strokeLinecap="round" strokeLinejoin="round" focusable="false"
       className={cx("du-companion-tray-icon", className)} opacity={faint ? 0.62 : undefined}
       {...(decorative ? { "aria-hidden": true } : { role: "img", "aria-label": words.tray.icon(words.status[status], count) })}>
       <path d={line} />

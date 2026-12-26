@@ -1,13 +1,13 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Hint } from "../../foundation/hint.tsx";
 import { Spinner } from "../../foundation/spinner.tsx";
-import { isComposing } from "../../foundation/utils.ts";
+import { isComposing, type RootProps } from "../../foundation/utils.ts";
 import { cx, useControlled } from "../core/base.ts";
 import { useWords } from "../core/words.tsx";
 import "../styles/base.css";
 import "../styles/field.css";
 
-export interface InlineFieldProps {
+export interface InlineFieldProps extends RootProps<HTMLSpanElement> {
   value: string;
   /** 读屏听到的名字，例如“重命名”。 */
   label: string;
@@ -27,13 +27,12 @@ export interface InlineFieldProps {
   fresh?: boolean | undefined;
   placeholder?: string | undefined;
   maxLength?: number | undefined;
-  className?: string | undefined;
 }
 
 const stemOf = (name: string) => { const dot = name.lastIndexOf("."); return dot > 0 ? dot : name.length; };
 
 /** 就地改字，打开着的那一刻。回车保存，Esc 放弃，点到别处时能保存就保存。 */
-export function InlineField({ value, label, onCommit, onClose, check, warn, stem, allowEmpty, fresh, placeholder, maxLength = 200, className }: InlineFieldProps) {
+export function InlineField({ value, label, onCommit, onClose, check, warn, stem, allowEmpty, fresh, placeholder, maxLength = 200, className, style, ref }: InlineFieldProps) {
   const [text, setText] = useState(value), [busy, setBusy] = useState(false), [failed, setFailed] = useState<string>(), [tried, setTried] = useState(false);
   const box = useRef<HTMLInputElement>(null), done = useRef(false), round = useRef(0), note = useId();
   const next = text.trim(), changed = fresh || next !== value, wrong = changed ? check?.(next) : undefined, problem = failed ?? (tried ? wrong : undefined), said = problem ?? (changed ? warn?.(next) : undefined);
@@ -72,7 +71,7 @@ export function InlineField({ value, label, onCommit, onClose, check, warn, stem
   };
   const halt = (event: { stopPropagation: () => void }) => event.stopPropagation();
   return (
-    <span className={cx("du-forms-inline is-editing", problem && "is-wrong", className)} onPointerDown={halt} onClick={halt} onDoubleClick={halt}>
+    <span style={style} ref={ref} className={cx("du-forms-inline is-editing", problem && "is-wrong", className)} onPointerDown={halt} onClick={halt} onDoubleClick={halt}>
       {/* 与文字同一格，宽度跟着内容走，不会跳 */}
       <span className="du-forms-inline-size" aria-hidden="true">{text || placeholder || " "}</span>
       <input ref={box} value={text} aria-label={label} aria-invalid={problem ? true : undefined} aria-describedby={said ? note : undefined} placeholder={placeholder} maxLength={maxLength} readOnly={busy} spellCheck={false} autoComplete="off"

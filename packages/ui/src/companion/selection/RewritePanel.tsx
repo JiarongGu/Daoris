@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import {
   Button, Clamp, cx, ErrorState, Icon, InlineMessage, Menu, Segmented, Spinner, TextArea, useActing, useRoving, type MenuEntry,
@@ -9,7 +10,7 @@ import { useCompanionWords } from "../words.tsx";
 import { VersionCompare } from "./VersionCompare.tsx";
 import "./selection.css";
 
-export interface RewritePanelProps {
+export interface RewritePanelProps extends RootProps<HTMLElement> {
   /** 选中的原文，取走那一刻的样子。 */
   original: string;
   source?: SourceApp;
@@ -37,7 +38,6 @@ export interface RewritePanelProps {
   onLocate?: () => void;
   /** 对结果再提要求。放已有的输入框。 */
   composer?: ReactNode;
-  className?: string;
 }
 
 interface Draft { base: string; text: string; kept: ReadonlySet<number>; typed: boolean }
@@ -48,7 +48,7 @@ const nothing: ReadonlySet<number> = new Set();
 /** 选中文字之后的翻译与改写：几个版本之间换着看，逐处取舍或动手改，再放回来源。 */
 export function RewritePanel({
   original, source, tasks, task, onTaskChange, onOptionChange, versions, version, onVersionChange, view, onViewChange,
-  onMore, onStop, onRetry, ways, delivery, onAdopt, onUndo, onLocate, composer, className,
+  onMore, onStop, onRetry, ways, delivery, onAdopt, onUndo, onLocate, composer, className, style, ref,
 }: RewritePanelProps) {
   const words = useCompanionWords();
   const id = useId();
@@ -91,7 +91,7 @@ export function RewritePanel({
   const titleOf = (item: RewriteVersion, at: number) => item.label ?? words.rewrite.version(at + 1);
 
   return (
-    <section aria-label={words.rewrite.title} className={cx("du-companion-rewrite", className)}>
+    <section style={style} ref={ref} aria-label={words.rewrite.title} className={cx("du-companion-rewrite", className)}>
       <div className="du-companion-rewrite-bar">
         {tasks.length > 1 && job && (
           <Segmented size="sm" aria-label={words.rewrite.title} value={job.id} onChange={(next) => onTaskChange(next)}

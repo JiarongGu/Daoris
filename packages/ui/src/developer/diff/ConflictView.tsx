@@ -2,7 +2,7 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "../../foundation/icon.tsx";
 import { Button } from "../../foundation/button.tsx";
-import { cx, isComposing } from "../../foundation/utils.ts";
+import { cx, isComposing, type RootProps } from "../../foundation/utils.ts";
 import { CodeView } from "../code/CodeView.tsx";
 import { chosenLines, parseConflicts, resolveConflicts, type ConflictChoice, type ConflictPart, type ConflictSide } from "../core/conflict.ts";
 import { highlightLines, type Token } from "../core/highlight.ts";
@@ -20,7 +20,7 @@ import "../styles/diff.css";
 export type ConflictChoices = Readonly<Record<string, ConflictChoice | undefined>>;
 type Conflict = Extract<ConflictPart, { kind: "conflict" }>;
 
-export interface ConflictViewProps {
+export interface ConflictViewProps extends Pick<RootProps, "className" | "style"> {
   /** 带 `<<<<<<<` 标记的全文。 */
   value: string;
   path?: string;
@@ -33,11 +33,10 @@ export interface ConflictViewProps {
   onResolve?: (text: string) => unknown;
   /** 冲突以外的代码每处留几行，默认 4。 */
   context?: number;
-  className?: string;
 }
 
 export function ConflictView({
-  value, path, language: given, size = "md", choices: held, defaultChoices, onChoicesChange, onResolve, context = 4, className,
+  value, path, language: given, size = "md", choices: held, defaultChoices, onChoicesChange, onResolve, context = 4, className, style,
 }: ConflictViewProps) {
   const words = useWords();
   const language = given ? normalLanguage(given) : languageOf(path);
@@ -74,10 +73,10 @@ export function ConflictView({
     event.stopPropagation();
   };
 
-  if (!conflicts.length) return <div className={cx("du-developer-frame", className)}><Empty icon="success" title={words.noConflicts} /></div>;
+  if (!conflicts.length) return <div style={style} className={cx("du-developer-frame", className)}><Empty icon="success" title={words.noConflicts} /></div>;
   const chosen = conflicts.length - result.remaining;
   return (
-    <section className={cx("du-developer-frame", "du-developer-conflicts", className)} data-size={size} aria-label={words.conflictsOf(path ?? "")} onKeyDown={press}>
+    <section style={style} className={cx("du-developer-frame", "du-developer-conflicts", className)} data-size={size} aria-label={words.conflictsOf(path ?? "")} onKeyDown={press}>
       <header className="du-developer-toolbar">
         <div className="du-developer-title">
           <Icon name="merge" size="md" />

@@ -1,7 +1,7 @@
 import { useId, useMemo, useRef, useState } from "react";
 import type { ReactNode, Ref } from "react";
 import { Icon } from "../../foundation/icon.tsx";
-import { writeClipboard } from "../../foundation/utils.ts";
+import { writeClipboard, type RootProps } from "../../foundation/utils.ts";
 import { composing, cx, mod, useControlled, useMergedRef } from "../core/base.ts";
 import type { ChangeMeta, ValueChange } from "../core/base.ts";
 import { Popup } from "../core/popup.tsx";
@@ -15,7 +15,7 @@ import type { Loader, Option } from "./options.ts";
 import "../styles/base.css";
 import "../styles/select.css";
 
-export interface TokenFieldProps extends ControlProps {
+export interface TokenFieldProps extends ControlProps, Pick<RootProps, "className" | "style"> {
   value?: readonly string[];
   defaultValue?: readonly string[];
   onChange?: ValueChange<string[]>;
@@ -30,7 +30,6 @@ export interface TokenFieldProps extends ControlProps {
   max?: number;
   /** 除回车外还在哪些字符处断开 */
   splitOn?: RegExp;
-  className?: string;
   start?: ReactNode;
   ref?: Ref<HTMLInputElement>;
 }
@@ -110,7 +109,7 @@ export function TokenField(props: TokenFieldProps) {
 
   const said = note || (firstWrong >= 0 ? problems[firstWrong] || words.tokenInvalid(now[firstWrong]!) : "");
   return (
-    <div
+    <div style={props.style}
       className={cx("du-forms-multi", className)}
       onBlur={(event) => {
         if (event.currentTarget.contains(event.relatedTarget)) return;

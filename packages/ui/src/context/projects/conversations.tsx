@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { InlineField } from "../../forms/inputs/Inline.tsx";
 import { useMemo, useState, type ReactNode } from "react";
 import { Empty } from "../../foundation/empty.tsx";
@@ -9,7 +10,7 @@ import type { Tone } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
 import { groupBy, matches } from "../core/text.ts";
 import { daysApart, toTime } from "../core/time.ts";
-import type { Awaitable, RootProps } from "../core/types.ts";
+import type { Awaitable } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorMark, Load, Section } from "../parts/basics.tsx";
 import type { ProjectConversation } from "./types.ts";
@@ -42,7 +43,7 @@ export interface ProjectConversationsProps extends RootProps {
 const tones: Record<NonNullable<ProjectConversation["state"]>, Tone> = { working: "accent", waiting: "warning", failed: "danger", done: "neutral" };
 
 /** 项目里的对话，按时间分段。等人回答的会标出来。 */
-export function ProjectConversations({ conversations, loading, error, onRetry, onStart, onOpen, onPin, onRename, onMove, onMoveOut, onDelete, children, className, id }: ProjectConversationsProps) {
+export function ProjectConversations({ conversations, loading, error, onRetry, onStart, onOpen, onPin, onRename, onMove, onMoveOut, onDelete, children, className,  }: ProjectConversationsProps) {
   const { threads: w, common } = useContextWords();
   const now = useNow(60_000);
   const [query, setQuery] = useState("");
@@ -59,7 +60,7 @@ export function ProjectConversations({ conversations, loading, error, onRetry, o
     }).sort(([a], [b]) => order.indexOf(a) - order.indexOf(b));
   }, [conversations, query, now, w]);
   return (
-    <Section id={id} className={className} title={w.title} actions={onStart && <Button size="sm" icon="compose" onClick={onStart}>{w.start}</Button>}>
+    <Section className={className} title={w.title} actions={onStart && <Button size="sm" icon="compose" onClick={onStart}>{w.start}</Button>}>
       {children}
       {conversations.length > 5 && <SearchField label={w.search} value={query} onChange={setQuery} />}
       {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}

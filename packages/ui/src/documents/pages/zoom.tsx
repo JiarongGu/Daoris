@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type HTMLAttributes, type ReactNode
 import { IconButton } from "../../foundation/button.tsx";
 import { Icon } from "../../foundation/icon.tsx";
 import { useMenuKeys } from "../../foundation/float.ts";
-import { clamp, cx, isComposing } from "../../foundation/utils.ts";
+import { clamp, cx, isComposing, type RootProps } from "../../foundation/utils.ts";
 import { Popup, type PopupProps } from "../parts/popup.tsx";
 import { useDocumentWords } from "../words.tsx";
 import "./zoom.css";
@@ -18,7 +18,7 @@ export function stepZoom(scale: number, by: 1 | -1, steps = zoomSteps): number {
   return next ?? (by > 0 ? steps[steps.length - 1] : steps[0]);
 }
 
-export interface ZoomControlProps extends Omit<HTMLAttributes<HTMLDivElement>, "onChange"> {
+export interface ZoomControlProps extends Omit<HTMLAttributes<HTMLDivElement>, "onChange">, Pick<RootProps, "ref"> {
   value: ZoomLevel;
   /** 实际画出来的倍数。value 是数字时可以不给。 */
   scale?: number;
@@ -34,7 +34,7 @@ function ZoomMenu(props: PopupProps) {
   return <Popup {...props} role="menu" align="center" takeFocus className="du-documents-menu" onKeyDown={keys} />;
 }
 
-export function ZoomControl({ value, scale = typeof value === "number" ? value : 1, onChange, steps = zoomSteps, fits = true, className, ...rest }: ZoomControlProps) {
+export function ZoomControl({ value, scale = typeof value === "number" ? value : 1, onChange, steps = zoomSteps, fits = true, className, ref, ...rest }: ZoomControlProps) {
   const words = useDocumentWords();
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -47,7 +47,7 @@ export function ZoomControl({ value, scale = typeof value === "number" ? value :
   );
   const listed = steps.filter((step) => step >= 0.5 && step <= 4 && [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4].includes(step));
   return (
-    <div role="group" aria-label={words.zoom} {...rest} className={cx("du-documents-zoom", className)}>
+    <div ref={ref} role="group" aria-label={words.zoom} {...rest} className={cx("du-documents-zoom", className)}>
       <IconButton size="sm" icon="minus" label={words.zoomOut} shortcut="mod+-" disabled={scale <= steps[0] + 0.001} onClick={() => onChange(stepZoom(scale, -1, steps))} />
       <button ref={button} type="button" className="du-documents-zoom-value" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menu : undefined} onClick={() => setOpen(!open)}>{Math.round(scale * 100)}%</button>
       <IconButton size="sm" icon="plus" label={words.zoomIn} shortcut="mod+plus" disabled={scale >= steps[steps.length - 1] - 0.001} onClick={() => onChange(stepZoom(scale, 1, steps))} />
@@ -61,7 +61,7 @@ export function ZoomControl({ value, scale = typeof value === "number" ? value :
   );
 }
 
-export interface PageJumpProps extends Omit<HTMLAttributes<HTMLFormElement>, "onChange" | "onSubmit"> {
+export interface PageJumpProps extends Omit<HTMLAttributes<HTMLFormElement>, "onChange" | "onSubmit">, Pick<RootProps<HTMLFormElement>, "ref"> {
   /** 从 1 起。 */
   page: number;
   total: number;
@@ -69,7 +69,7 @@ export interface PageJumpProps extends Omit<HTMLAttributes<HTMLFormElement>, "on
 }
 
 /** 第几页，可以直接改数字跳过去。 */
-export function PageJump({ page, total, onChange, className, ...rest }: PageJumpProps) {
+export function PageJump({ page, total, onChange, className, ref, ...rest }: PageJumpProps) {
   const words = useDocumentWords();
   const [typed, setTyped] = useState<string>();
   const dropped = useRef(false);
@@ -81,7 +81,7 @@ export function PageJump({ page, total, onChange, className, ...rest }: PageJump
     if (!Number.isNaN(wanted)) onChange(clamp(wanted, 1, Math.max(1, total)));
   };
   return (
-    <form {...rest} className={cx("du-documents-jump", className)} onSubmit={(event) => { event.preventDefault(); commit(); }}>
+    <form ref={ref} {...rest} className={cx("du-documents-jump", className)} onSubmit={(event) => { event.preventDefault(); commit(); }}>
       <IconButton size="sm" type="button" icon="chevronUp" label={words.previousPage} disabled={page <= 1} onClick={() => onChange(page - 1)} />
       <input inputMode="numeric" aria-label={words.pageInput} value={typed ?? page} style={{ width: `${Math.max(2, String(total).length) + 1.6}ch` }}
         onFocus={(event) => event.target.select()} onBlur={commit} onChange={(event) => setTyped(event.target.value.normalize("NFKC").replace(/\D/gu, ""))}

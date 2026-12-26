@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import { useMemo, useState } from "react";
 import type { FieldSpec, Identity, IdentityAct, IdentityHandlers, Invitation } from "../core/types.ts";
@@ -11,7 +12,7 @@ import { IdentityMark } from "./IdentitySwitcher.tsx";
 import "../styles/base.css";
 import "../styles/people.css";
 
-export interface IdentityListProps extends Omit<IdentityHandlers, "onAdd"> {
+export interface IdentityListProps extends Omit<IdentityHandlers, "onAdd">, RootProps<HTMLElement> {
   identities: readonly Identity[];
   current: string;
   invitations?: readonly Invitation[];
@@ -20,7 +21,7 @@ export interface IdentityListProps extends Omit<IdentityHandlers, "onAdd"> {
 }
 
 /** 自己的身份与参加的组织。切换、设为默认、离开、接受邀请都在这里。 */
-export function IdentityList({ identities, current, invitations = [], createFields, ...acts }: IdentityListProps) {
+export function IdentityList({ identities, current, invitations = [], createFields, className, style, ref, ...acts }: IdentityListProps) {
   const words = useAccessWords(), w = words.identity, report = useReport<IdentityHandlers>(acts), now = useAccessClock();
   const [open, setOpen] = useState<"create" | "join">(), [ask, question] = useConfirm();
   const joinFields = useMemo<readonly FieldSpec[]>(() => [{ id: "code", label: w.joinCode, required: true, hint: w.joinHint }], [w]);
@@ -41,7 +42,7 @@ export function IdentityList({ identities, current, invitations = [], createFiel
     return list.filter((entry): entry is MenuEntry => !!entry);
   };
   return (
-    <Panel title={w.title} description={w.detail} actions={<>
+    <Panel className={className} style={style} ref={ref} title={w.title} description={w.detail} actions={<>
       {joins && <Button size="sm" variant="ghost" icon="key" onClick={() => setOpen("join")}>{w.join}</Button>}
       {creates && <Button size="sm" icon="plus" onClick={() => setOpen("create")}>{w.create}</Button>}
     </>}>

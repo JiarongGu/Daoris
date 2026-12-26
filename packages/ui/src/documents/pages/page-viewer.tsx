@@ -3,8 +3,8 @@ import {
   type CSSProperties, type HTMLAttributes, type KeyboardEvent, type PointerEvent, type ReactNode,
 } from "react";
 import { Button, IconButton } from "../../foundation/button.tsx";
-import { useControlled, useElementSize, useLatest } from "../../foundation/hooks.ts";
-import { clamp, commandKey, cx, prefersStill } from "../../foundation/utils.ts";
+import { useControlled, useElementSize, useLatest, useMergedRef } from "../../foundation/hooks.ts";
+import { clamp, commandKey, cx, prefersStill, type RootProps } from "../../foundation/utils.ts";
 import { useWords } from "../../foundation/words.tsx";
 import { useDocumentWords } from "../words.tsx";
 import { PageJump, stepZoom, ZoomControl, zoomSteps, type ZoomLevel } from "./zoom.tsx";
@@ -29,7 +29,7 @@ export interface PageRender {
   scale: number;
 }
 
-export interface PageViewerProps extends Omit<HTMLAttributes<HTMLDivElement>, "onChange"> {
+export interface PageViewerProps extends Omit<HTMLAttributes<HTMLDivElement>, "onChange">, Pick<RootProps, "ref"> {
   total: number;
   /** 一页在 100% 时多大。每页不同就给函数，页码从 1 起。 */
   size: PageSize | ((page: number) => PageSize);
@@ -69,7 +69,7 @@ const GAP = 16;
 /** 看固定页面的文档：扫描件、排好版的稿子、幻灯片。只画眼前的几页，缩放时指着的那一点不动。 */
 export function PageViewer({
   total, size, renderPage, renderThumbnail, page: givenPage, defaultPage = 1, onPageChange, zoom: givenZoom, defaultZoom = "width", onZoomChange,
-  layout: givenLayout, defaultLayout = "continuous", onLayoutChange, rotation: givenRotation, onRotationChange, cover = true, thumbnails = false, toolbar = true, actions, className, onKeyDown, ...rest
+  layout: givenLayout, defaultLayout = "continuous", onLayoutChange, rotation: givenRotation, onRotationChange, cover = true, thumbnails = false, toolbar = true, actions, className, onKeyDown, ref, ...rest
 }: PageViewerProps) {
   const words = useDocumentWords();
   const view = useRef<HTMLDivElement>(null);
@@ -280,7 +280,7 @@ export function PageViewer({
   const drawn = rows.map((row, at) => ({ row, at })).filter(({ at }) => at >= first && tops[at] <= scroll + seen * 1.6);
 
   return (
-    <div role="group" aria-label={words.pages} {...rest} className={cx("du-documents-viewer", className)} onKeyDown={onKey}>
+    <div ref={ref} role="group" aria-label={words.pages} {...rest} className={cx("du-documents-viewer", className)} onKeyDown={onKey}>
       {toolbar && (
         <div className="du-documents-viewer-bar" role="toolbar" aria-label={words.pages}>
           <IconButton size="sm" icon="grid" label={words.thumbnails} pressed={thumbs} onClick={() => setThumbs(!thumbs)} />
@@ -345,7 +345,7 @@ function PageFailed({ onRetry }: { onRetry: () => void }) {
 
 /* ---------- 缩略图 ---------- */
 
-export interface PageThumbnailsProps extends Omit<HTMLAttributes<HTMLDivElement>, "onSelect"> {
+export interface PageThumbnailsProps extends Omit<HTMLAttributes<HTMLDivElement>, "onSelect">, Pick<RootProps, "ref"> {
   total: number;
   page: number;
   size: PageSize | ((page: number) => PageSize);
@@ -357,9 +357,10 @@ export interface PageThumbnailsProps extends Omit<HTMLAttributes<HTMLDivElement>
 }
 
 /** 一列缩略图。上下键换页，只画看得见的。 */
-export function PageThumbnails({ total, page, size, render, onSelect, rotation = 0, width = 92, className, ...rest }: PageThumbnailsProps) {
+export function PageThumbnails({ total, page, size, render, onSelect, rotation = 0, width = 92, className, ref, ...rest }: PageThumbnailsProps) {
   const words = useDocumentWords();
   const list = useRef<HTMLDivElement>(null);
+  const outer = useMergedRef(list, ref);
   const [near, setNear] = useState<ReadonlySet<number>>(new Set());
   useEffect(() => {
     const node = list.current;
@@ -387,7 +388,7 @@ export function PageThumbnails({ total, page, size, render, onSelect, rotation =
   }, [page]);
   const turned = rotation === 90 || rotation === 270;
   return (
-    <div ref={list} role="listbox" aria-label={words.thumbnails} {...rest} className={cx("du-documents-thumbs", className)} style={{ "--_thumb": `${width}px` } as CSSProperties}
+    <div ref={outer} role="listbox" aria-label={words.thumbnails} {...rest} className={cx("du-documents-thumbs", className)} style={{ "--_thumb": `${width}px` } as CSSProperties}
       onKeyDown={(event) => {
         const to = event.key === "ArrowDown" ? page + 1 : event.key === "ArrowUp" ? page - 1 : event.key === "Home" ? 1 : event.key === "End" ? total : undefined;
         if (to === undefined) return;

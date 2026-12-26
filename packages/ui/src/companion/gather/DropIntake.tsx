@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import type { ReactNode } from "react";
 import { cx, Icon, InlineMessage, renderIcon, Spinner, useActing, useDropRegion, useRoving, type IconName } from "../base.ts";
 import { beginAppDrag, glanceDrop, readDrop } from "../core/drop.ts";
@@ -10,7 +11,7 @@ import "./drop.css";
 const icons: Record<DropKind, IconName> = { app: "layers", window: "monitor", files: "file", text: "text", link: "globe" };
 const everything: readonly DropKind[] = ["app", "window", "files", "text", "link"];
 
-export interface DropIntakeProps {
+export interface DropIntakeProps extends RootProps {
   /** 宿主看到的系统拖动。从任务栏、窗口标题拖来的东西网页收不到，由宿主报告在上面、离开时给 null。 */
   incoming?: IncomingDrag | null;
   /** 网页自己收到的：文件、文字、网址，以及从 AppShelf 拖来的应用。 */
@@ -23,11 +24,10 @@ export interface DropIntakeProps {
   title?: ReactNode;
   description?: ReactNode;
   children?: ReactNode;
-  className?: string;
 }
 
 /** 接住从桌面拖来的应用、窗口、文件、文字和网页。途中就说收不收，松手之后才处理。 */
-export function DropIntake({ incoming, onDropped, accepts = everything, refuse, variant = "cover", title, description, children, className }: DropIntakeProps) {
+export function DropIntake({ incoming, onDropped, accepts = everything, refuse, variant = "cover", title, description, children, className, style, ref }: DropIntakeProps) {
   const words = useCompanionWords();
   const acting = useActing(words.failed);
   const judge = (glance: IncomingDrag): IncomingDrag => {
@@ -60,7 +60,7 @@ export function DropIntake({ incoming, onDropped, accepts = everything, refuse, 
     </>
   );
   return (
-    <div data-variant={variant} data-over={drag ? (drag.refused ? "refused" : "ok") : undefined} className={cx("du-companion-drop", className)} {...region.props}>
+    <div style={style} ref={ref} data-variant={variant} data-over={drag ? (drag.refused ? "refused" : "ok") : undefined} className={cx("du-companion-drop", className)} {...region.props}>
       {variant === "panel" && <div className="du-companion-drop-panel">{face}</div>}
       {children}
       {variant === "cover" && (drag || acting.busy) && <div className="du-companion-drop-cover">{face}</div>}
@@ -70,21 +70,20 @@ export function DropIntake({ incoming, onDropped, accepts = everything, refuse, 
   );
 }
 
-export interface AppShelfProps {
+export interface AppShelfProps extends RootProps {
   apps: readonly SourceApp[];
   /** 按下就连上，和拖过去是同一件事。键盘和触摸屏走这条路。 */
   onSelect: (app: SourceApp) => void;
   /** 已经连着的应用编号。 */
   linked?: readonly string[];
-  className?: string;
 }
 
 /** 打开着的应用，可以拖到小窗上，也可以直接按。 */
-export function AppShelf({ apps, onSelect, linked = [], className }: AppShelfProps) {
+export function AppShelf({ apps, onSelect, linked = [], className, style, ref }: AppShelfProps) {
   const words = useCompanionWords();
   const move = useRoving({ selector: "button" });
   return (
-    <div role="toolbar" aria-label={words.drop.apps} title={words.drop.appKeys} className={cx("du-companion-shelf", className)} onKeyDown={move}>
+    <div style={style} ref={ref} role="toolbar" aria-label={words.drop.apps} title={words.drop.appKeys} className={cx("du-companion-shelf", className)} onKeyDown={move}>
       {apps.map((app) => {
         const on = linked.includes(app.id);
         return (

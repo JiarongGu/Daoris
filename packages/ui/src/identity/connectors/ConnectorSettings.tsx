@@ -1,4 +1,6 @@
 // 连接器的配置。已经连上的在一页里改，新的一步一步来。两边用同样的几块。
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useState, type ComponentType, type ReactNode } from "react";
 import { forgetSecrets } from "../core/fields.ts";
 import { compareScopes, settleScopes } from "../core/scopes.ts";
@@ -23,7 +25,7 @@ const parts = ["values", "scopes", "tools", "places"] as const;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const nothing: readonly AccessScope[] = [];
 
-export interface PlacePickerProps {
+export interface PlacePickerProps extends RootProps {
   places: readonly Place[];
   /** null 是到处都能用。 */
   value: readonly string[] | null;
@@ -32,10 +34,10 @@ export interface PlacePickerProps {
 }
 
 /** 在哪些地方能用。 */
-export function PlacePicker({ places, value, onChange, disabled }: PlacePickerProps) {
+export function PlacePicker({ places, value, onChange, disabled, className, style, ref }: PlacePickerProps) {
   const w = useAccessWords().connectors;
   return (
-    <div className="du-identity-places">
+    <div style={style} ref={ref} className={cx("du-identity-places", className)}>
       <RadioGroup aria-label={w.places} layout="inline" disabled={disabled} value={value === null ? "all" : "some"} options={[{ value: "all", label: w.everywhere }, { value: "some", label: w.onlyIn }]} onChange={(next: string) => onChange(next === "all" ? null : [])} />
       {value !== null && (
         <ul>
@@ -56,14 +58,14 @@ interface Shared extends ConnectorHandlers {
   fieldRenderers?: Readonly<Record<string, ComponentType<FieldEditorProps>>>;
 }
 
-export interface ConnectorSettingsProps extends Shared {
+export interface ConnectorSettingsProps extends Shared, RootProps<HTMLElement> {
   /** 现在生效的配置。宿主保存后给新的，草稿就跟上。 */
   saved: ConnectorDraft;
   children?: ReactNode;
 }
 
 /** 已连上的连接器：处境、账号、配置、授权、每个工具、在哪里用、试一下。改过的要保存才算。 */
-export function ConnectorSettings({ connector, saved, check, recognize, fieldRenderers, children, ...acts }: ConnectorSettingsProps) {
+export function ConnectorSettings({ connector, saved, check, recognize, fieldRenderers, children, className, style, ref, ...acts }: ConnectorSettingsProps) {
   const words = useAccessWords(), w = words.connectors, report = useReport<ConnectorHandlers>(acts), [ask, question] = useConfirm();
   const { id, fields = [], scopes = nothing, tools = [], places = [], methods = [] } = connector, locked = !!connector.managed;
   const [draft, setDraft] = useState(saved), [base, setBase] = useState(saved);
@@ -80,7 +82,7 @@ export function ConnectorSettings({ connector, saved, check, recognize, fieldRen
     ...(locked || !report.takes("onRemove") ? [] : [{ id: "remove", label: w.remove, icon: <Icon name="trash" />, danger: true, onSelect: () => void ask({ title: w.removeAsk(connector.name), description: w.removeDetail, confirmLabel: w.remove, tone: "danger", onConfirm: () => report.send("onRemove", [], "link") }) }]),
   ];
   return (
-    <Panel aria-label={connector.name}>
+    <Panel className={className} style={style} ref={ref} aria-label={connector.name}>
       <div className="du-identity-hero">
         <Emblem name={connector.name} icon={connector.icon} hue={connector.hue} size="xl" />
         <div>
@@ -123,7 +125,7 @@ export function ConnectorSettings({ connector, saved, check, recognize, fieldRen
 
 type Stage = "fields" | "access" | "sign-in" | "check";
 
-export interface ConnectorSetupProps extends Omit<Shared, "onSignIn" | "onSignOut" | "onRemove"> {
+export interface ConnectorSetupProps extends Omit<Shared, "onSignIn" | "onSignOut" | "onRemove">, RootProps {
   initial?: ConnectorDraft;
   attempt?: SignInAttempt;
   /** 登录那一步的回调，和 `SignIn` 的一样。 */
@@ -132,7 +134,7 @@ export interface ConnectorSetupProps extends Omit<Shared, "onSignIn" | "onSignOu
 }
 
 /** 接一个新的：填配置，选权限，登录，试一下。先选权限再登录，去厂家那边只要确认一次。没有的步骤自己跳过。 */
-export function ConnectorSetup({ connector, initial = emptyDraft, attempt, signIn, onCancel, check, recognize, fieldRenderers, ...acts }: ConnectorSetupProps) {
+export function ConnectorSetup({ connector, initial = emptyDraft, attempt, signIn, onCancel, check, recognize, fieldRenderers, className, style, ref, ...acts }: ConnectorSetupProps) {
   const words = useAccessWords(), w = words.connectors, report = useReport<ConnectorHandlers>(acts);
   const { id, fields = [], scopes = nothing, tools = [], places = [], methods = [] } = connector;
   const stages: Stage[] = [...(fields.length ? ["fields" as const] : []), ...(scopes.length || tools.length || places.length ? ["access" as const] : []), ...(methods.length ? ["sign-in" as const] : []), "check"];
@@ -144,7 +146,7 @@ export function ConnectorSetup({ connector, initial = emptyDraft, attempt, signI
   const next = () => (stage === "fields" ? form.submit((values) => { setDraft((was) => ({ ...was, values })); go(1); }) : go(1));
   const failed = check?.steps.some((step) => step.state === "failed"), passed = !!check?.steps.length && !check.running && !failed && check.steps.every((step) => step.state !== "waiting" && step.state !== "running");
   return (
-    <div className="du-identity du-identity-setup">
+    <div style={style} ref={ref} className={cx("du-identity du-identity-setup", className)}>
       {stages.length > 1 && <Steps label={w.setup(connector.name)} current={stage} size="sm" onSelect={(to: string) => setStage(to as Stage)} items={stages.map((one) => ({ id: one, label: w.stages[one], busy: one === "check" && check?.running, state: one === "check" && failed ? "failed" as const : undefined }))} />}
       <div {...box} className="du-identity-setup-body" role="group" aria-label={w.stages[stage]}>
         {stage === "fields" && <ConfigFields form={form} recognize={recognize} renderers={fieldRenderers} />}

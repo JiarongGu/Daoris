@@ -1,3 +1,4 @@
+import type { RootProps } from "../foundation/utils.ts";
 import { useWords } from "../foundation/words.tsx";
 import { useWorkspaceWords } from "./words.ts";
 import { useRef, useState } from "react";
@@ -23,7 +24,7 @@ export interface AssigneeOption extends Person {
   unavailable?: string;
 }
 
-export interface PeoplePaletteProps {
+export interface PeoplePaletteProps extends RootProps {
   options: readonly AssigneeOption[];
   selected: readonly string[];
   onSelectedChange: (ids: string[]) => void;
@@ -46,7 +47,7 @@ export interface PeoplePaletteProps {
 /** 可搜索的人员列表。可以单独放在侧栏或对话框里，AssigneePicker 和 Participants 用的也是它。 */
 export function PeoplePalette({
   options, selected, onSelectedChange, multiple = false, max, currentUserId, onDone, onSearch,
-  loading = false, error, onRetry, placeholder: ownPlaceholder, label: ownLabel, empty: ownEmptyText,
+  loading = false, error, onRetry, placeholder: ownPlaceholder, label: ownLabel, empty: ownEmptyText, className, style, ref,
 }: PeoplePaletteProps) {
   const w = useWorkspaceWords();
   const placeholder = ownPlaceholder ?? w.findPerson;
@@ -63,7 +64,7 @@ export function PeoplePalette({
     description: person.suggested ?? person.role, end: person.load, unavailable: against(person), keywords: [person.role, ...(person.keywords ?? [])].filter((word): word is string => !!word),
   }));
   return (
-    <OptionList label={label} items={items} value={selected} multiple={multiple} onSelect={pick} search={placeholder} filter={!onSearch} onQueryChange={onSearch} busy={loading} empty={emptyText}
+    <OptionList style={style} ref={ref} className={className} label={label} items={items} value={selected} multiple={multiple} onSelect={pick} search={placeholder} filter={!onSearch} onQueryChange={onSearch} busy={loading} empty={emptyText}
       header={error && <Callout size="sm" tone="danger" live onRetry={onRetry} className="du-workspace-palette-problem">{error}</Callout>}
       footer={(multiple || selected.length > 0 || me && !selected.includes(me.id)) && <div className="du-workspace-palette-foot">
         {me && !selected.includes(me.id) && !against(me) && <Button size="sm" variant="ghost" onClick={() => pick(me.id)}>{w.giveToMe}</Button>}

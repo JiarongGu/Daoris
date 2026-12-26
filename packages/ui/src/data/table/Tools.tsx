@@ -2,7 +2,7 @@ import { NativeSelect } from "../../foundation/input.tsx";
 import { useState, type ReactNode } from "react";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
-import { cx } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import { Float } from "../core/float.tsx";
 import { useDataWords } from "../core/words.tsx";
 import { emptyView, orderedColumns, pinOf } from "./layout.ts";
@@ -13,7 +13,7 @@ import { CheckInput } from "../../foundation/check.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
 import "../styles/table.css";
 
-export interface DataTableToolsProps<Row> {
+export interface DataTableToolsProps<Row> extends RootProps {
   columns: readonly DataColumn<Row>[];
   view: DataTableView;
   onViewChange: (view: DataTableView) => void;
@@ -24,19 +24,18 @@ export interface DataTableToolsProps<Row> {
   onExport?: () => void;
   /** 左侧放标题、计数或筛选。 */
   children?: ReactNode;
-  className?: string;
 }
 
 const densityIcons: Record<RowHeight, IconName> = { sm: "group", md: "rows", lg: "table" };
 
 /** 表格上方的一排：排序、分组、列、行高、导出。和表格共用同一个 view。 */
-export function DataTableTools<Row>({ columns, view, onViewChange, defaultView, show = ["sort", "group", "columns", "density", "export"], onExport, children, className }: DataTableToolsProps<Row>) {
+export function DataTableTools<Row>({ columns, view, onViewChange, defaultView, show = ["sort", "group", "columns", "density", "export"], onExport, children, className, style, ref }: DataTableToolsProps<Row>) {
   const w = useDataWords();
   const change = (patch: Partial<DataTableView>) => onViewChange({ ...view, ...patch });
   const groupable = columns.filter((column) => column.groupable);
   const grouped = columns.find((column) => column.key === view.groupBy);
   const first = view.sort[0], sorted = columns.find((column) => column.key === first?.key);
-  return <div className={cx("du-data-tools", className)} role="toolbar" aria-label={w.table}>
+  return <div style={style} ref={ref} className={cx("du-data-tools", className)} role="toolbar" aria-label={w.table}>
     <div className="du-data-tools-lead">{children}</div>
     {show.includes("sort") && <MenuButton label={w.sort} icon="sort" variant="ghost" end={false} tone={first ? "accent" : undefined} align="end" entries={[
       ...columns.filter((column) => column.sortable !== false).map((column) => {
@@ -89,25 +88,24 @@ function ColumnPicker<Row>({ columns, view, onChange, onReset }: { columns: read
   </>;
 }
 
-export interface BulkBarProps { count: number; onClear: () => void; children?: ReactNode; className?: string }
+export interface BulkBarProps extends RootProps { count: number; onClear: () => void; children?: ReactNode; }
 
 /** 选中之后浮在表格底部的一条。没有选中就不出现，也不占地方。 */
-export function BulkBar({ count, onClear, children, className }: BulkBarProps) {
+export function BulkBar({ count, onClear, children, className, style, ref }: BulkBarProps) {
   const w = useDataWords();
   if (!count) return null;
-  return <div className={cx("du-data-bulk", className)} role="toolbar" aria-label={w.selected(count)}>
+  return <div style={style} ref={ref} className={cx("du-data-bulk", className)} role="toolbar" aria-label={w.selected(count)}>
     <strong aria-live="polite">{w.selected(count)}</strong><span className="du-data-bulk-acts">{children}</span><IconButton size="sm" icon="close" label={w.clearSelection} shortcut="Esc" onClick={onClear} />
   </div>;
 }
 
-export interface DataPagerProps {
+export interface DataPagerProps extends RootProps<HTMLElement> {
   page: number;
   pageSize: number;
   total: number;
   onPageChange: (page: number) => void;
   pageSizes?: readonly number[];
   onPageSizeChange?: (size: number) => void;
-  className?: string;
 }
 
 /** 首尾两页总在，当前页左右各留一页，其余收成省略号。 */
@@ -118,11 +116,11 @@ export function pageNumbers(page: number, pages: number): (number | "gap")[] {
 }
 
 /** 分页。page 从 1 起。数据能一次给全时不需要它，表格自己会虚拟滚动。 */
-export function DataPager({ page, pageSize, total, onPageChange, pageSizes, onPageSizeChange, className }: DataPagerProps) {
+export function DataPager({ page, pageSize, total, onPageChange, pageSizes, onPageSizeChange, className, style, ref }: DataPagerProps) {
   const w = useDataWords();
   const pages = Math.max(1, Math.ceil(total / pageSize)), at = Math.min(pages, Math.max(1, page));
   const go = (next: number) => { if (next >= 1 && next <= pages && next !== at) onPageChange(next); };
-  return <nav className={cx("du-data-pager", className)} aria-label={w.page(at, pages)}>
+  return <nav style={style} ref={ref} className={cx("du-data-pager", className)} aria-label={w.page(at, pages)}>
     <span className="du-data-pager-count">{total ? `${((at - 1) * pageSize + 1).toLocaleString(w.locale)}–${Math.min(total, at * pageSize).toLocaleString(w.locale)} / ` : ""}{w.rows(total)}</span>
     {onPageSizeChange && pageSizes && <label className="du-data-pager-size">{w.perPage}<NativeSelect size="xs" value={pageSize} onChange={(next) => onPageSizeChange(Number(next))}>{pageSizes.map((size) => <option key={size}>{size}</option>)}</NativeSelect></label>}
     <span className="du-data-pager-pages">

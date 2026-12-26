@@ -1,3 +1,5 @@
+import { cx } from "../foundation/utils.ts";
+import type { RootProps } from "../foundation/utils.ts";
 import { fullTime } from "../foundation/format.ts";
 import { useWords } from "../foundation/words.tsx";
 import { relativeTime } from "../foundation/time.tsx";
@@ -26,7 +28,7 @@ export interface HandoffMaterial {
   hint?: string;
 }
 
-export interface HandoffProps {
+export interface HandoffProps extends RootProps<HTMLElement> {
   title: string;
   from: Person;
   /** 不给表示还没定交给谁。 */
@@ -57,7 +59,7 @@ const NONE: readonly string[] = [];
 /** 把一件事从一个人手里交到另一个人手里：做到哪了、还剩什么、要当心什么。 */
 export function Handoff({
   title, from, to, state, summary, done = NONE, remaining = NONE, cautions = NONE, materials = [], onOpenMaterial, at, due, response,
-  currentUserId, onSend, onWithdraw, onAccept, onReturn, now,
+  currentUserId, onSend, onWithdraw, onAccept, onReturn, now, className, style, ref,
 }: HandoffProps) {
   const w = useWorkspaceWords(), common = useWords(), { locale } = common;
   const id = useId();
@@ -87,7 +89,7 @@ export function Handoff({
   };
 
   return (
-    <section className="du-workspace-root du-workspace-panel du-workspace-handoff" aria-labelledby={`${id}-title`}>
+    <section style={style} ref={ref} className={cx("du-workspace-root du-workspace-panel du-workspace-handoff", className)} aria-labelledby={`${id}-title`}>
       <header className="du-workspace-review-head">
         <h3 id={`${id}-title`}>{title}</h3>
         <Badge tone={stateTone[state]} role="status">{w.handoffStates[state]}</Badge>

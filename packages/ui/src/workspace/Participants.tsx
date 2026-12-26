@@ -1,3 +1,5 @@
+import { cx } from "../foundation/utils.ts";
+import type { RootProps } from "../foundation/utils.ts";
 import { useWorkspaceWords } from "./words.ts";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -31,7 +33,7 @@ export interface Participant extends Person {
   fixed?: string;
 }
 
-export interface ParticipantsProps {
+export interface ParticipantsProps extends RootProps<HTMLElement> {
   people: readonly Participant[];
   duties?: readonly Duty[];
   currentUserId?: string;
@@ -47,7 +49,7 @@ export interface ParticipantsProps {
 
 /** 谁在场、各管什么。分工名称由使用方给，不预设角色。 */
 export function Participants({
-  people, duties = [], currentUserId, title: ownTitle, candidates, onAdd, onRemove, onDutyChange, loading = false, readOnly = false,
+  people, duties = [], currentUserId, title: ownTitle, candidates, onAdd, onRemove, onDutyChange, loading = false, readOnly = false, className, style, ref,
 }: ParticipantsProps) {
   const w = useWorkspaceWords();
   const title = ownTitle ?? w.participants;
@@ -69,7 +71,7 @@ export function Participants({
   };
 
   return (
-    <section className="du-workspace-root du-workspace-participants" aria-label={title}>
+    <section style={style} ref={ref} className={cx("du-workspace-root du-workspace-participants", className)} aria-label={title}>
       <header className="du-workspace-head">
         <h3>{title}</h3>
         {!loading && <span className="du-workspace-count">{people.length}</span>}

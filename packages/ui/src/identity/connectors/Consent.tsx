@@ -1,3 +1,5 @@
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useState, type ReactNode } from "react";
 import { compareScopes, heaviest, settleScopes } from "../core/scopes.ts";
 import type { AccessScope, IconSource, Place, ScopePreset } from "../core/types.ts";
@@ -19,7 +21,7 @@ export interface ConsentAnswer {
   duration?: string;
 }
 
-export interface ConsentPanelProps {
+export interface ConsentPanelProps extends RootProps<HTMLElement> {
   /** 谁在要。 */
   requester: { name: string; icon?: IconSource; hue?: number; by?: string; /** 已核实过来源。 */ verified?: boolean };
   /** 要用的是什么，例如“北窗资料库”。 */
@@ -41,7 +43,7 @@ export interface ConsentPanelProps {
 }
 
 /** 问一次授权：谁、要什么、用哪个账号、在哪里、多久。权限只能减不能加；地方和期限默认取第一项，请把最窄的排在最前。每次提问用新的 key。 */
-export function ConsentPanel({ requester, target, scopes, asked, granted, presets, reason, accounts = [], places = [], durations = [], onAllow, onDeny, children }: ConsentPanelProps) {
+export function ConsentPanel({ requester, target, scopes, asked, granted, presets, reason, accounts = [], places = [], durations = [], onAllow, onDeny, children, className, style, ref }: ConsentPanelProps) {
   const words = useAccessWords(), w = words.consent, report = useReport({ onAllow, onDeny }), offered = scopes.filter((scope) => asked.includes(scope.id) || scope.required);
   const [picked, pick] = useState<readonly string[]>(() => settleScopes(offered, asked));
   const [account, setAccount] = useState<string | null>(accounts.find((one) => !one.unavailable)?.id ?? null), [place, setPlace] = useState(places.find((one) => !one.unavailable)?.id ?? ""), [duration, setDuration] = useState<string | null>(durations[0]?.id ?? null);
@@ -49,7 +51,7 @@ export function ConsentPanel({ requester, target, scopes, asked, granted, preset
   const mine = accounts.find((one) => one.id === account);
   const allow = () => report.send("onAllow", [{ scopes: picked, ...(account ? { account } : {}), ...(places.length ? { place: place || null } : {}), ...(duration ? { duration } : {}) }], "answer");
   return (
-    <section className="du-identity du-identity-consent" aria-label={w.title(requester.name, target.name)}>
+    <section style={style} ref={ref} className={cx("du-identity du-identity-consent", className)} aria-label={w.title(requester.name, target.name)}>
       <header>
         <span className="du-identity-pairing-marks"><Emblem name={requester.name} icon={requester.icon} hue={requester.hue} size="lg" /><Icon name="arrowRight" size="md" /><Emblem name={target.name} icon={target.icon} hue={target.hue} size="lg" /></span>
         <h3>{w.title(requester.name, target.name)}</h3>

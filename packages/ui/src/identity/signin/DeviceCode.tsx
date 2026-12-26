@@ -1,3 +1,5 @@
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useState } from "react";
 import { groupCode } from "../core/secret.ts";
 import { toTime } from "../core/time.ts";
@@ -9,7 +11,7 @@ import { Button, CopyButton, Icon, Spinner, TextField, isComposing } from "../pa
 import "../styles/base.css";
 import "../styles/signin.css";
 
-export interface CodeDisplayProps {
+export interface CodeDisplayProps extends RootProps<HTMLSpanElement> {
   code: string;
   /** 过期后变灰，不再让复制。 */
   stale?: boolean;
@@ -18,16 +20,16 @@ export interface CodeDisplayProps {
 }
 
 /** 大字的代码，分成几段好念好输。 */
-export function CodeDisplay({ code, stale, label }: CodeDisplayProps) {
+export function CodeDisplay({ code, stale, label, className, style, ref }: CodeDisplayProps) {
   const words = useAccessWords().signIn;
   return (
-    <span role="img" aria-label={`${label ?? words.code}：${[...code].join(" ")}`} className="du-identity-code" data-stale={stale || undefined}>
+    <span style={style} ref={ref} role="img" aria-label={`${label ?? words.code}：${[...code].join(" ")}`} className={cx("du-identity-code", className)} data-stale={stale || undefined}>
       {groupCode(code).map((part, at) => <span key={at}>{part}</span>)}
     </span>
   );
 }
 
-export interface DeviceCodeProps {
+export interface DeviceCodeProps extends RootProps {
   code: string;
   /** 人要打开的网页。 */
   url: string;
@@ -43,11 +45,11 @@ export interface DeviceCodeProps {
 }
 
 /** 设备码：在任何一台设备上打开网页，填上代码。过期后不会自己换，免得正照着输时变了。 */
-export function DeviceCode({ code, url, fullUrl, expiresAt, expired, busy, message, onOpen, onRenew }: DeviceCodeProps) {
+export function DeviceCode({ code, url, fullUrl, expiresAt, expired, busy, message, onOpen, onRenew, className, style, ref }: DeviceCodeProps) {
   const words = useAccessWords().signIn, now = useAccessClock("second"), end = toTime(expiresAt);
   const stale = expired ?? (end !== undefined && end <= now);
   return (
-    <div className="du-identity-device-code">
+    <div style={style} ref={ref} className={cx("du-identity-device-code", className)}>
       <ol>
         <li>
           <span>{words.openPage}</span>
@@ -71,7 +73,7 @@ export function DeviceCode({ code, url, fullUrl, expiresAt, expired, busy, messa
   );
 }
 
-export interface BrowserWaitProps {
+export interface BrowserWaitProps extends RootProps {
   url: string;
   expiresAt?: Moment;
   message?: string;
@@ -82,11 +84,11 @@ export interface BrowserWaitProps {
 }
 
 /** 在浏览器里登录，等它回来。没弹出来、想换个浏览器、要贴回代码，都有路走。 */
-export function BrowserWait({ url, expiresAt, message, onCode, busy, onOpen }: BrowserWaitProps) {
+export function BrowserWait({ url, expiresAt, message, onCode, busy, onOpen, className, style, ref }: BrowserWaitProps) {
   const words = useAccessWords().signIn, [code, setCode] = useState("");
   const send = () => { if (code.trim() && !busy) onCode?.(code.trim()); };
   return (
-    <div className="du-identity-browser">
+    <div style={style} ref={ref} className={cx("du-identity-browser", className)}>
       <div className="du-identity-waiting" role="status"><Spinner size="sm" /><span>{message ?? words.waitingBrowser}</span>{expiresAt !== undefined && <TimeLeft to={expiresAt} say={words.linkLeft} />}</div>
       <div className="du-identity-acts">
         <span className="du-identity-note">{words.notOpened}</span>

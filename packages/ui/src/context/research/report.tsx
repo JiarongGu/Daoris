@@ -3,10 +3,10 @@ import { Icon } from "../../foundation/icon.tsx";
 import { Empty } from "../../foundation/empty.tsx";
 import { Badge } from "../../foundation/status.tsx";
 import { Button, CopyButton, IconButton } from "../../foundation/button.tsx";
-import { cx } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
 import { duration } from "../core/time.ts";
-import type { Awaitable, RootProps } from "../core/types.ts";
+import type { Awaitable } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { Meta } from "../parts/basics.tsx";
 import { Floating } from "../parts/floating.tsx";
@@ -20,7 +20,7 @@ import { Callout } from "../../foundation/feedback.tsx";
 import { Timestamp } from "../../foundation/time.tsx";
 import "./research.css";
 
-export interface CitationProps {
+export interface CitationProps extends RootProps<HTMLSpanElement> {
   /** 一处可以有几个来源，number 是正文里的编号。同一个来源的几句原话合在一个编号下。 */
   items: readonly { source?: ResearchSource; number: number; quoteId?: string }[];
   onOpen?: (source: ResearchSource) => void;
@@ -29,7 +29,7 @@ export interface CitationProps {
 }
 
 /** 正文里的引用。停一下就看到原文是怎么说的；点开后可以留住，几个来源左右翻。 */
-export function Citation({ items: given, onOpen, onLocate }: CitationProps) {
+export function Citation({ items: given, onOpen, onLocate, className, style, ref }: CitationProps) {
   const { report: w, sources: s } = useContextWords();
   const items = [...new Map(given.map((item) => [item.number, item])).values()].map((item) => {
     const picked = given.filter((each) => each.number === item.number).map((each) => each.quoteId);
@@ -46,7 +46,7 @@ export function Citation({ items: given, onOpen, onLocate }: CitationProps) {
   const { source, quotes } = now;
   const step = (by: number) => setAt((Math.min(at, items.length - 1) + by + items.length) % items.length);
   return (
-    <span className="du-context-cite-box">
+    <span style={style} ref={ref} className={cx("du-context-cite-box", className)}>
       <button ref={anchor} type="button" className="du-context-cite" aria-haspopup="dialog" aria-expanded={open !== undefined} aria-label={items.map((item) => w.cite(item.number, item.source?.title ?? w.missing)).join("；")}
         onPointerEnter={(event) => { if (event.pointerType !== "touch") later("hover", 260); }} onPointerLeave={() => later(undefined, 180)}
         onClick={() => { clearTimeout(timer.current); setOpen(open === "held" ? undefined : "held"); }}>
@@ -97,7 +97,7 @@ export interface ResearchReportProps extends RootProps {
 }
 
 /** 研究报告。每个说法后面都有编号，指过去看原话，点过去看来源；旁边是目录、全部来源和逐条核对。 */
-export function ResearchReport({ report, sources, claims, writing, onOpenSource, onExcludeSource, onRecheck, onKeep, kept, exports = [], onExport, onContinue, children, className, id }: ResearchReportProps) {
+export function ResearchReport({ report, sources, claims, writing, onOpenSource, onExcludeSource, onRecheck, onKeep, kept, exports = [], onExport, onContinue, children, className, style, ref }: ResearchReportProps) {
   const { report: w } = useContextWords();
   const [side, setSide] = useState<"contents" | "sources" | "claims">("contents");
   const [lit, setLit] = useState<string>();
@@ -157,7 +157,7 @@ export function ResearchReport({ report, sources, claims, writing, onOpenSource,
   const sides = [headings.length > 1 && { value: "contents" as const, label: w.contents }, { value: "sources" as const, label: w.sources, count: numbers.size }, claims && { value: "claims" as const, label: w.claims, count: claims.filter((claim) => claim.status === "disputed" || claim.status === "unsupported").length || undefined }].filter((each) => each !== false && each !== undefined);
   const shown = sides.some((each) => each.value === side) ? side : "sources";
   return (
-    <div id={id} className={cx("du-context", "du-context-report", className)}>
+    <div style={style} ref={ref} className={cx("du-context", "du-context-report", className)}>
       <div className="du-context-report-frame">
         <article ref={root} aria-busy={writing || undefined} aria-label={report.title}>
           <header>

@@ -4,12 +4,12 @@ import { Empty } from "../../foundation/empty.tsx";
 import { Badge } from "../../foundation/status.tsx";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
-import { cx, type Tone } from "../../foundation/utils.ts";
+import { cx, type Tone, type RootProps } from "../../foundation/utils.ts";
 import { useWords } from "../../foundation/words.tsx";
 import { useSelection, useTask } from "../core/hooks.ts";
 import { groupBy, matches } from "../core/text.ts";
 import { monthLabel, toTime } from "../core/time.ts";
-import type { Awaitable, Origin, Revision, RootProps, Scope } from "../core/types.ts";
+import type { Awaitable, Origin, Revision, Scope } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Load, Meta, originIcon, scopeIcon, ScopeTag, Section } from "../parts/basics.tsx";
 import { ProvenanceTrail, RevisionHistory } from "../parts/history.tsx";
@@ -45,7 +45,7 @@ export interface MemoryActions {
   onResolve?: (memory: Memory) => void;
 }
 
-export interface MemoryCardProps extends RootProps, MemoryActions {
+export interface MemoryCardProps extends MemoryActions, RootProps<HTMLElement> {
   memory: Memory;
   /** 可以改到的范围。 */
   scopes?: readonly Scope[];
@@ -63,7 +63,7 @@ type Pane = "origin" | "revisions";
 
 /** 一条记忆：说了什么、管到哪里、从哪来、改过几次。改正和撤回都留得下痕迹。 */
 export function MemoryCard({
-  memory, scopes = [], query, open, defaultOpen = false, onOpenChange, selected, onSelect, onCorrect, onWithdraw, onRestore, onConfirm, onPin, onScopeChange, onForget, onOpenOrigin, onResolve, children, className, id,
+  memory, scopes = [], query, open, defaultOpen = false, onOpenChange, selected, onSelect, onCorrect, onWithdraw, onRestore, onConfirm, onPin, onScopeChange, onForget, onOpenOrigin, onResolve, children, className, style, ref,
 }: MemoryCardProps) {
   const { memory: w, common } = useContextWords();
   const [ownOpen, setOwnOpen] = useState(defaultOpen);
@@ -83,7 +83,7 @@ export function MemoryCard({
   const trail = memory.trail ?? (memory.origin ? [memory.origin] : []);
   const others = scopes.filter((scope) => scope.kind !== memory.scope.kind || scope.id !== memory.scope.id);
   return (
-    <article id={id} className={cx("du-context", "du-context-memory", className)} data-pick-row data-live={live || undefined} data-status={status} data-picked={selected || undefined} aria-label={memory.text}>
+    <article style={style} ref={ref} className={cx("du-context", "du-context-memory", className)} data-pick-row data-live={live || undefined} data-status={status} data-picked={selected || undefined} aria-label={memory.text}>
       <div className="du-context-memory-row">
         {onSelect && editable && live
           ? <PickMark aria-label={common.select(memory.text)} checked={Boolean(selected)} onChange={(_, { shift }) => onSelect(shift)}><Icon name={memoryIcon[memory.kind]} size="md" /></PickMark>
@@ -186,7 +186,7 @@ export interface MemoryLibraryProps extends RootProps, MemoryActions {
 }
 
 /** 全部记忆。按范围、类别或时间分组；不再使用的收在最后，不会混进来。 */
-export function MemoryLibrary({ memories, scopes, loading, error, onRetry, onAdd, notice, renderDetails, defaultGroup = "scope", className, id, ...actions }: MemoryLibraryProps) {
+export function MemoryLibrary({ memories, scopes, loading, error, onRetry, onAdd, notice, renderDetails, defaultGroup = "scope", className, ...actions }: MemoryLibraryProps) {
   const { memory: w, common } = useContextWords();
   const { locale } = useWords();
   const [query, setQuery] = useState("");
@@ -206,7 +206,7 @@ export function MemoryLibrary({ memories, scopes, loading, error, onRetry, onAdd
     <li key={memory.id}><MemoryCard {...actions} memory={memory} scopes={scopes} query={query} selected={selection.has(memory.id)} onSelect={actions.onWithdraw && ((range) => selection.toggle(memory.id, range))}>{renderDetails?.(memory)}</MemoryCard></li>
   );
   return (
-    <Section id={id} className={className} title={w.title} description={w.hint} actions={onAdd && <Button size="sm" icon="plus" onClick={onAdd}>{w.add}</Button>}>
+    <Section className={className} title={w.title} description={w.hint} actions={onAdd && <Button size="sm" icon="plus" onClick={onAdd}>{w.add}</Button>}>
       {notice}
       {memories.length > 0 && (
         <div className="du-context-toolbar">

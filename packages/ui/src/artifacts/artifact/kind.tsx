@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { Avatar, type AvatarSize } from "../../foundation/avatar.tsx";
 import type { IconSource } from "../core/foundation.ts";
 import type { ArtifactKind, KindLook } from "../types.ts";
@@ -16,7 +17,7 @@ export function useKind(kind: ArtifactKind): KindLook {
 }
 
 /** 种类的小方块，用在列表、标签和没有缩略图的地方。 */
-export function KindMark({ kind, size = "md", className }: { kind: ArtifactKind; size?: AvatarSize; className?: string }) {
+export function KindMark({ kind, size = "md", className, style, ref }: { kind: ArtifactKind; size?: AvatarSize } & RootProps<HTMLSpanElement>) {
   const look = useKind(kind);
-  return <Avatar decorative shape="square" hue="neutral" name={look.label} icon={look.icon} size={size} className={className} />;
+  return <Avatar ref={ref} style={style} decorative shape="square" hue="neutral" name={look.label} icon={look.icon} size={size} className={className} />;
 }

@@ -1,10 +1,12 @@
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useState, type ReactNode } from "react";
 import { cleanSecret, looksBroken } from "../core/secret.ts";
 import { useAccessWords } from "../settings.tsx";
 import { Button, Checkbox, CopyButton, Icon, PasswordField } from "./shared.ts";
 import "../styles/base.css";
 
-export interface SecretFieldProps {
+export interface SecretFieldProps extends RootProps {
   /** undefined 是没动过。已有存好的密钥时，没动过就是保留它。 */
   value: string | undefined;
   onChange: (value: string | undefined) => void;
@@ -21,17 +23,17 @@ export interface SecretFieldProps {
 }
 
 /** 贴密钥的格子。粘贴时去掉引号、变量名和空白；存好的只露结尾，要换才打开。 */
-export function SecretField({ value, onChange, saved, store, recognize, placeholder, disabled, autoFocus, "aria-label": label }: SecretFieldProps) {
+export function SecretField({ value, onChange, saved, store, recognize, placeholder, disabled, autoFocus, "aria-label": label, className, style, ref }: SecretFieldProps) {
   const words = useAccessWords().secret, kept = saved !== undefined && value === undefined;
   const known = value ? recognize?.(value) : undefined;
   if (kept) return (
-    <div className="du-identity-secret-kept">
+    <div style={style} ref={ref} className={cx("du-identity-secret-kept", className)}>
       <Icon name="key" size="md" /><code>{saved}</code>
       {!disabled && <Button size="sm" variant="ghost" onClick={() => onChange("")}>{words.change}</Button>}
     </div>
   );
   return (
-    <div className="du-identity-secret">
+    <div style={style} ref={ref} className={cx("du-identity-secret", className)}>
       <PasswordField aria-label={label} value={value ?? ""} placeholder={placeholder ?? words.placeholder} disabled={disabled} autoFocus={autoFocus || saved !== undefined} autoComplete="off" name="secret"
         onChange={onChange}
         onPaste={(event) => {
@@ -51,7 +53,7 @@ export function SecretField({ value, onChange, saved, store, recognize, placehol
   );
 }
 
-export interface SecretOnceProps {
+export interface SecretOnceProps extends RootProps {
   /** 刚发出来的密钥。关掉之后宿主就不该再给出它。 */
   secret: string;
   title?: ReactNode;
@@ -60,10 +62,10 @@ export interface SecretOnceProps {
 }
 
 /** 只显示这一次的密钥。复制过或说一声已经存好，才让关掉。 */
-export function SecretOnce({ secret, title, description, onDone }: SecretOnceProps) {
+export function SecretOnce({ secret, title, description, onDone, className, style, ref }: SecretOnceProps) {
   const words = useAccessWords().secret, [safe, setSafe] = useState(false);
   return (
-    <div className="du-identity du-identity-once">
+    <div style={style} ref={ref} className={cx("du-identity du-identity-once", className)}>
       <strong>{title ?? words.onceTitle}</strong>
       <p>{description ?? words.onceDetail}</p>
       <div className="du-identity-once-value"><code>{secret}</code><CopyButton value={secret} variant="outline" onCopied={() => setSafe(true)}>{words.copy}</CopyButton></div>

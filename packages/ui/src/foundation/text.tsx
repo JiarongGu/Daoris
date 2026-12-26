@@ -3,7 +3,7 @@ import type { As } from "./as.ts";
 import { Hint } from "./hint.tsx";
 import { useControlled } from "./hooks.ts";
 import { Icon } from "./icon.tsx";
-import { cx, type Tone } from "./utils.ts";
+import { cx, type Tone, type RootProps } from "./utils.ts";
 import { useWords } from "./words.tsx";
 import { findRanges } from "./search.ts";
 import "./text.css";
@@ -55,8 +55,8 @@ export function Heading({ level = 2, size, display, className, ...rest }: Headin
 }
 
 /** 句子里的一小段代码。 */
-export function InlineCode({ className, ...rest }: HTMLAttributes<HTMLElement>) {
-  return <code {...rest} className={cx("du-foundation-code", className)} />;
+export function InlineCode({ className, ref, ...rest }: HTMLAttributes<HTMLElement> & Pick<RootProps<HTMLElement>, "ref">) {
+  return <code ref={ref} {...rest} className={cx("du-foundation-code", className)} />;
 }
 
 export interface LinkProps extends ComponentPropsWithRef<"a"> {
@@ -77,8 +77,8 @@ export function Link({ quiet, external, className, children, ...rest }: LinkProp
 }
 
 /** 只给读屏听，画面上没有。 */
-export function VisuallyHidden({ className, ...rest }: HTMLAttributes<HTMLSpanElement>) {
-  return <span {...rest} className={cx("du-foundation-hidden", className)} />;
+export function VisuallyHidden({ className, ref, ...rest }: HTMLAttributes<HTMLSpanElement> & Pick<RootProps<HTMLSpanElement>, "ref">) {
+  return <span ref={ref} {...rest} className={cx("du-foundation-hidden", className)} />;
 }
 
 /** 放在页面第一个，键盘用户按一次 Tab 就能跳过导航。 */
@@ -126,7 +126,7 @@ export function Truncate({ children, at = "end", keep, className, ...rest }: Tru
   );
 }
 
-export interface ClampProps extends HTMLAttributes<HTMLDivElement> {
+export interface ClampProps extends HTMLAttributes<HTMLDivElement>, Pick<RootProps, "ref"> {
   /** 收起时露出几行。 */
   lines?: number;
   open?: boolean;
@@ -135,7 +135,7 @@ export interface ClampProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 /** 长文先露几行。内容没超出就没有展开按钮。 */
-export function Clamp({ lines = 3, open: expanded, defaultOpen = false, onOpenChange, className, children, ...rest }: ClampProps) {
+export function Clamp({ lines = 3, open: expanded, defaultOpen = false, onOpenChange, className, children, ref, ...rest }: ClampProps) {
   const words = useWords();
   const body = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useControlled(expanded, defaultOpen, onOpenChange);
@@ -150,7 +150,7 @@ export function Clamp({ lines = 3, open: expanded, defaultOpen = false, onOpenCh
     return () => observer.disconnect();
   }, [open, lines, children]);
   return (
-    <div {...rest} className={cx("du-foundation-clamp", className)}>
+    <div ref={ref} {...rest} className={cx("du-foundation-clamp", className)}>
       <div ref={body} className={cx("du-foundation-clamp-body", !open && "du-foundation-clamp-closed")} style={{ "--_lines": lines } as CSSProperties}>{children}</div>
       {(over || open) && (
         <button type="button" className="du-foundation-clamp-more" aria-expanded={open} onClick={() => setOpen(!open)}>

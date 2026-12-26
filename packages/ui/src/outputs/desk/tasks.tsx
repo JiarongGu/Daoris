@@ -1,4 +1,6 @@
 // 后台任务单独一处看：放在输入框上面，回复结束了它们还在。
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { TextButton, IconButton } from "../../foundation/button.tsx";
 import { Pressable } from "../../foundation/pressable.tsx";
 import { Duration } from "../../foundation/time.tsx";
@@ -34,14 +36,14 @@ function Task({ item, active, onOpen }: { item: OutputItem; active: boolean; onO
 }
 
 /** 正在后台跑的，和刚没成、还没看过的。没有就不占地方。 */
-export function OutputTasks({ most = 2 }: { /** 最多列几项，其余到面板里看。 */ most?: number }) {
+export function OutputTasks({ most = 2, className, style, ref }: { /** 最多列几项，其余到面板里看。 */ most?: number } & RootProps<HTMLElement>) {
   const words = useWords();
   const { items, unseen, current, shown, open, list } = useOutputs();
   const tasks = items.filter((item) => item.background && (isLive(item) || isTrouble(item) && unseen.has(item.id)));
   if (!tasks.length) return null;
   const rest = tasks.length - most;
   return (
-    <section className="du-outputs-tasks" aria-label={words.tasks}>
+    <section style={style} ref={ref} className={cx("du-outputs-tasks", className)} aria-label={words.tasks}>
       <ul>{tasks.slice(-most).map((item) => <Task key={item.id} item={item} active={shown && current?.id === item.id} onOpen={() => open(item.id)} />)}</ul>
       {rest > 0 && <TextButton tone="neutral" onClick={() => list({ section: "background" })}>{words.moreTasks(rest)}</TextButton>}
     </section>

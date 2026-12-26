@@ -5,7 +5,7 @@ import { Checkbox } from "../forms/choice/Choice.tsx";
 import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Icon, type IconName } from "../foundation/icon.tsx";
 import { Button, IconButton, TextButton } from "../foundation/button.tsx";
-import { reasonOf } from "../foundation/utils.ts";
+import { reasonOf, type RootProps, cx } from "../foundation/utils.ts";
 import { addDays, addMinutes, dateOf, diffDays, joinDateTime, timeOf, wallMinutes, type Clock } from "./core/dates.ts";
 import { conflictsWith, eventTitle, expandEvents, type CalendarEvent, type EventHue, type EventStatus, type Occurrence } from "./core/events.ts";
 import { describeRecurrence, recurrenceProblem } from "./core/recurrence.ts";
@@ -39,7 +39,7 @@ export type EventEditorProps = {
   clock?: Clock;
   /** 周期日程里正在改单独的一次，不能改规则 */
   lockRepeat?: boolean;
-};
+} & RootProps<HTMLFormElement>;
 
 export function EventEditor(props: EventEditorProps) {
   const w = useCalendarWords();
@@ -103,7 +103,7 @@ export function EventEditor(props: EventEditorProps) {
   };
 
   return (
-    <form className="du-calendar-editor" onKeyDown={onKeyDown} aria-busy={saving || undefined} noValidate onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); void save(); }}>
+    <form style={props.style} ref={props.ref} className={cx("du-calendar-editor", props.className)} onKeyDown={onKeyDown} aria-busy={saving || undefined} noValidate onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); void save(); }}>
       <input data-autofocus="" className="du-calendar-editor-title" aria-label={w.title} placeholder={w.writeTitle} value={draft.title} autoComplete="off" maxLength={200} onChange={(event) => change({ title: event.target.value })}
         onKeyDown={(event) => { if (event.key === "Enter" && isComposing(event)) event.preventDefault(); }} />
       <div className="du-calendar-editor-when">
@@ -212,9 +212,9 @@ export type EventDetailsProps = {
   onClose?: () => void;
   /** 放在按钮上面的内容 */
   children?: ReactNode;
-};
+} & RootProps<HTMLElement>;
 
-export function EventDetails({ occurrence, zone, clock = 24, resources, readOnly, onEdit, onDuplicate, onRemove, onClose, children }: EventDetailsProps) {
+export function EventDetails({ occurrence, zone, clock = 24, resources, readOnly, onEdit, onDuplicate, onRemove, onClose, children, className, style, ref }: EventDetailsProps) {
   const w = useCalendarWords();
   const { event } = occurrence;
   const fixed = readOnly || event.locked;
@@ -230,7 +230,7 @@ export function EventDetails({ occurrence, zone, clock = 24, resources, readOnly
   if (event.link) lines.push(["link", /^https?:\/\//i.test(event.link) ? <a href={event.link} target="_blank" rel="noreferrer">{event.link}</a> : event.link]);
   if (event.note) lines.push(["lines", <span className="du-calendar-details-note">{event.note}</span>]);
   return (
-    <article className="du-calendar-details" data-hue={event.hue}>
+    <article style={style} ref={ref} className={cx("du-calendar-details", className)} data-hue={event.hue}>
       <header>
         <i aria-hidden="true" />
         <div><h3 data-status={event.status}>{eventTitle(w, event)}</h3>

@@ -1,3 +1,5 @@
+import { cx } from "../foundation/utils.ts";
+import type { RootProps } from "../foundation/utils.ts";
 import { Empty } from "../foundation/empty.tsx";
 import { InlineMessage } from "../foundation/feedback.tsx";
 import { ProgressBar } from "../foundation/loading.tsx";
@@ -69,7 +71,7 @@ export interface ExtensionItem {
   terms?: readonly string[];
 }
 
-export interface ExtensionActionsProps {
+export interface ExtensionActionsProps extends Pick<RootProps, "className" | "style"> {
   /** 这些操作作用在谁身上，读屏靠它分清几个同名按钮。 */
   title: string;
   actions: readonly ExtensionAction[];
@@ -78,7 +80,7 @@ export interface ExtensionActionsProps {
 }
 
 /** 一排操作。要确认的先在原处展开说明，Esc 或取消后焦点回到原来的按钮。 */
-export function ExtensionActions({ title, actions, onAction, variant = "ghost" }: ExtensionActionsProps) {
+export function ExtensionActions({ title, actions, onAction, variant = "ghost", className, style }: ExtensionActionsProps) {
   const [asking, ask] = useState<string>();
   const question = useRef<HTMLDivElement>(null), row = useRef<HTMLDivElement>(null), from = useRef<string>(undefined);
   const words = useWords(), asked = actions.find(action => action.id === asking && action.confirm);
@@ -91,7 +93,7 @@ export function ExtensionActions({ title, actions, onAction, variant = "ghost" }
     }
   }, [asked?.id]);
   const close = () => { from.current = asking; ask(undefined); };
-  if (asked) return <div ref={question} className="du-preferences-asking" role="group" aria-label={`${asked.label} ${title}`}
+  if (asked) return <div style={style} ref={question} className={cx("du-preferences-asking", className)} role="group" aria-label={`${asked.label} ${title}`}
     onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); close(); } }}>
     <p>{asked.confirm!.words}</p>
     <div className="du-preferences-actions">
@@ -99,13 +101,13 @@ export function ExtensionActions({ title, actions, onAction, variant = "ghost" }
       <Button size="sm" variant="solid" tone="danger" disabled={asked.disabled} onClick={() => { close(); onAction(asked.id); }}>{asked.confirm!.label}</Button>
     </div>
   </div>;
-  return <div ref={row} className="du-preferences-actions">{actions.map(action =>
+  return <div style={style} ref={row} className={cx("du-preferences-actions", className)}>{actions.map(action =>
     <Button key={action.id} data-action={action.id} size="sm" variant={action.primary ? "solid" : variant} hint={action.hint} disabled={action.disabled} busy={action.busy}
       aria-label={`${action.label} ${title}`} onClick={() => action.confirm ? ask(action.id) : onAction(action.id)}>{action.label}</Button>)}
   </div>;
 }
 
-export interface ExtensionCardProps {
+export interface ExtensionCardProps extends Pick<RootProps<HTMLElement>, "ref"> {
   item: ExtensionItem;
   onAction: (id: string, action: string) => void;
   details?: ReactNode;
@@ -119,12 +121,12 @@ export interface ExtensionCardProps {
 export type ExtensionAttributes = HTMLAttributes<HTMLElement> & { [name: `data-${string}`]: string | undefined };
 
 /** 一项贡献可以出现在多个地方。由宿主声明实际可用操作、身份和进度。 */
-export function ExtensionCard({ item, onAction, details, initialOpen, open: given, onOpenChange, attributes }: ExtensionCardProps) {
+export function ExtensionCard({ item, onAction, details, initialOpen, open: given, onOpenChange, attributes, ref }: ExtensionCardProps) {
   const words = usePreferenceWords();
   const [open, show] = useControlled(given, !!initialOpen, onOpenChange);
   const id = useId(), { toggle } = item;
   const hasMore = !!item.contributions?.length || details != null;
-  return <article {...attributes} data-open={open || undefined} className="du-preferences-extension" aria-labelledby={id}>
+  return <article ref={ref} {...attributes} data-open={open || undefined} className="du-preferences-extension" aria-labelledby={id}>
     <header>
       {item.emblem ? <span className="du-preferences-emblem" aria-hidden="true">{item.emblem}</span> : <Avatar name={item.title} shape="square" size="lg" decorative />}
       <div className="du-preferences-title">
@@ -158,7 +160,7 @@ export function ExtensionCard({ item, onAction, details, initialOpen, open: give
   </article>;
 }
 
-export interface ExtensionCatalogProps {
+export interface ExtensionCatalogProps extends RootProps {
   items: readonly ExtensionItem[];
   onAction: ExtensionCardProps["onAction"];
   details?: (item: ExtensionItem) => ReactNode;
@@ -171,7 +173,7 @@ export interface ExtensionCatalogProps {
   attributes?: (item: ExtensionItem) => ExtensionAttributes;
 }
 
-export function ExtensionCatalog({ items, onAction, details, filters, query: asked, open, onOpenChange, attributes }: ExtensionCatalogProps) {
+export function ExtensionCatalog({ items, onAction, details, filters, query: asked, open, onOpenChange, attributes, className, style, ref }: ExtensionCatalogProps) {
   const words = usePreferenceWords();
   const [typed, search] = useState("");
   const query = asked ?? typed, mixed = items.some(item => !item.installed);
@@ -186,7 +188,7 @@ export function ExtensionCatalog({ items, onAction, details, filters, query: ask
     <Select value={kind} onChange={value => select(value ?? "")} options={[{ value: "", label: words.allKinds },
       ...kinds.map(value => ({ value, label: value }))]} />
   </Field>;
-  return <div className="du-preferences">
+  return <div style={style} ref={ref} className={cx("du-preferences", className)}>
     {filters?.(type)}
     {(asked === undefined || !filters || mixed) && <div className="du-preferences-bar">
       {asked === undefined && <SearchField label={words.searchExtensions} value={query} onChange={search} />}

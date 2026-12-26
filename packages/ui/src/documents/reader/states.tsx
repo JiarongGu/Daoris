@@ -3,7 +3,7 @@ import { Button } from "../../foundation/button.tsx";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
 import { useDelayed } from "../../foundation/hooks.ts";
 import { Skeleton } from "../../foundation/loading.tsx";
-import { cx } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import { useWords } from "../../foundation/words.tsx";
 import { useDocumentWords } from "../words.tsx";
 import "./states.css";
@@ -16,11 +16,11 @@ const bars: readonly (readonly [width: string, height: number, gap: number])[] =
 ];
 
 /** 文章到来之前的样子。很快就好的不闪一下。 */
-export function DocumentSkeleton({ delay = 160, className, ...rest }: HTMLAttributes<HTMLDivElement> & { delay?: number }) {
+export function DocumentSkeleton({ delay = 160, className, ref, ...rest }: HTMLAttributes<HTMLDivElement> & { delay?: number } & Pick<RootProps, "ref">) {
   const words = useDocumentWords();
   const shown = useDelayed(true, delay);
   return (
-    <div role="status" aria-label={words.loadingDocument} {...rest} className={cx("du-documents-skeleton", className)}>
+    <div ref={ref} role="status" aria-label={words.loadingDocument} {...rest} className={cx("du-documents-skeleton", className)}>
       {shown && bars.map(([width, height, gap], at) => <Skeleton key={at} shape={height > 60 ? "block" : "text"} width={width} height={height} style={{ marginBottom: gap }} />)}
     </div>
   );
@@ -28,7 +28,7 @@ export function DocumentSkeleton({ delay = 160, className, ...rest }: HTMLAttrib
 
 export type DocumentStateKind = "empty" | "failed" | "missing" | "denied" | "unsupported";
 
-export interface DocumentStateProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
+export interface DocumentStateProps extends Omit<HTMLAttributes<HTMLDivElement>, "title">, Pick<RootProps, "ref"> {
   kind: DocumentStateKind;
   /** 换掉默认的话。说清楚是哪一篇、为什么。 */
   title?: ReactNode;
@@ -42,7 +42,7 @@ export interface DocumentStateProps extends Omit<HTMLAttributes<HTMLDivElement>,
 const stateIcons: Record<DocumentStateKind, IconName> = { empty: "fileText", failed: "alert", missing: "search", denied: "lock", unsupported: "file" };
 
 /** 没有文章可看时说明是哪一种情况，以及能做什么。 */
-export function DocumentState({ kind, title, text, description, onRetry, actions, className, ...rest }: DocumentStateProps) {
+export function DocumentState({ kind, title, text, description, onRetry, actions, className, ref, ...rest }: DocumentStateProps) {
   const words = useDocumentWords();
   const common = useWords();
   const said: Record<DocumentStateKind, [string, string]> = {
@@ -53,7 +53,7 @@ export function DocumentState({ kind, title, text, description, onRetry, actions
     unsupported: [words.unsupportedTitle, words.unsupportedText],
   };
   return (
-    <div role={kind === "failed" ? "alert" : "status"} {...rest} className={cx("du-documents-state", className)} data-kind={kind}>
+    <div ref={ref} role={kind === "failed" ? "alert" : "status"} {...rest} className={cx("du-documents-state", className)} data-kind={kind}>
       <Icon name={stateIcons[kind]} size="xl" />
       <strong>{title ?? said[kind][0]}</strong>
       <p>{text ?? said[kind][1]}</p>
@@ -63,16 +63,16 @@ export function DocumentState({ kind, title, text, description, onRetry, actions
   );
 }
 
-export interface DocumentNoticeProps extends HTMLAttributes<HTMLDivElement> {
+export interface DocumentNoticeProps extends HTMLAttributes<HTMLDivElement>, Pick<RootProps, "ref"> {
   icon?: IconName;
   tone?: "info" | "warning";
   actions?: ReactNode;
 }
 
 /** 正文上方的一行：有新版本、正在离线看、只能读。不挡正文，也不替读者换内容。 */
-export function DocumentNotice({ icon = "info", tone = "info", actions, className, children, ...rest }: DocumentNoticeProps) {
+export function DocumentNotice({ icon = "info", tone = "info", actions, className, children, ref, ...rest }: DocumentNoticeProps) {
   return (
-    <div role="status" {...rest} className={cx("du-documents-notice", className)} data-tone={tone}>
+    <div ref={ref} role="status" {...rest} className={cx("du-documents-notice", className)} data-tone={tone}>
       <Icon name={icon} size="md" /><span>{children}</span>{actions && <div>{actions}</div>}
     </div>
   );

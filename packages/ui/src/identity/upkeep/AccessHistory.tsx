@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { useState } from "react";
 import { groupBy } from "../core/group.ts";
 import { toTime } from "../core/time.ts";
@@ -8,7 +9,7 @@ import { Item, Panel, Trouble } from "../parts/bits.tsx";
 import { Button, Chips, Empty, Timestamp, renderIcon } from "../parts/shared.ts";
 import "../styles/base.css";
 
-export interface AccessHistoryProps {
+export interface AccessHistoryProps extends RootProps<HTMLElement> {
   records: readonly AccessRecord[];
   /** 不像平时的那条，人认了没有。说不是我时由宿主去收回。 */
   onAnswer?: (record: string, mine: boolean) => unknown;
@@ -17,7 +18,7 @@ export interface AccessHistoryProps {
 }
 
 /** 登录、授权、换密钥、撤销，按天排。不像平时的那条请人认一下，说“不是我”时由宿主去收回。 */
-export function AccessHistory({ records, onAnswer, onLoadMore }: AccessHistoryProps) {
+export function AccessHistory({ records, onAnswer, onLoadMore, className, style, ref }: AccessHistoryProps) {
   const words = useAccessWords(), w = words.history, report = useReport({ onAnswer }), now = useAccessClock(), [picked, pick] = useState<readonly string[]>([]);
   const kinds = [...new Set(records.map((one) => one.kind).filter((kind): kind is string => !!kind))], live = picked.filter((kind) => kinds.includes(kind));
   const shown = records.filter((one) => !live.length || one.kind && live.includes(one.kind)).toSorted((a, b) => (toTime(b.at) ?? 0) - (toTime(a.at) ?? 0));
@@ -26,7 +27,7 @@ export function AccessHistory({ records, onAnswer, onLoadMore }: AccessHistoryPr
     return back === 0 ? w.today : back === 1 ? w.yesterday : new Intl.DateTimeFormat(words.locale, { month: "long", day: "numeric", weekday: "short", ...(date.getFullYear() === today.getFullYear() ? {} : { year: "numeric" }) }).format(date);
   };
   return (
-    <Panel title={w.title} description={w.detail}>
+    <Panel className={className} style={style} ref={ref} title={w.title} description={w.detail}>
       {kinds.length > 1 && <Chips size="sm" aria-label={w.filter} value={live} onChange={pick} options={kinds.map((kind) => ({ value: kind, label: kind }))} />}
       {shown.length === 0 && <Empty layout="line" title={w.empty} />}
       {groupBy(shown, (one) => day(toTime(one.at) ?? 0)).map(([name, list]) => (

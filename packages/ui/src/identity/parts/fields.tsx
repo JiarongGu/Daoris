@@ -1,6 +1,7 @@
 // 按宿主给的说明画表单。登录方法、连接器、新建组织都走这里，不必为每家写页面。
+import { useMergedRef } from "../../foundation/hooks.ts";
 import { useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { reasonOf } from "../../foundation/utils.ts";
+import { reasonOf, type RootProps, cx } from "../../foundation/utils.ts";
 import { checkFields, givenValues, isPairs, shownFields, startingValues, type FieldMessages } from "../core/fields.ts";
 import type { FieldSpec, FieldValues, Pair } from "../core/types.ts";
 import { useAccessWords } from "../settings.tsx";
@@ -63,7 +64,7 @@ export function useConfigForm({ fields, initial, values: held, onChange }: Confi
   };
 }
 
-export interface ConfigFieldsProps {
+export interface ConfigFieldsProps extends RootProps {
   form: ConfigForm;
   disabled?: boolean;
   recognize?: SecretFieldProps["recognize"];
@@ -71,7 +72,7 @@ export interface ConfigFieldsProps {
   renderers?: Readonly<Record<string, ComponentType<FieldEditorProps>>>;
 }
 
-export function ConfigFields({ form, disabled, recognize, renderers }: ConfigFieldsProps) {
+export function ConfigFields({ form, disabled, recognize, renderers, className, style, ref }: ConfigFieldsProps) {
   const words = useAccessWords().fields, shown = shownFields(form.fields, form.values);
   const draw = (field: FieldSpec) => {
     const { id, managed } = field, off = disabled || !!managed, onChange = (value: unknown) => form.set(id, value);
@@ -94,7 +95,7 @@ export function ConfigFields({ form, disabled, recognize, renderers }: ConfigFie
   // 里面有问题就打开，不然人找不到错在哪；改好之后也不合上，免得正打着字格子没了。
   if (wrong && !open) setOpen(true);
   return (
-    <div className="du-identity-fields">
+    <div style={style} ref={ref} className={cx("du-identity-fields", className)}>
       {shown.filter((field) => !field.advanced).map(draw)}
       {more.length > 0 && <Disclosure title={words.advanced} open={open} onOpenChange={setOpen}><div className="du-identity-fields">{more.map(draw)}</div></Disclosure>}
     </div>
@@ -127,15 +128,16 @@ export function readPairs(text: string): Pair[] {
 }
 
 /** 名称与值，用于请求头和环境变量。可以一次粘贴多行；隐藏的值存好后不再给出原文。 */
-export function PairsField({ value, onChange, disabled }: { value: readonly Pair[]; onChange: (value: readonly Pair[]) => void; disabled?: boolean }) {
+export function PairsField({ value, onChange, disabled, className, style, ref }: { value: readonly Pair[]; onChange: (value: readonly Pair[]) => void; disabled?: boolean } & RootProps) {
   const words = useAccessWords().fields, list = useRef<HTMLDivElement>(null);
+  const outer = useMergedRef(list, ref);
   const put = (at: number, change: Partial<Pair>) => onChange(value.map((pair, index) => (index === at ? { ...pair, ...change } : pair)));
   const focus = (at: number) => requestAnimationFrame(() => {
     const rows = list.current?.querySelectorAll<HTMLElement>("[data-pair] input");
     (rows?.[Math.min(at * 2, (rows.length || 1) - 2)] ?? list.current?.querySelector<HTMLElement>("[data-add]"))?.focus();
   });
   return (
-    <div className="du-identity-pairs" ref={list}>
+    <div style={style} className={cx("du-identity-pairs", className)} ref={outer}>
       {value.map((pair, at) => {
         const kept = pair.secret && pair.value === undefined;
         return (

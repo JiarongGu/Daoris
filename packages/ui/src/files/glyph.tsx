@@ -1,3 +1,4 @@
+import type { RootProps } from "../foundation/utils.ts";
 import { useFileWords } from "./words.ts";
 import { Badge } from "../foundation/status.tsx";
 import { useState } from "react";
@@ -29,7 +30,7 @@ function hueStyle(hue: FileHue): CSSProperties {
   return { "--du-files-hue": `var(--du-hue-${hue})`, "--du-files-hue-soft": `var(--du-hue-${hue}-soft)` } as CSSProperties;
 }
 
-export interface FileGlyphProps {
+export interface FileGlyphProps extends RootProps<SVGSVGElement> {
   kind: FileKind;
   /** 边长，像素。28 以下画成单个图案，再大画成纸张或文件夹。 */
   size?: number;
@@ -41,21 +42,20 @@ export interface FileGlyphProps {
   open?: boolean;
   /** 需要读屏读出来时写。旁边已有名字就不用。 */
   label?: string;
-  className?: string;
 }
 
 /** 文件类型的图形。同一类型在所有尺寸里颜色一致。 */
-export function FileGlyph({ kind, size = 20, extension, hue, open, label, className }: FileGlyphProps) {
+export function FileGlyph({ kind, size = 20, extension, hue, open, label, className, style, ref }: FileGlyphProps) {
   const naming = label ? { role: "img", "aria-label": label } : { "aria-hidden": true };
   if (kind === "folder") {
     return (
-      <svg
+      <svg ref={ref}
         viewBox="0 0 48 48"
         width={size}
         height={size}
         className={cx("du-files-glyph du-files-glyph-folder", className)}
         data-open={open || undefined}
-        style={hueStyle(hue ?? 2)}
+        style={{ ...hueStyle(hue ?? 2), ...style }}
         {...naming}
       >
         <path className="du-files-glyph-back" d="M5 13.5C5 10.9 6.7 9 9.2 9h9.1c1.3 0 2.4.5 3.2 1.5l2.4 2.9h15c2.5 0 4.1 1.7 4.1 4.2v17.2c0 2.6-1.6 4.2-4.1 4.2H9.2C6.7 39 5 37.4 5 34.8z" />
@@ -71,14 +71,14 @@ export function FileGlyph({ kind, size = 20, extension, hue, open, label, classN
   const tint = hueStyle(hue ?? motif.hue);
   if (size < 28) {
     return (
-      <svg viewBox="0 0 24 24" width={size} height={size} className={cx("du-files-glyph du-files-glyph-line", className)} style={tint} {...naming}>
+      <svg ref={ref} viewBox="0 0 24 24" width={size} height={size} className={cx("du-files-glyph du-files-glyph-line", className)} style={{ ...tint, ...style }} {...naming}>
         <path d={motif.path} />
       </svg>
     );
   }
   const badge = extension?.slice(0, 4).toUpperCase();
   return (
-    <svg viewBox="0 0 48 48" width={size} height={size} className={cx("du-files-glyph du-files-glyph-paper", className)} style={tint} {...naming}>
+    <svg ref={ref} viewBox="0 0 48 48" width={size} height={size} className={cx("du-files-glyph du-files-glyph-paper", className)} style={{ ...tint, ...style }} {...naming}>
       <path className="du-files-glyph-page" d="M11 7.5C11 5.6 12.2 4.5 14 4.5h14.5l9 9v27c0 1.9-1.2 3-3 3H14c-1.8 0-3-1.1-3-3z" />
       <path className="du-files-glyph-fold" d="M28.5 4.5v6.3c0 1.7 1 2.7 2.7 2.7h6.3z" />
       <g transform={badge ? "translate(15.8 14.5) scale(.7)" : "translate(14.4 18) scale(.8)"} className="du-files-glyph-motif">
@@ -93,7 +93,7 @@ export function FileGlyph({ kind, size = 20, extension, hue, open, label, classN
   );
 }
 
-export interface FileThumbProps {
+export interface FileThumbProps extends RootProps<HTMLSpanElement> {
   entry: Pick<FileEntry, "name" | "kind" | "thumbnail" | "thumbnailAlt" | "cover" | "duration" | "hue">;
   /** 没有缩略图时图形的大小。 */
   glyphSize?: number;
@@ -101,12 +101,11 @@ export interface FileThumbProps {
   fit?: "cover" | "contain";
   /** 文件夹张开。 */
   open?: boolean;
-  className?: string;
   children?: ReactNode;
 }
 
 /** 缩略图。图没到时留着底色，图坏了退回类型图形，不会闪也不会塌。 */
-export function FileThumb({ entry, glyphSize = 48, fit = "cover", open, className, children }: FileThumbProps) {
+export function FileThumb({ entry, glyphSize = 48, fit = "cover", open, className, children, style, ref }: FileThumbProps) {
   /* 连地址一起记：换了图，旧图的结果自然作废。 */
   const [seen, setSeen] = useState<{ source: string; state: "ready" | "broken" } | null>(null);
   const source = entry.thumbnail;
@@ -114,7 +113,7 @@ export function FileThumb({ entry, glyphSize = 48, fit = "cover", open, classNam
   const kind = kindOf(entry);
   const pictured = Boolean(entry.cover) || (Boolean(source) && state !== "broken");
   return (
-    <span className={cx("du-files-thumb", className)} data-fit={fit} data-state={pictured ? (entry.cover ? "ready" : state) : "glyph"} data-kind={kind}>
+    <span style={style} ref={ref} className={cx("du-files-thumb", className)} data-fit={fit} data-state={pictured ? (entry.cover ? "ready" : state) : "glyph"} data-kind={kind}>
       {entry.cover ? (
         <span className="du-files-thumb-cover">{entry.cover}</span>
       ) : source && state !== "broken" ? (
@@ -171,20 +170,19 @@ function marks(text: string, query: string): ReactNode {
   return parts;
 }
 
-export interface FileNameProps {
+export interface FileNameProps extends RootProps<HTMLSpanElement> {
   name: string;
   /** 标出匹配的字。 */
   query?: string;
   /** 1 从中间省略，扩展名总能看见；2 折成两行。 */
   lines?: 1 | 2;
-  className?: string;
 }
 
 /** 文件名。放不下时省略中间，留住开头和扩展名，所以“第 3 版”和“第 4 版”分得开。 */
-export function FileName({ name, query = "", lines = 1, className }: FileNameProps) {
+export function FileName({ name, query = "", lines = 1, className, style, ref }: FileNameProps) {
   if (lines === 2) {
     return (
-      <span className={cx("du-files-name du-files-name-two", className)} title={name}>
+      <span style={style} ref={ref} className={cx("du-files-name du-files-name-two", className)} title={name}>
         {marks(name, query)}
       </span>
     );
@@ -194,7 +192,7 @@ export function FileName({ name, query = "", lines = 1, className }: FileNamePro
   const head = kept ? stem.slice(0, -kept) : stem;
   const tail = (kept ? stem.slice(-kept) : "") + extension;
   return (
-    <span className={cx("du-files-name", className)} title={name}>
+    <span style={style} ref={ref} className={cx("du-files-name", className)} title={name}>
       <span className="du-files-name-head">{marks(head, query)}</span>
       {tail && <span className="du-files-name-tail">{marks(tail, query)}</span>}
     </span>
@@ -202,11 +200,11 @@ export function FileName({ name, query = "", lines = 1, className }: FileNamePro
 }
 
 /** 类型加名字，一行。用在清单、菜单和提示里。 */
-export function FileLabel({ entry, size = 18, query, className }: { entry: Pick<FileEntry, "name" | "kind" | "hue">; size?: number; query?: string; className?: string }) {
+export function FileLabel({ entry, size = 18, query, className, style, ref }: { entry: Pick<FileEntry, "name" | "kind" | "hue">; size?: number; query?: string } & RootProps<HTMLSpanElement>) {
   const w = useFileWords();
   const kind = kindOf(entry);
   return (
-    <span className={cx("du-files-label", className)}>
+    <span style={style} ref={ref} className={cx("du-files-label", className)}>
       <FileGlyph kind={kind} size={size} label={kindLabel(w, kind)} hue={entry.hue} />
       <FileName name={entry.name} query={query} />
     </span>

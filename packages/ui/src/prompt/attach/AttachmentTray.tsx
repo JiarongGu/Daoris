@@ -8,7 +8,7 @@ import { useRoving } from "../../foundation/hooks.ts";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
 import { ProgressRing } from "../../foundation/loading.tsx";
 import { Spinner } from "../../foundation/spinner.tsx";
-import { cx } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import type { Attachment, AttachmentForm, PromptAttachment } from "../types.ts";
 import { usePromptWords, type PromptWords } from "../words.tsx";
 import "../styles/attach.css";
@@ -21,7 +21,7 @@ export function asAttachment({ id, name, size, kind, preview, loadPreview, state
   return { id, name, kind: known, ...(size === undefined ? {} : { size }), ...(preview === undefined ? {} : { preview }), ...(loadPreview === undefined ? {} : { loadPreview }), ...(state === undefined ? {} : { state }), ...(error === undefined ? {} : { error }) };
 }
 
-export interface AttachmentCardProps {
+export interface AttachmentCardProps extends RootProps {
   item: PromptAttachment;
   onRemove?: ((id: string) => void) | undefined;
   onOpen?: ((id: string) => void) | undefined;
@@ -41,7 +41,7 @@ function factsOf({ name, kind = "file", state = "ready", error, progress, descri
   return [description ?? (kind === "file" ? splitName(name).extension.replace(".", "").toUpperCase() : words.attach.forms[kind]), lines ? words.attach.lines(lines) : "", size === undefined ? "" : formatBytes(size)].filter(Boolean).join(" · ");
 }
 
-export function AttachmentCard({ item, onRemove: remove, onOpen: open, onRetry: retry, onUnpack: unpack }: AttachmentCardProps) {
+export function AttachmentCard({ item, onRemove: remove, onOpen: open, onRetry: retry, onUnpack: unpack, className, style, ref }: AttachmentCardProps) {
   const words = usePromptWords(), spot = useRef<HTMLButtonElement>(null), preview = usePreview(item, spot);
   const { id, name, kind = "file", state = "ready", progress } = item;
   const onRemove = can(item, "remove") ? remove : undefined, onOpen = can(item, "open") ? open : undefined, onRetry = can(item, "retry") ? retry : undefined, onUnpack = can(item, "unpack") ? unpack : undefined;
@@ -68,7 +68,7 @@ export function AttachmentCard({ item, onRemove: remove, onOpen: open, onRetry: 
   );
   const spoken = [name, facts, note].filter(Boolean).join("，");
   return (
-    <div role="listitem" className="du-prompt-card" data-shape={shape} data-state={state} data-caution={item.caution ? "" : undefined}
+    <div style={style} ref={ref} role="listitem" className={cx("du-prompt-card", className)} data-shape={shape} data-state={state} data-caution={item.caution ? "" : undefined}
       onKeyDown={event => { if ((event.key === "Delete" || event.key === "Backspace") && onRemove) { event.preventDefault(); onRemove(id); } }}>
       <button ref={spot} type="button" data-card="" className="du-prompt-card-main" title={[name, failed ? facts : note].filter(Boolean).join("\n")} aria-label={onOpen && !failed ? words.attach.open(spoken) : spoken} aria-disabled={onOpen && !loading ? undefined : true}
         onClick={() => { if (failed) onRetry?.(id); else if (!loading) onOpen?.(id); }}>
@@ -86,21 +86,20 @@ export function AttachmentCard({ item, onRemove: remove, onOpen: open, onRetry: 
   );
 }
 
-export interface AttachmentTrayProps extends Omit<AttachmentCardProps, "item"> {
+export interface AttachmentTrayProps extends Omit<AttachmentCardProps, "item">, RootProps {
   items: readonly PromptAttachment[];
   /** 最多摆几张卡片，默认 6。再多就先露出这几张，展开后是一份高度有上限的清单。 */
   limit?: number;
   onClear?: (() => void) | undefined;
   /** 把没成功的一起再试一次。不写就一张一张来。 */
   onRetryAll?: ((ids: readonly string[]) => void) | undefined;
-  className?: string;
 }
 
 /**
  * 几份是卡片，左右键在里面走，Delete 移除。
  * 几十上百份时占的地方不变：没成功的排在最前面，不会被收起来；一共多少、添加到第几份写在下面一行。
  */
-export function AttachmentTray({ items, limit = 6, onClear, onRetryAll, className, ...acts }: AttachmentTrayProps) {
+export function AttachmentTray({ items, limit = 6, onClear, onRetryAll, className, style, ref, ...acts }: AttachmentTrayProps) {
   const words = usePromptWords(), { onRemove, onOpen, onRetry, onUnpack } = acts;
   const [open, setOpen] = useState(false);
   const roving = useRoving({ selector: "[data-card]", loop: false });
@@ -119,7 +118,7 @@ export function AttachmentTray({ items, limit = 6, onClear, onRetryAll, classNam
   });
   const size = weightOf(items);
   return (
-    <div className={cx("du-prompt-tray", className)}>
+    <div style={style} ref={ref} className={cx("du-prompt-tray", className)}>
       {listed ? (
         <FileRows files={sorted} label={words.attach.tray} onRemove={onRemove && (id => { if (can(items.find(item => item.id === id)!, "remove")) onRemove(id); })}
           facts={item => item.state === "failed" ? { note: factsOf(item, words), tone: "danger", end: "" } : item.state === "loading" ? { end: factsOf(item, words) }

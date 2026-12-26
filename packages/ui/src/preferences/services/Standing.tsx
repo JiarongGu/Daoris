@@ -3,7 +3,7 @@ import { Badge } from "../../foundation/status.tsx";
 import { toTime, type Moment } from "../../foundation/format.ts";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
 import { Timestamp } from "../../foundation/time.tsx";
-import { cx, type Tone } from "../../foundation/utils.ts";
+import { cx, type Tone, type RootProps } from "../../foundation/utils.ts";
 import type { ExtensionItem } from "../extensions.tsx";
 import { gained } from "./changes.ts";
 import { isListed, layerKey, layersOf, phaseOf, pluginWork, shownEntry, standsOf, startsNext, workOf } from "./model.ts";
@@ -56,19 +56,18 @@ export function PhaseMark({ plugin }: { plugin: PluginPair }) {
   return <Mark {...phaseLook[phase]}>{words.phases[phase]}</Mark>;
 }
 
-export interface PluginStagesProps {
+export interface PluginStagesProps extends RootProps<HTMLOListElement> {
   plugin: PluginPair;
-  className?: string;
 }
 
 /** 装上、启用、在工作，三件事各说各的。前两件来自清单，第三件来自此刻的读数，没有读数就照实说没有。 */
-export function PluginStages({ plugin, className }: PluginStagesProps) {
+export function PluginStages({ plugin, className, style, ref }: PluginStagesProps) {
   const words = useServiceWords(), { now, next } = plugin, phase = phaseOf(plugin), listed = isListed(plugin), work = pluginWork(plugin);
   const layers = now?.layers ?? [], gone = work === "gone" && layers.find((layer) => workOf(layer) === "gone");
   const last = layers.flatMap((layer) => layer.now?.stands ?? []).reduce<Moment | undefined>((latest, { lastAt }) =>
     lastAt !== undefined && (latest === undefined || toTime(lastAt) > toTime(latest)) ? lastAt : latest, undefined);
   const present = now && (now.state !== "failed" || work);
-  return <ol className={cx("du-preferences-stages", className)}>
+  return <ol style={style} ref={ref} className={cx("du-preferences-stages", className)}>
     <li><span>{words.stages.installed}</span>
       <Mark icon={listed ? "success" : "circleMinus"} tone={listed ? "success" : "neutral"}>{listed ? words.listed : words.unlisted}</Mark></li>
     <li><span>{words.stages.enabled}</span>
@@ -87,7 +86,7 @@ export function KindCode({ kind, onOpen }: { kind: string; onOpen?: (kind: strin
     : <code className="du-preferences-kind">{kind}</code>;
 }
 
-export interface ServiceStandsProps {
+export interface ServiceStandsProps extends RootProps<HTMLUListElement> {
   layer: PluginLayer;
   /** 这一层在哪个插件里。和 baseline 一起给，件数旁边才写得出从起点到现在多了几件。 */
   plugin?: string;
@@ -99,9 +98,9 @@ export interface ServiceStandsProps {
 }
 
 /** 一个服务站着的每一处：怎么站、哪些消息、手上和在等的各有几件。 */
-export function ServiceStands({ layer, plugin = "", layerId = layerKey(layer), baseline, current, onOpenKind }: ServiceStandsProps) {
+export function ServiceStands({ layer, plugin = "", layerId = layerKey(layer), baseline, current, onOpenKind, className, style, ref }: ServiceStandsProps) {
   const words = useServiceWords(), stands = standsOf(layer);
-  return stands.length > 0 && <ul className="du-preferences-stands">
+  return stands.length > 0 && <ul style={style} ref={ref} className={cx("du-preferences-stands", className)}>
     {stands.map(([key, { does, kinds, inHand, waiting, had, lastAt }]) => {
       const more = gained(baseline, plugin, layerId, key, had);
       return <li key={key} data-place={`${layerId} ${key}`} data-does={does} data-current={current === key || undefined} tabIndex={-1}>
@@ -118,7 +117,7 @@ export function ServiceStands({ layer, plugin = "", layerId = layerKey(layer), b
   </ul>;
 }
 
-export interface ServiceLayerProps extends Omit<ServiceStandsProps, "current"> {
+export interface ServiceLayerProps extends Omit<ServiceStandsProps, "current" | "ref">, RootProps<HTMLElement> {
   /** 下次启动才参加。 */
   pending?: boolean;
   current?: ServiceTarget;
@@ -127,10 +126,10 @@ export interface ServiceLayerProps extends Omit<ServiceStandsProps, "current"> {
 }
 
 /** 插件带来的一层。有没有界面都用同一张，说清它声明了什么、此刻在做什么。 */
-export function ServiceLayer({ layer, plugin, layerId = layerKey(layer), pending, current, actions, baseline, onOpenKind }: ServiceLayerProps) {
+export function ServiceLayer({ layer, plugin, layerId = layerKey(layer), pending, current, actions, baseline, onOpenKind, className, style, ref }: ServiceLayerProps) {
   const words = useServiceWords(), { contract, name, says, saidAt, now } = layer, work = workOf(layer), here = current?.layer === layerId;
   const note = pending ? undefined : work === "gone" ? words.goneNote : work === "unseen" ? words.unseenNote : undefined;
-  return <section className="du-preferences-layer" data-place={layerId} data-current={here && !current?.stand || undefined} tabIndex={-1} aria-label={layerTitle(words, layer)}>
+  return <section style={style} ref={ref} className={cx("du-preferences-layer", className)} data-place={layerId} data-current={here && !current?.stand || undefined} tabIndex={-1} aria-label={layerTitle(words, layer)}>
     <header>
       <Badge size="sm" variant="outline">{words.contracts[contract] ?? contract}</Badge>
       {name && <strong>{name}</strong>}

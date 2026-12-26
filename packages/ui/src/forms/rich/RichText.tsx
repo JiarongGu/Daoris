@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { Fragment } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { cx } from "../core/base.ts";
@@ -7,13 +8,12 @@ import type { Block, Doc, Mention, Piece } from "./model.ts";
 import "../styles/base.css";
 import "../styles/rich.css";
 
-export interface RichTextProps {
+export interface RichTextProps extends RootProps {
   value: Doc;
   /** 点了一个提及；不给就只是文字 */
   onMention?: (mention: Mention) => void;
   /** 只读内容里的待办也能勾；不给就不能动 */
   onToggle?: (block: Block, index: number) => void;
-  className?: string;
 }
 
 function drawPiece(piece: Piece, key: number, onMention?: (mention: Mention) => void): ReactNode {
@@ -37,11 +37,11 @@ function drawPiece(piece: Piece, key: number, onMention?: (mention: Mention) => 
 }
 
 /** 把编辑器的内容原样显示出来，样子与编辑时一致。 */
-export function RichText({ value, onMention, onToggle, className }: RichTextProps) {
+export function RichText({ value, onMention, onToggle, className, style, ref }: RichTextProps) {
   const words = useWords();
   const numbers = numbersOf(value);
   return (
-    <div className={cx("du-forms-prose", className)}>
+    <div style={style} ref={ref} className={cx("du-forms-prose", className)}>
       {value.map((block, at) => {
         const shared = {
           className: cx("du-forms-block", block.done && "is-done"),

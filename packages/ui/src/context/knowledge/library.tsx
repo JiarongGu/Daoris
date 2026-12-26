@@ -7,12 +7,12 @@ import { useFileDrop } from "../../files/drop.ts";
 import { useFilePick } from "../../files/pick.tsx";
 import { Button } from "../../foundation/button.tsx";
 import { Icon, type IconName, type IconSource } from "../../foundation/icon.tsx";
-import { cx, type Tone } from "../../foundation/utils.ts";
+import { cx, type Tone, type RootProps } from "../../foundation/utils.ts";
 import { useWords } from "../../foundation/words.tsx";
 import { useSelection, useTask } from "../core/hooks.ts";
 import { bytes, compactNumber, matches } from "../core/text.ts";
 import { toTime } from "../core/time.ts";
-import type { Awaitable, RootProps } from "../core/types.ts";
+import type { Awaitable } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Load, Meta, Section } from "../parts/basics.tsx";
 import type { KnowledgeItem, KnowledgeKind, KnowledgeStatus, KnowledgeUse } from "./types.ts";
@@ -58,7 +58,7 @@ export interface KnowledgeLibraryProps extends RootProps {
 
 /** 项目的资料。拖进来、分批处理、看清每份读到什么程度以及怎么用。 */
 export function KnowledgeLibrary({
-  items, loading, error, onRetry, onAddFiles, accept, onAddNote, sources = [], onOpen, onUseChange, onRefresh, onRemove, children, className, id,
+  items, loading, error, onRetry, onAddFiles, accept, onAddNote, sources = [], onOpen, onUseChange, onRefresh, onRemove, children, className, style, ref,
 }: KnowledgeLibraryProps) {
   const { knowledge: w, common } = useContextWords();
   const { locale } = useWords();
@@ -92,8 +92,8 @@ export function KnowledgeLibrary({
     ...sources,
   ];
   return (
-    <div className={cx("du-context", "du-context-drop", className)} data-over={drop.over ? "" : undefined} {...drop.props}>
-      <Section id={id} title={w.title} description={w.hint} actions={<MenuButton label={w.add} icon="plus" size="sm" variant="outline" entries={addMenu} busy={task.pending}>{w.add}</MenuButton>}>
+    <div style={style} ref={ref} className={cx("du-context", "du-context-drop", className)} data-over={drop.over ? "" : undefined} {...drop.props}>
+      <Section title={w.title} description={w.hint} actions={<MenuButton label={w.add} icon="plus" size="sm" variant="outline" entries={addMenu} busy={task.pending}>{w.add}</MenuButton>}>
         {children}
         {items.length > 0 && (
           <div className="du-context-toolbar">

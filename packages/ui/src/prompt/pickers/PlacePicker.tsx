@@ -1,4 +1,6 @@
 /* 在哪里做：文件夹、分支、本机还是别处。一样样单独给，不用的不出现。 */
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useState } from "react";
 import { TextButton } from "../../foundation/button.tsx";
 import type { IconName } from "../../foundation/icon.tsx";
@@ -9,7 +11,7 @@ import { usePromptWords } from "../words.tsx";
 import "../styles/options.css";
 import "../styles/pickers.css";
 
-export interface OptionPickerProps {
+export interface OptionPickerProps extends RootProps<HTMLButtonElement> {
   label: string;
   icon?: IconName;
   options: readonly PlaceOption[];
@@ -42,7 +44,7 @@ function PathNote({ name, path }: { name: string; path: string }) {
 }
 
 /** 一枚对应一个列表。任务的字段、语气、项目都能用它。 */
-export function OptionPicker({ label, icon, options, value, onChange, empty, search, onCreate, createLabel, createIcon = "plus", creates, repeats, more, width = 300, side, disabled, folds }: OptionPickerProps) {
+export function OptionPicker({ label, icon, options, value, onChange, empty, search, onCreate, createLabel, createIcon = "plus", creates, repeats, more, width = 300, side, disabled, folds, className, style, ref }: OptionPickerProps) {
   const [query, setQuery] = useState("");
   const current = options.find(option => option.id === value);
   const name = query.trim();
@@ -52,7 +54,7 @@ export function OptionPicker({ label, icon, options, value, onChange, empty, sea
   if (onCreate && name && (creates?.(name) ?? true) && (repeats || !options.some(option => option.name === name))) items.push({ id: making, label: createLabel?.(name) ?? name, icon: createIcon });
   const now = current?.name ?? value ?? empty ?? label;
   return (
-    <PickerChip icon={icon ?? current?.icon} folds={folds} title={label} width={width} {...(side ? { side } : {})} disabled={disabled} hint={`${label}：${now}`} aria-label={`${label}：${now}`} data-chosen={current && !current.ask ? "" : undefined} onOpenChange={() => setQuery("")}
+    <PickerChip className={className} style={style} ref={ref} icon={icon ?? current?.icon} folds={folds} title={label} width={width} {...(side ? { side } : {})} disabled={disabled} hint={`${label}：${now}`} aria-label={`${label}：${now}`} data-chosen={current && !current.ask ? "" : undefined} onOpenChange={() => setQuery("")}
       panel={close => <OptionList label={label} items={items} filter={false} value={value} {...(search || onCreate ? { search: search ?? label, query, onQueryChange: setQuery } : {})}
         onSelect={id => { if (id === making) onCreate?.(name); else onChange(id); close(); }}
         footer={more ? <TextButton tone="neutral" icon={more.icon ?? "folderOpen"} onClick={() => { close(); more.onSelect(); }} className="du-prompt-link">{more.label}</TextButton> : undefined} />}>
@@ -61,7 +63,7 @@ export function OptionPicker({ label, icon, options, value, onChange, empty, sea
   );
 }
 
-export interface PlacePickerProps {
+export interface PlacePickerProps extends RootProps {
   /** 文件夹这一枚的名字。列表里不只有文件夹时换一个。 */
   label?: string;
   folders?: readonly PlaceOption[];
@@ -84,11 +86,11 @@ export interface PlacePickerProps {
   disabled?: boolean;
 }
 
-export function PlacePicker({ label, folders, folder = null, onFolder, onOtherFolder, entry, branches, branch = null, onBranch, onCreateBranch, wheres, where = null, onWhere, side, disabled }: PlacePickerProps) {
+export function PlacePicker({ label, folders, folder = null, onFolder, onOtherFolder, entry, branches, branch = null, onBranch, onCreateBranch, wheres, where = null, onWhere, side, disabled, className, style, ref }: PlacePickerProps) {
   const words = usePromptWords();
   const place = words.place, at = folders?.find(option => option.id === folder), open = side ? { side } : {};
   return (
-    <div className="du-prompt-places" role="group" aria-label={place.title}>
+    <div style={style} ref={ref} className={cx("du-prompt-places", className)} role="group" aria-label={place.title}>
       {folders && onFolder && <OptionPicker label={label ?? place.folder} {...open} icon={at?.ask ? "folderPlus" : at?.icon ?? "folder"} options={folders} value={folder} onChange={onFolder} empty={place.none} disabled={disabled}
         {...(entry ? { search: place.typeFolder, width: 400, ...entry } : folders.length > 6 ? { search: place.searchFolder } : {})} more={onOtherFolder ? { label: place.other, onSelect: onOtherFolder } : undefined} />}
       {wheres && onWhere && <OptionPicker {...open} label={place.where} options={wheres} value={where} onChange={onWhere} disabled={disabled} />}

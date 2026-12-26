@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { useWords } from "../../foundation/words.tsx";
 import { useMemo, useState, type ReactNode } from "react";
 import { useKind, KindMark } from "../artifact/kind.tsx";
@@ -36,7 +37,7 @@ export interface ArtifactTemplate {
   needs?: readonly string[];
 }
 
-export interface TemplateGalleryProps {
+export interface TemplateGalleryProps extends RootProps<HTMLElement> {
   templates: readonly ArtifactTemplate[];
   /** 点开看详情。不给就直接用。 */
   onPreview?: ((template: ArtifactTemplate) => void) | undefined;
@@ -46,11 +47,10 @@ export interface TemplateGalleryProps {
   onRetry?: (() => void) | undefined;
   /** 不用模板，从一句话开始。 */
   onBlank?: (() => void) | undefined;
-  className?: string | undefined;
 }
 
 /** 模板库：分类、搜索、推荐的排在最前。 */
-export function TemplateGallery({ templates, onPreview, onUse, loading, error, onRetry, onBlank, className }: TemplateGalleryProps) {
+export function TemplateGallery({ templates, onPreview, onUse, loading, error, onRetry, onBlank, className, style, ref }: TemplateGalleryProps) {
   const t = useArtifactWords();
   const [category, setCategory] = useState<string>("*");
   const [query, setQuery] = useState("");
@@ -65,7 +65,7 @@ export function TemplateGallery({ templates, onPreview, onUse, loading, error, o
   const use = (template: ArtifactTemplate) => { setUsing(template.id); void act.run(template); };
 
   return (
-    <section aria-label={t.template.title} aria-busy={Boolean(loading)} className={cx("du-artifacts-templates", className)}>
+    <section style={style} ref={ref} aria-label={t.template.title} aria-busy={Boolean(loading)} className={cx("du-artifacts-templates", className)}>
       <div className="du-artifacts-library-bar">
         <SearchField size="sm" label={t.template.search} value={query} onChange={setQuery} />
         {onBlank && <Button icon="compose" onClick={onBlank}>{t.template.blank}</Button>}
@@ -166,7 +166,7 @@ export interface StartIdea {
   icon: IconSource;
 }
 
-export interface StartPanelProps {
+export interface StartPanelProps extends RootProps<HTMLElement> {
   /** “你想做什么”下面的几类。 */
   ideas: readonly StartIdea[];
   onSelect: (idea: StartIdea) => void;
@@ -178,14 +178,14 @@ export interface StartPanelProps {
 }
 
 /** 新建产物的第一屏：说一句，或者从几类里挑一个。 */
-export function StartPanel({ ideas, onSelect, onSubmit, kinds, tools }: StartPanelProps) {
+export function StartPanel({ ideas, onSelect, onSubmit, kinds, tools, className, style, ref }: StartPanelProps) {
   const t = useArtifactWords();
   const [text, setText] = useState("");
   const [kind, setKind] = useState(kinds?.[0]?.value ?? "");
   const act = useAct(onSubmit);
   const send = async () => { if (text.trim() && await act.run(text.trim(), kind)) setText(""); };
   return (
-    <section aria-label={t.template.startTitle} className="du-artifacts-start">
+    <section style={style} ref={ref} aria-label={t.template.startTitle} className={cx("du-artifacts-start", className)}>
       <h2>{t.template.startTitle}</h2>
       <div className="du-artifacts-composer">
         <textarea rows={2} value={text} aria-label={t.template.startPlaceholder} placeholder={t.template.startPlaceholder} readOnly={act.busy} onChange={(event) => { setText(event.target.value); act.clear(); }}

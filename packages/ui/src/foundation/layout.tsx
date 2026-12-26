@@ -3,7 +3,7 @@ import type { IconSource } from "./icon.tsx";
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, type ComponentPropsWithRef, type CSSProperties, type ElementType, type ReactNode } from "react";
 import type { As } from "./as.ts";
 import { Heading, type HeadingLevel } from "./text.tsx";
-import { cx, length, mergeRefs, space, type Space } from "./utils.ts";
+import { cx, length, mergeRefs, space, type Space, type RootProps } from "./utils.ts";
 import "./layout.css";
 
 type AlignItems = "start" | "center" | "end" | "stretch" | "baseline";
@@ -89,8 +89,8 @@ export function Center({ className, ...rest }: ComponentPropsWithRef<"div">) {
 }
 
 /** 把后面的东西推到另一头。 */
-export function Spacer() {
-  return <span aria-hidden="true" className="du-foundation-spacer" />;
+export function Spacer({ className, style, ref }: RootProps<HTMLSpanElement>) {
+  return <span style={style} ref={ref} aria-hidden="true" className={cx("du-foundation-spacer", className)} />;
 }
 
 export interface DividerProps extends Omit<ComponentPropsWithRef<"div">, "children"> {

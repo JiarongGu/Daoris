@@ -4,9 +4,8 @@
 */
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Icon } from "../../foundation/icon.tsx";
-import { cx } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import { compactNumber, percent } from "../core/text.ts";
-import type { RootProps } from "../core/types.ts";
 import { useContextWords, type ContextWords } from "../core/words.tsx";
 import { fullnessOf, isRead, sharesOf, usedTokens, type ContextShare, type ContextUsage } from "./types.ts";
 import { restOf, tintOf, UsageBar } from "./usage.tsx";
@@ -233,10 +232,10 @@ function Piece({ part, item: fresh }: { part: NonNullable<ContextShare["parts"]>
 export interface ContextBreakdownProps extends RootProps { usage: ContextUsage }
 
 /** 不带浮窗的同一份明细，放在侧栏或页面里。 */
-export function ContextBreakdown({ usage, className, id }: ContextBreakdownProps) {
+export function ContextBreakdown({ usage, className, style, ref }: ContextBreakdownProps) {
   const [lit, setLit] = useState<string>();
   return (
-    <div id={id} className={cx("du-context", "du-context-breakdown", className)}>
+    <div style={style} ref={ref} className={cx("du-context", "du-context-breakdown", className)}>
       <UsageHead usage={usage} lit={lit} onLit={setLit} />
       <UsageLists usage={usage} onLit={setLit} />
     </div>

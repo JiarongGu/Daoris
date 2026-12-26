@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { CheckInput } from "../../foundation/check.tsx";
 import { useState, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
@@ -38,7 +39,7 @@ const capabilityIcons: Record<CapabilityKind, IconName> = {
   model: "sparkle", storage: "database", connector: "plug", network: "globe", files: "folder", clipboard: "clipboard", camera: "image", microphone: "microphone", location: "target",
 };
 
-export interface CapabilityGateProps {
+export interface CapabilityGateProps extends RootProps<HTMLElement> {
   title: string;
   icon?: IconSource | undefined;
   capabilities: readonly Capability[];
@@ -49,14 +50,14 @@ export interface CapabilityGateProps {
 }
 
 /** 应用第一次打开前的一页：它想用什么、为什么，逐项可以不给。 */
-export function CapabilityGate({ title, icon = "box", capabilities, onDecide, onCancel, description }: CapabilityGateProps) {
+export function CapabilityGate({ title, icon = "box", capabilities, onDecide, onCancel, description, className, style, ref }: CapabilityGateProps) {
   const t = useArtifactWords();
   const [given, setGiven] = useState<Record<string, boolean>>(() => Object.fromEntries(capabilities.map((item) => [item.id, item.state !== "denied"])));
   const [remember, setRemember] = useState(true);
   const act = useAct(onDecide);
   const lacking = capabilities.some((item) => item.required && !given[item.id]);
   return (
-    <section aria-label={t.app.gate(title)} className="du-artifacts-gate">
+    <section style={style} ref={ref} aria-label={t.app.gate(title)} className={cx("du-artifacts-gate", className)}>
       <span className="du-artifacts-empty-icon">{renderIcon(icon, "xl")}</span>
       <h3>{t.app.gate(title)}</h3>
       <ul>
@@ -79,21 +80,20 @@ export function CapabilityGate({ title, icon = "box", capabilities, onDecide, on
   );
 }
 
-export interface CapabilityListProps {
+export interface CapabilityListProps extends RootProps {
   capabilities: readonly Capability[];
   onChange: (capability: Capability, allowed: boolean) => unknown;
   onReset?: (() => unknown) | undefined;
-  className?: string | undefined;
 }
 
 /** 侧栏里的权限清单，随时能改主意。 */
-export function CapabilityList({ capabilities, onChange, onReset, className }: CapabilityListProps) {
+export function CapabilityList({ capabilities, onChange, onReset, className, style, ref }: CapabilityListProps) {
   const t = useArtifactWords();
   const act = useAct((work: () => unknown) => work());
   const [moving, setMoving] = useState<string>();
-  if (capabilities.length === 0) return <Empty icon="shieldCheck" title={t.app.nothing} description={<p>{t.app.nothingText}</p>} />;
+  if (capabilities.length === 0) return <Empty ref={ref} style={style} icon="shieldCheck" title={t.app.nothing} description={<p>{t.app.nothingText}</p>} />;
   return (
-    <div className={cx("du-artifacts-capabilities", className)}>
+    <div ref={ref} style={style} className={cx("du-artifacts-capabilities", className)}>
       {act.error && <Callout size="sm" tone="danger" onDismiss={act.clear}>{act.error}</Callout>}
       <ul>
         {capabilities.map((item) => (
@@ -123,7 +123,7 @@ export interface StoredEntry {
   preview?: string;
 }
 
-export interface StoragePanelProps {
+export interface StoragePanelProps extends RootProps {
   entries: readonly StoredEntry[];
   /** 最多能存多少字节。 */
   quota?: number | undefined;
@@ -131,11 +131,10 @@ export interface StoragePanelProps {
   onDelete?: ((entry: StoredEntry) => unknown) | undefined;
   onClear?: ((scope: "mine" | "shared") => unknown) | undefined;
   onExport?: (() => unknown) | undefined;
-  className?: string | undefined;
 }
 
 /** 应用存下的东西：自己的和大家共用的分开看，各清各的。 */
-export function StoragePanel({ entries, quota, onOpen, onDelete, onClear, onExport, className }: StoragePanelProps) {
+export function StoragePanel({ entries, quota, onOpen, onDelete, onClear, onExport, className, style, ref }: StoragePanelProps) {
   const t = useArtifactWords();
   const { locale } = useSharedWords();
   const [scope, setScope] = useState<"mine" | "shared">(entries.some((entry) => entry.scope === "mine") ? "mine" : "shared");
@@ -143,7 +142,7 @@ export function StoragePanel({ entries, quota, onOpen, onDelete, onClear, onExpo
   const used = entries.reduce((sum, entry) => sum + entry.bytes, 0);
   const shown = entries.filter((entry) => entry.scope === scope);
   return (
-    <div className={cx("du-artifacts-storage", className)}>
+    <div style={style} ref={ref} className={cx("du-artifacts-storage", className)}>
       {quota !== undefined && (
         <div className="du-artifacts-storage-used">
           <span>{t.app.usedOf(formatBytes(used, locale), formatBytes(quota, locale))}</span>

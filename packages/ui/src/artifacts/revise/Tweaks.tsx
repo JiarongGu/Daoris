@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import type { ReactNode } from "react";
 import { useAct } from "../core/act.ts";
 import { ControlList, type Control, type ControlValue, type ControlValues } from "../core/controls.tsx";
@@ -5,7 +6,7 @@ import { Button, cx } from "../core/foundation.ts";
 import { useArtifactWords } from "../words.tsx";
 import "./tweaks.css";
 
-export interface TweakPanelProps {
+export interface TweakPanelProps extends RootProps {
   controls: readonly Control[];
   values: ControlValues;
   /** 这一版本来的值。 */
@@ -17,21 +18,20 @@ export interface TweakPanelProps {
   /** 请助手再给几个可以调的量。 */
   onAskMore?: (() => unknown) | undefined;
   description?: ReactNode;
-  className?: string | undefined;
 }
 
 export const tweakChanges = (initial: ControlValues, values: ControlValues): string[] =>
   Object.keys(values).filter((id) => initial[id] !== undefined && initial[id] !== values[id]);
 
 /** 微调：颜色、间距、字号这类小改动直接拖，不用每次都写一句话等一轮。 */
-export function TweakPanel({ controls, values, initial, onChange, onSave, onAskMore, description, className }: TweakPanelProps) {
+export function TweakPanel({ controls, values, initial, onChange, onSave, onAskMore, description, className, style, ref }: TweakPanelProps) {
   const t = useArtifactWords();
   const save = useAct(onSave);
   const ask = useAct(onAskMore);
   const changed = tweakChanges(initial, values).length;
   const set = (id: string, value: ControlValue) => { save.clear(); onChange({ ...values, [id]: value }); };
   return (
-    <div className={cx("du-artifacts-tweaks", className)}>
+    <div style={style} ref={ref} className={cx("du-artifacts-tweaks", className)}>
       {description && <p className="du-artifacts-tweaks-note">{description}</p>}
       <ControlList controls={controls} values={values} initial={initial} onChange={set} disabled={save.busy} />
       {onAskMore && <Button size="sm" variant="ghost" icon="plus" busy={ask.busy} onClick={() => void ask.run()}>{ask.error ?? t.tweak.askMore}</Button>}

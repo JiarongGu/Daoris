@@ -2,14 +2,14 @@ import { Area } from "../../foundation/input.tsx";
 import { useEffect, useId, useRef, useState, type FormHTMLAttributes, type ReactNode } from "react";
 import { Button } from "../../foundation/button.tsx";
 import { useControlled } from "../../foundation/hooks.ts";
-import { commandKey, cx, isComposing, isThenable } from "../../foundation/utils.ts";
+import { commandKey, cx, isComposing, isThenable, type RootProps } from "../../foundation/utils.ts";
 import { useWords } from "../../foundation/words.tsx";
 import type { Person } from "../core/people.ts";
 import { useDocumentWords } from "../words.tsx";
 import { useMentions } from "./mention.tsx";
 import "./comments.css";
 
-export interface CommentComposerProps extends Omit<FormHTMLAttributes<HTMLFormElement>, "onSubmit" | "onChange"> {
+export interface CommentComposerProps extends Omit<FormHTMLAttributes<HTMLFormElement>, "onSubmit" | "onChange">, Pick<RootProps<HTMLFormElement>, "ref"> {
   /** 发出去，连同话里 @ 到的人。返回 Promise 时等它完成；失败就把字留着，说一声没发出去。 */
   onSubmit: (text: string, mentions: string[]) => unknown;
   onCancel?: (() => void) | undefined;
@@ -40,7 +40,7 @@ const nobody: readonly Person[] = [];
 
 /** 写批注、回复和建议的小输入框。Ctrl 加回车发出，Escape 收起。 */
 export function CommentComposer({
-  onSubmit, onCancel, value, onChange, initial = "", placeholder, submitLabel, autoFocus, folded, allowEmpty, blocked, children, people = nobody, sendKey = "mod+enter", end, className, ...rest
+  onSubmit, onCancel, value, onChange, initial = "", placeholder, submitLabel, autoFocus, folded, allowEmpty, blocked, children, people = nobody, sendKey = "mod+enter", end, className, ref, ...rest
 }: CommentComposerProps) {
   const words = useDocumentWords();
   const common = useWords();
@@ -75,7 +75,7 @@ export function CommentComposer({
   };
   const shown = open || text !== "";
   return (
-    <form {...rest} className={cx("du-documents-composer", className)} data-open={shown || undefined} onSubmit={(event) => { event.preventDefault(); submit(); }}>
+    <form ref={ref} {...rest} className={cx("du-documents-composer", className)} data-open={shown || undefined} onSubmit={(event) => { event.preventDefault(); submit(); }}>
       <Area size="sm" ref={field} minRows={shown ? 2 : 1} maxRows={9} value={text} placeholder={placeholder ?? words.commentPlaceholder} aria-label={placeholder ?? words.commentPlaceholder} readOnly={state === "sending"}
         aria-invalid={state === "failed" || undefined} aria-describedby={state === "failed" ? problem : undefined}
         {...mention.field} onFocus={() => setOpen(true)} onSelect={mention.track} onBlur={mention.close} onChange={(next) => { setText(next); mention.track(); if (state === "failed") setState("idle"); }}

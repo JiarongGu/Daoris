@@ -1,3 +1,5 @@
+import { useMergedRef } from "../foundation/hooks.ts";
+import type { RootProps } from "../foundation/utils.ts";
 import { useFileWords } from "./words.ts";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { DragEvent, KeyboardEvent } from "react";
@@ -24,7 +26,7 @@ export interface PathSuggestion {
 /** 返回一句话表示去不了，什么都不返回表示已经去了。 */
 export type PathAnswer = string | null | undefined | void;
 
-export interface PathBarProps {
+export interface PathBarProps extends RootProps {
   path: readonly PathSegment[];
   onNavigate: (id: string) => void;
   /** 路径的文字形式。不写就用各级名字拼。 */
@@ -51,7 +53,6 @@ export interface PathBarProps {
   onHoverOpen?: (id: string) => void;
 
   loading?: boolean;
-  className?: string;
 }
 
 /** 路径：看在哪、回上级、去同级、直接键入。窄的时候收起中间几级，首尾一直看得见。 */
@@ -64,6 +65,7 @@ export function PathBar(props: PathBarProps) {
   const [over, setOver] = useState<{ id: string; refusal: string | null } | null>(null);
   const [cut, setCut] = useState<{ from: number; to: number }>({ from: 0, to: 0 });
   const root = useRef<HTMLDivElement>(null);
+  const outer = useMergedRef(root, props.ref);
   const room = useRef<HTMLDivElement>(null);
   const ruler = useRef<HTMLDivElement>(null);
   const blank = useRef<HTMLButtonElement>(null);
@@ -185,8 +187,8 @@ export function PathBar(props: PathBarProps) {
   };
 
   return (
-    <div
-      ref={root}
+    <div style={props.style}
+      ref={outer}
       className={cx("du-files-root du-files-path", className)}
       onKeyDown={(event) => {
         if (event.key === "F4" || (commandKey(event) && event.key.toLowerCase() === "l")) {

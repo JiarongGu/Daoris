@@ -3,7 +3,7 @@ import { SearchField } from "../../forms/inputs/Text.tsx";
 import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
 import { Button } from "../../foundation/button.tsx";
-import { cx } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import { clamp } from "../core/text.ts";
 import { useWords } from "../words.ts";
 import { PathLabel } from "./CodeBlock.tsx";
@@ -20,7 +20,7 @@ const KINDS = ["error", "warning", "info"] as const;
 
 type Row = { kind: "file"; key: string; path: string; count: number } | { kind: "problem"; key: string; error: Problem };
 
-export interface ProblemListProps {
+export interface ProblemListProps extends RootProps<HTMLElement> {
   problems: readonly Problem[];
   onOpen?: (problem: Problem) => void;
   /** 正在检查时给；旧的结果仍可看。 */
@@ -28,10 +28,9 @@ export interface ProblemListProps {
   /** 每一条右侧自己的操作，例如「交给成员去修」。 */
   renderActions?: (problem: Problem) => ReactNode;
   label?: string;
-  className?: string;
 }
 
-export function ProblemList({ problems, onOpen, busy, renderActions, label, className }: ProblemListProps) {
+export function ProblemList({ problems, onOpen, busy, renderActions, label, className, style, ref }: ProblemListProps) {
   const words = useWords();
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -95,7 +94,7 @@ export function ProblemList({ problems, onOpen, busy, renderActions, label, clas
   };
 
   return (
-    <section className={cx("du-developer-problems", className)} aria-label={label ?? words.problems}>
+    <section style={style} ref={ref} className={cx("du-developer-problems", className)} aria-label={label ?? words.problems}>
       <header className="du-developer-toolbar">
         <div className="du-developer-filters" role="group" aria-label={words.showOnly}>
           {KINDS.map((kind) => (

@@ -1,4 +1,5 @@
 // What stands beside an open conversation: where the work runs, what it changed and what still goes on behind it. Groups of plain rows on the rail every side column uses, with the minimised panels under them.
+import type { RootProps } from "../../foundation/utils.ts";
 import { createContext, use, type ReactNode } from "react";
 import { RailFacts, RailRow, RailRows, RailSection, ContextRail, type RailFolds } from "../../context/rail/rail.tsx";
 import { Button, CopyButton, IconButton, TextButton } from "../../foundation/button.tsx";
@@ -80,13 +81,13 @@ export interface DetailHandlers {
 const Said = createContext<ConversationListWords | undefined>(undefined);
 const useSay = () => { const own = useListWords(); return use(Said) ?? own; };
 
-export interface EnvironmentCardProps extends Pick<DetailHandlers, "onFact" | "onReconnect"> { environment: ConversationEnvironment }
+export interface EnvironmentCardProps extends Pick<DetailHandlers, "onFact" | "onReconnect">, RootProps<HTMLElement> { environment: ConversationEnvironment }
 
 const placeTones = { ready: "neutral", connecting: "warning", lost: "danger", asleep: "neutral" } as const;
 
-export function EnvironmentCard({ environment: { name, icon = "monitor", state = "ready", error, facts = [] }, onFact, onReconnect }: EnvironmentCardProps) {
+export function EnvironmentCard({ environment: { name, icon = "monitor", state = "ready", error, facts = [] }, onFact, onReconnect, className, style, ref }: EnvironmentCardProps) {
   const say = useSay(), again = useAction(onReconnect), off = state === "lost" || state === "asleep";
-  return <RailSection id="environment" title={say.environment} summary={state === "ready" ? name : say.places[state]} needed={state === "lost"}>
+  return <RailSection className={className} style={style} ref={ref} id="environment" title={say.environment} summary={state === "ready" ? name : say.places[state]} needed={state === "lost"}>
     <RailRows><RailRow icon={icon} label={name} detail={state === "ready" ? undefined : say.places[state]} tone={placeTones[state]} state={state} note={error} acting={off}
       actions={off && onReconnect && <IconButton size="xs" icon="refresh" label={say.reconnect} busy={again.busy} onClick={() => void again.run()} />}><Problem>{again.error}</Problem></RailRow></RailRows>
     {facts.length > 0 && <RailFacts facts={facts.map(({ id, label, value, copy, openable }) => ({
@@ -102,11 +103,11 @@ function Delta({ added = 0, removed = 0 }: { added?: number; removed?: number })
   return <span className="du-conversation-delta">{added > 0 && <ins>+{added}</ins>}{removed > 0 && <del>−{removed}</del>}</span>;
 }
 
-export interface ChangesCardProps extends Pick<DetailHandlers, "onOpenChange" | "onReviewChanges" | "onOpenCheck"> { changes: ConversationChanges; /** 先列几个文件，其余点开再看。 */ most?: number }
+export interface ChangesCardProps extends Pick<DetailHandlers, "onOpenChange" | "onReviewChanges" | "onOpenCheck">, RootProps<HTMLElement> { changes: ConversationChanges; /** 先列几个文件，其余点开再看。 */ most?: number }
 
-export function ChangesCard({ changes: { files, since, checks = [] }, onOpenChange, onReviewChanges, onOpenCheck, most = 5 }: ChangesCardProps) {
+export function ChangesCard({ changes: { files, since, checks = [] }, onOpenChange, onReviewChanges, onOpenCheck, most = 5, className, style, ref }: ChangesCardProps) {
   const say = useSay(), sum = total(files);
-  return <RailSection id="changes" title={say.changes} hint={since} summary={since} count={files.length > 0 ? sum.added || sum.removed ? <Delta {...sum} /> : say.files(files.length) : undefined}
+  return <RailSection className={className} style={style} ref={ref} id="changes" title={say.changes} hint={since} summary={since} count={files.length > 0 ? sum.added || sum.removed ? <Delta {...sum} /> : say.files(files.length) : undefined}
     actions={files.length > 0 && onReviewChanges && <IconButton size="xs" icon="diff" label={say.allChanges} onClick={onReviewChanges} />}>
     {!files.length ? <Empty layout="line" title={say.noChanges} /> : <RailRows most={most} more={say.moreFiles(files.length - most)}>{files.map(({ path, kind = "edited", added, removed, note }) => {
       // The name is what is looked for; the folder only tells two of the same name apart.
@@ -135,13 +136,13 @@ function WorkRow({ work, onOpenWork, onStopWork, onRestartWork, onDismissWork }:
     </>}><Problem>{stop.error ?? again.error ?? away.error}</Problem></RailRow>;
 }
 
-export interface BackgroundCardProps extends WorkActs { work: readonly ConversationWork[] }
+export interface BackgroundCardProps extends WorkActs, RootProps<HTMLElement> { work: readonly ConversationWork[] }
 
-export function BackgroundCard({ work, ...acts }: BackgroundCardProps) {
+export function BackgroundCard({ work, className, style, ref, ...acts }: BackgroundCardProps) {
   const say = useSay(), live = work.filter(goes), broken = work.filter(({ phase }) => phase === "failed"), over = work.filter(({ phase }) => phase === "done" || phase === "stopped");
   // What went wrong stays in sight until someone has dealt with it. What ended well steps back.
   const shown = [...broken, ...live];
-  return <RailSection id="work" title={say.work} needed={broken.length > 0} count={broken.length ? say.brokenWork(broken.length) : live.length ? say.inWork(live.length) : undefined}>
+  return <RailSection className={className} style={style} ref={ref} id="work" title={say.work} needed={broken.length > 0} count={broken.length ? say.brokenWork(broken.length) : live.length ? say.inWork(live.length) : undefined}>
     {!work.length ? <Empty layout="line" title={say.noWork} /> : <RailRows most={shown.length} more={say.doneWork(over.length)}>{[...shown, ...over].map(one => <WorkRow key={one.id} work={one} {...acts} />)}</RailRows>}
   </RailSection>;
 }
@@ -182,13 +183,13 @@ export function ConversationDetails({ environment, changes, work, panels = [], o
   </section></Said>;
 }
 
-export interface ConversationDetailsButtonProps extends Pick<ConversationDetailsProps, "environment" | "changes" | "work" | "words"> { open: boolean; onToggle: () => void }
+export interface ConversationDetailsButtonProps extends Pick<ConversationDetailsProps, "environment" | "changes" | "work" | "words">, RootProps<HTMLButtonElement> { open: boolean; onToggle: () => void }
 
 /** 标题栏里开关详情的按钮。详情收起时，它自己说出最要紧的一件：连接断了、后台出错、几件在做，或者改了多少。 */
-export function ConversationDetailsButton({ environment, changes, work = [], open, onToggle, words }: ConversationDetailsButtonProps) {
+export function ConversationDetailsButton({ environment, changes, work = [], open, onToggle, words, className, style, ref }: ConversationDetailsButtonProps) {
   const own = useListWords(words), broken = work.filter(({ phase }) => phase === "failed").length, live = work.filter(goes).length, sum = total(changes?.files ?? []), lost = environment?.state === "lost";
   const bad = lost ? own.places.lost : broken ? own.brokenWork(broken) : undefined, plain = live ? own.inWork(live) : undefined, label = open ? own.hideDetails : own.showDetails;
   const glance = open ? undefined : bad ? <span data-tone="danger">{bad}</span> : plain ? <span>{plain}</span> : sum.added || sum.removed ? <Delta {...sum} /> : changes?.files.length ? <span>{own.files(changes.files.length)}</span> : undefined;
-  if (!glance) return <IconButton size="sm" icon="panelRight" label={label} pressed={open} onClick={onToggle} />;
-  return <Button size="sm" variant="ghost" icon="panelRight" hint={label} aria-pressed={open} aria-label={[label, bad ?? plain].filter(Boolean).join("，")} className="du-conversation-details-button" onClick={onToggle}>{glance}</Button>;
+  if (!glance) return <IconButton className={className} style={style} ref={ref} size="sm" icon="panelRight" label={label} pressed={open} onClick={onToggle} />;
+  return <Button style={style} ref={ref} size="sm" variant="ghost" icon="panelRight" hint={label} aria-pressed={open} aria-label={[label, bad ?? plain].filter(Boolean).join("，")} className={cx("du-conversation-details-button", className)} onClick={onToggle}>{glance}</Button>;
 }

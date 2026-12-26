@@ -1,6 +1,6 @@
 // 半路换人、换型号。对方的窗口有多大、带什么过去、哪些只带摘要，换之前就看得清楚。
 import { useEffect, useState } from "react";
-import { commandKey, isComposing } from "../../foundation/utils.ts";
+import { commandKey, isComposing, type RootProps } from "../../foundation/utils.ts";
 import { carried, sizeOf, wayOf, type CarryItem, type CarryPlan, type CarryWay } from "../core/carry.ts";
 import type { LimitLevel } from "../core/limits.ts";
 import { fold } from "../../foundation/search.ts";
@@ -30,7 +30,7 @@ export interface SwitchTarget {
 
 const itemIcon: Record<CarryItem["kind"], IconName> = { talk: "chat", file: "file", decision: "flag", output: "terminal", memory: "bookmark", rule: "shield" };
 
-export interface CarryListProps {
+export interface CarryListProps extends RootProps {
   items: readonly CarryItem[];
   plan: Readonly<Record<string, CarryWay>>;
   onChange: (plan: Record<string, CarryWay>) => void;
@@ -42,10 +42,10 @@ export interface CarryListProps {
 }
 
 /** 带什么过去。上面一条按种类分色，超出的部分看得见；每一件可以原样、只带摘要、不带。 */
-export function CarryList({ items, plan, onChange, room, fitted, disabled }: CarryListProps) {
+export function CarryList({ items, plan, onChange, room, fitted, disabled, className, style, ref }: CarryListProps) {
   const words = useWords(), w = words.switching, total = carried(items, plan), over = room !== undefined && total > room, scale = Math.max(total, room ?? 0, 1);
   return (
-    <div className="du-operations du-operations-carry">
+    <div style={style} ref={ref} className={cx("du-operations du-operations-carry", className)}>
       <div className="du-operations-carry-head">
         <h4>{w.carries}</h4>
         {room !== undefined && <span data-over={over || undefined} role="status">{over ? w.over(words.size(total - room)) : w.fits(words.size(total), words.size(room))}</span>}
@@ -136,10 +136,10 @@ function useSwitch({ targets, items = nothing, onTarget, onSwitch }: SwitchFormP
 }
 
 /** 直接放在页面或旁边栏里的一份。Ctrl 加回车交出去，Esc 不交了。 */
-export function SwitchForm({ onCancel, className, ...props }: SwitchFormProps & { onCancel?: () => void; className?: string }) {
+export function SwitchForm({ onCancel, className, style, ref, ...props }: SwitchFormProps & { onCancel?: () => void } & RootProps<HTMLElement>) {
   const words = useWords(), { body, confirm, busy, go } = useSwitch(props);
   return (
-    <section aria-label={words.switching.title} className={cx("du-operations du-operations-stack", className)} onKeyDown={(event) => {
+    <section style={style} ref={ref} aria-label={words.switching.title} className={cx("du-operations du-operations-stack", className)} onKeyDown={(event) => {
       if (event.defaultPrevented || isComposing(event)) return;
       if (event.key === "Enter" && commandKey(event)) { event.preventDefault(); go(); }
       else if (event.key === "Escape" && onCancel && !busy) { event.preventDefault(); event.stopPropagation(); onCancel(); }

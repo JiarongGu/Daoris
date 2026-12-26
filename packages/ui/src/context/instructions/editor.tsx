@@ -2,10 +2,10 @@ import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "../../foundation/button.tsx";
 import { useControlled } from "../../foundation/hooks.ts";
 import { MeterTrack } from "../../foundation/meter.tsx";
-import { cx, isComposing, type Tone } from "../../foundation/utils.ts";
+import { cx, isComposing, type Tone, type RootProps } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
 import { compactNumber } from "../core/text.ts";
-import type { Actor, Awaitable, RootProps, TimeInput } from "../core/types.ts";
+import type { Actor, Awaitable, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Fold, Load, Meta } from "../parts/basics.tsx";
 import { TextDiff } from "../parts/history.tsx";
@@ -59,7 +59,7 @@ export interface InstructionEditorProps extends RootProps {
 
 /** 写指令。Ctrl+S 保存；别人同时改了会先给你看差别。 */
 export function InstructionEditor({
-  value, loading, error, onRetry, draft, onDraftChange, onSave, savedAt, savedBy, incoming, onTakeIncoming, limit, countTokens, templates, issues = [], readOnly, label, placeholder, minRows = 8, className, id,
+  value, loading, error, onRetry, draft, onDraftChange, onSave, savedAt, savedBy, incoming, onTakeIncoming, limit, countTokens, templates, issues = [], readOnly, label, placeholder, minRows = 8, className, style, ref,
 }: InstructionEditorProps) {
   const { instruction: w, common } = useContextWords();
   const [text, setText] = useControlled(draft, value, onDraftChange);
@@ -94,10 +94,10 @@ export function InstructionEditor({
   };
   const compare = () => { task.clear(); setComparing(true); };
   if ((loading || error !== undefined) && !value && !text) {
-    return <div id={id} className={cx("du-context", "du-context-editor", className)}><Load loading={loading} filled={false} error={error} onRetry={onRetry}>{null}</Load></div>;
+    return <div style={style} ref={ref} className={cx("du-context", "du-context-editor", className)}><Load loading={loading} filled={false} error={error} onRetry={onRetry}>{null}</Load></div>;
   }
   return (
-    <div id={id} className={cx("du-context", "du-context-editor", className)} data-dirty={dirty || undefined} onKeyDown={key}>
+    <div style={style} ref={ref} className={cx("du-context", "du-context-editor", className)} data-dirty={dirty || undefined} onKeyDown={key}>
       {clash && !comparing && (
         <Callout size="sm" tone="warning" live title={w.incomingTitle} actions={<Button size="sm" onClick={compare}>{w.compare}</Button>}>
           {incoming.by && w.incomingBy(incoming.by.name)}{w.incomingNote}

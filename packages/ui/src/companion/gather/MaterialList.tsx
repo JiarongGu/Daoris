@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { useState, type KeyboardEvent } from "react";
 import { cx, FileGlyph, Icon, IconButton, inferKind, InlineMessage, Menu, Spinner, Timestamp, useActing, useRoving, type MenuEntry } from "../base.ts";
 import { materialSize, sourceName } from "../core/material.ts";
@@ -18,13 +19,12 @@ export interface MaterialActs {
   onOpen?: (material: Material) => void;
 }
 
-export interface MaterialCardProps extends MaterialActs {
+export interface MaterialCardProps extends MaterialActs, RootProps<HTMLLIElement> {
   material: Material;
-  className?: string;
 }
 
 /** 从桌面取来的一样东西：看得到内容、来源、范围，也看得到它是不是已经过期。 */
-export function MaterialCard({ material, onRemove, onRefresh, onFollowChange, onLocate, onOpen, className }: MaterialCardProps) {
+export function MaterialCard({ material, onRemove, onRefresh, onFollowChange, onLocate, onOpen, className, style, ref }: MaterialCardProps) {
   const words = useCompanionWords();
   const acting = useActing(words.failed);
   const { kind, name, from, text, preview, previewAlt, files, scope, state = "ready", error, progress, takenAt, follow, caution } = material;
@@ -54,7 +54,7 @@ export function MaterialCard({ material, onRemove, onRefresh, onFollowChange, on
     : kind === "files" ? <FileGlyph kind={files?.length === 1 ? files[0]!.kind ?? inferKind(files[0]!.name) : "folder"} size={26} />
       : from && kind !== "clipboard" ? <AppMark app={from} size="sm" /> : <Icon name={materialIcon[kind]} size="lg" />;
   return (
-    <li className={cx("du-companion-material", className)} data-state={reading ? "reading" : state} onKeyDown={keys}>
+    <li style={style} ref={ref} className={cx("du-companion-material", className)} data-state={reading ? "reading" : state} onKeyDown={keys}>
       <button type="button" data-material="" className="du-companion-material-main" aria-disabled={onOpen ? undefined : true} onClick={() => onOpen?.(material)}>
         <span className="du-companion-material-picture" data-picture={preview ? "" : undefined}>{reading ? <Spinner size="lg" /> : picture}</span>
         <span className="du-companion-material-words">
@@ -77,18 +77,17 @@ export function MaterialCard({ material, onRemove, onRefresh, onFollowChange, on
   );
 }
 
-export interface MaterialListProps extends MaterialActs {
+export interface MaterialListProps extends MaterialActs, RootProps {
   materials: readonly Material[];
   /** 先露几样，默认 3。 */
   limit?: number;
-  className?: string;
 }
 
 /**
  * 这一次从桌面取来的内容。要紧的是来源与新旧，所以和附件条分开。
  * 发送时用 materialAttachment 换成附件，交给已有的输入栏。
  */
-export function MaterialList({ materials, limit = 3, className, ...acts }: MaterialListProps) {
+export function MaterialList({ materials, limit = 3, className, style, ref, ...acts }: MaterialListProps) {
   const words = useCompanionWords();
   const [open, setOpen] = useState(false);
   const move = useRoving({ selector: "[data-material]", orientation: "vertical", loop: false });
@@ -97,7 +96,7 @@ export function MaterialList({ materials, limit = 3, className, ...acts }: Mater
   const folds = materials.length > limit + 1;
   const shown = folds && !open ? materials.slice(0, limit) : materials;
   return (
-    <div className={cx("du-companion-materials", className)}>
+    <div style={style} ref={ref} className={cx("du-companion-materials", className)}>
       <ul aria-label={words.gather.list} onKeyDown={move}>{shown.map((material) => <MaterialCard key={material.id} material={material} {...acts} />)}</ul>
       {folds && (
         <button type="button" aria-expanded={open} className="du-companion-materials-more" onClick={() => setOpen(!open)}>

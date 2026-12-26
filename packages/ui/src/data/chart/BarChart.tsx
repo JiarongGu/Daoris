@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { useId, useMemo, useState, type KeyboardEvent } from "react";
 import { formatShare } from "../../foundation/format.ts";
 import { formatNumber, formatPercent } from "../core/format.ts";
@@ -20,7 +21,7 @@ export interface BarCategory {
   partial?: string;
 }
 
-export interface BarChartProps {
+export interface BarChartProps extends Pick<RootProps, "className"> {
   label: string;
   categories: readonly (string | BarCategory)[];
   series: readonly BarSeries[];
@@ -43,7 +44,7 @@ export interface BarChartProps {
 interface Bar { category: number; series: BarSeries; from: number; to: number; slot: number; slots: number; end: boolean; value: number }
 
 /** 类别之间的比较：竖柱或横条，分组、堆叠、占比，允许负值。 */
-export function BarChart({ label, categories, series, mode = "group", orientation = "vertical", height: givenHeight, format, formatAxis, legend = series.length > 1, values, limits = [], selected = [], onBarOpen }: BarChartProps) {
+export function BarChart({ label, categories, series, mode = "group", orientation = "vertical", height: givenHeight, format, formatAxis, legend = series.length > 1, values, limits = [], selected = [], onBarOpen, className }: BarChartProps) {
   const w = useDataWords();
   const plot = useChartWidth(), width = plot[0];
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
@@ -117,7 +118,7 @@ export function BarChart({ label, categories, series, mode = "group", orientatio
   const every = flat ? 1 : Math.max(1, Math.ceil(Math.min(labelRoom, 96) / Math.max(1, bands.step)));
   const line = (value: number) => flat ? { x1: scale.to(value), x2: scale.to(value), y1: top, y2: height - bottom } : { x1: left, x2: width - 14, y1: scale.to(value), y2: scale.to(value) };
 
-  return <ChartFrame label={label} plot={plot} height={height} blank={!names.length || !series.length} said={said} pressable={Boolean(onBarOpen)} onKeyDown={keyed} onLeave={() => setActive(null)}
+  return <ChartFrame className={className} label={label} plot={plot} height={height} blank={!names.length || !series.length} said={said} pressable={Boolean(onBarOpen)} onKeyDown={keyed} onLeave={() => setActive(null)}
     onPointerMove={(_, px, py) => setActive(bands.indexAt(flat ? py : px))}
     onPress={onBarOpen && ((event, px, py) => { const index = bands.indexAt(flat ? py : px); const name = names[index]; if (name) onBarOpen(name.key, (event.target as Element).getAttribute("data-series")); })}
     legend={legend && <ChartLegend items={series.map((item) => ({ key: item.key, name: item.name, color: colors.get(item.key)! }))} hidden={hidden} onHover={setHover} onToggle={(key, solo) => setHidden(toggleHidden(hidden, series.map((item) => item.key), key, solo))} />}

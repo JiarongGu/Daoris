@@ -7,7 +7,7 @@ import { Hint } from "../../foundation/hint.tsx";
 import { useNow } from "../../foundation/hooks.ts";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
 import { Spinner } from "../../foundation/spinner.tsx";
-import { cx } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import { momentText } from "../core/format.ts";
 import { Layer } from "../core/layer.tsx";
 import { EntryMenu } from "../parts/menu.tsx";
@@ -16,7 +16,7 @@ import { usePromptWords } from "../words.tsx";
 import { useComposer } from "./context.ts";
 import "../styles/send.css";
 
-export interface SendButtonProps {
+export interface SendButtonProps extends RootProps<HTMLElement> {
   label: string;
   /** 不能按的原因。仍可聚焦，停在上面能看到。 */
   blocked?: string;
@@ -29,9 +29,9 @@ export interface SendButtonProps {
   size?: "sm" | "md";
 }
 
-export function SendButton({ label, blocked, disabled, busy, icon = "arrowUp", shortcut, onClick, size = "md" }: SendButtonProps) {
+export function SendButton({ label, blocked, disabled, busy, icon = "arrowUp", shortcut, onClick, size = "md", className, style, ref }: SendButtonProps) {
   return (
-    <Hint content={blocked || label} shortcut={blocked ? undefined : shortcut}>
+    <Hint className={className} style={style} ref={ref} content={blocked || label} shortcut={blocked ? undefined : shortcut}>
       <button type="button" className="du-prompt-send" data-size={size} aria-label={label} aria-disabled={blocked || disabled || busy ? true : undefined} aria-busy={busy || undefined}
         onMouseDown={event => event.preventDefault()} onClick={() => { if (!busy && !disabled) onClick(); }}>
         {busy ? <Spinner size="md" /> : <Icon name={icon} size={size === "sm" ? "md" : "lg"} />}
@@ -40,11 +40,11 @@ export function SendButton({ label, blocked, disabled, busy, icon = "arrowUp", s
   );
 }
 
-export function StopButton({ stopping, onClick, size = "md", shortcut }: { stopping?: boolean; onClick: () => void; size?: "sm" | "md"; shortcut?: string }) {
+export function StopButton({ stopping, onClick, size = "md", shortcut, className, style, ref }: { stopping?: boolean; onClick: () => void; size?: "sm" | "md"; shortcut?: string } & RootProps<HTMLElement>) {
   const words = usePromptWords();
   const label = stopping ? words.send.stopping : words.send.stop;
   return (
-    <Hint content={label} shortcut={stopping ? undefined : shortcut}>
+    <Hint className={className} style={style} ref={ref} content={label} shortcut={stopping ? undefined : shortcut}>
       <button type="button" className="du-prompt-stop" data-size={size} data-stopping={stopping || undefined} aria-label={label} aria-disabled={stopping || undefined}
         onMouseDown={event => event.preventDefault()} onClick={() => { if (!stopping) onClick(); }}>
         <span aria-hidden="true" />
@@ -55,7 +55,7 @@ export function StopButton({ stopping, onClick, size = "md", shortcut }: { stopp
 
 const icons: Record<SendHow, IconName> = { send: "arrowUp", queue: "layers", steer: "merge", interrupt: "bolt" };
 
-export interface SendControlProps {
+export interface SendControlProps extends RootProps {
   /** 对方正忙时能用的送法，默认排队、中途告诉、打断。只有一种就不出现选择。 */
   ways?: readonly Exclude<SendHow, "send">[];
   /** 稍后发送的时刻。 */
@@ -70,7 +70,7 @@ export interface SendControlProps {
 
 const everyWay = ["queue", "steer", "interrupt"] as const;
 
-export function SendControl({ ways = everyWay, later = [], onPickTime, pickTimeLabel, idle, size = "md" }: SendControlProps) {
+export function SendControl({ ways = everyWay, later = [], onPickTime, pickTimeLabel, idle, size = "md", className, style, ref }: SendControlProps) {
   const words = usePromptWords();
   const { activity, disabled, blocked, filled, sending, submit, stop, how, alternate, sendKey } = useComposer();
   const anchor = useRef<HTMLButtonElement>(null);
@@ -94,7 +94,7 @@ export function SendControl({ ways = everyWay, later = [], onPickTime, pickTimeL
   const choosing = filled && !disabled && !blocked && !sending && entries.length > (running && !later.length && !onPickTime ? 1 : 0);
   const showSend = !running || filled;
   return (
-    <div className={cx("du-prompt-send-control", choosing && "du-prompt-send-split")}>
+    <div style={style} ref={ref} className={cx("du-prompt-send-control", choosing && "du-prompt-send-split", className)}>
       {running && stop && <StopButton stopping={activity === "stopping"} onClick={stop} size={size} shortcut="esc" />}
       {!running && !filled && idle !== undefined ? idle : showSend && (
         <span className="du-prompt-send-pair">
@@ -114,7 +114,7 @@ export function SendControl({ ways = everyWay, later = [], onPickTime, pickTimeL
 }
 
 /** 对方在忙时给读屏和旁人看的一句，也可以接在外框下面。 */
-export function ActivityWords({ activity }: { activity: ComposerActivity }) {
+export function ActivityWords({ activity, className, style, ref }: { activity: ComposerActivity } & RootProps<HTMLSpanElement>) {
   const words = usePromptWords();
-  return activity === "running" ? <span role="status">{words.send.working}</span> : activity === "stopping" ? <span role="status">{words.send.stopping}</span> : null;
+  return activity === "running" ? <span className={className} style={style} ref={ref} role="status">{words.send.working}</span> : activity === "stopping" ? <span className={className} style={style} ref={ref} role="status">{words.send.stopping}</span> : null;
 }

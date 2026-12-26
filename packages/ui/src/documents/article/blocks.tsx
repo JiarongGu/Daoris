@@ -4,8 +4,8 @@ import { flushSync } from "react-dom";
 import { CopyButton, IconButton, TextButton } from "../../foundation/button.tsx";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
 import { Spinner } from "../../foundation/spinner.tsx";
-import { useLatest } from "../../foundation/hooks.ts";
-import { cx } from "../../foundation/utils.ts";
+import { useLatest, useMergedRef } from "../../foundation/hooks.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import { leafId, plainText, type Align, type Block, type CalloutBlock, type CalloutTone, type CodeBlockData, type FigureBlock, type GridBlock, type HeadingBlock, type Inline, type ListBlock, type TableBlock, type ToggleBlock } from "@daoris/documents";
 import { OPEN_EVENT } from "../core/dom.ts";
 import { useDocumentWords } from "../words.tsx";
@@ -28,7 +28,7 @@ export function useOpenOnSeek(ref: RefObject<HTMLElement | null>, open: () => vo
 
 /* ---------- 代码 ---------- */
 
-export interface CodeBlockProps {
+export interface CodeBlockProps extends RootProps<HTMLElement> {
   text: string;
   language?: string | undefined;
   /** 文件名或说明，写在左上角。 */
@@ -43,19 +43,19 @@ export interface CodeBlockProps {
   unfinished?: boolean | undefined;
   /** 放在复制按钮前面，例如“运行”。 */
   actions?: ReactNode;
-  className?: string;
 }
 
-export function CodeBlock({ text, language, title, children, leaf, lineNumbers, maxLines = 28, unfinished, actions, className }: CodeBlockProps) {
+export function CodeBlock({ text, language, title, children, leaf, lineNumbers, maxLines = 28, unfinished, actions, className, style, ref }: CodeBlockProps) {
   const words = useDocumentWords();
   const root = useRef<HTMLElement>(null);
+  const outer = useMergedRef(root, ref);
   const [wrap, setWrap] = useState(false);
   const [open, setOpen] = useState(false);
   const count = text.split("\n").length;
   const folds = maxLines > 0 && count > maxLines + 6 && !unfinished;
   useOpenOnSeek(root, () => setOpen(true));
   return (
-    <figure ref={root} className={cx("du-documents-code", className)} data-wrap={wrap || undefined} data-folded={(folds && !open) || undefined} style={{ "--_lines": maxLines } as CSSProperties}>
+    <figure ref={outer} className={cx("du-documents-code", className)} data-wrap={wrap || undefined} data-folded={(folds && !open) || undefined} style={{ "--_lines": maxLines, ...style } as CSSProperties}>
       <figcaption data-du-skip="">
         <span className="du-documents-code-name" data-title={title ? "" : undefined}>{title ?? language ?? words.code}</span>
         {unfinished ? <span className="du-documents-code-writing"><Spinner size="xs" />{words.writing}</span> : count > 1 && <span className="du-documents-code-count">{words.codeLines(count)}</span>}
@@ -102,7 +102,7 @@ function MathView({ id, text }: { id: string; text: string }) {
 
 /* ---------- 图 ---------- */
 
-export interface FigureProps {
+export interface FigureProps extends RootProps<HTMLElement> {
   src: string;
   alt: string;
   /** 知道尺寸就给，图来之前先占好位置。 */
@@ -110,10 +110,9 @@ export interface FigureProps {
   height?: number | undefined;
   caption?: ReactNode;
   onOpen?: (() => void) | undefined;
-  className?: string;
 }
 
-export function Figure({ src, alt, width, height, caption, onOpen, className }: FigureProps) {
+export function Figure({ src, alt, width, height, caption, onOpen, className, style, ref }: FigureProps) {
   const words = useDocumentWords();
   const [attempt, setAttempt] = useState(0);
   const [settled, setSettled] = useState<{ key: string; state: "ready" | "failed" }>();
@@ -124,7 +123,7 @@ export function Figure({ src, alt, width, height, caption, onOpen, className }: 
       onLoad={() => setSettled({ key, state: "ready" })} onError={() => setSettled({ key, state: "failed" })} />
   );
   return (
-    <figure className={cx("du-documents-figure", className)} data-state={state}>
+    <figure style={style} ref={ref} className={cx("du-documents-figure", className)} data-state={state}>
       {state === "failed" ? (
         <div className="du-documents-figure-failed" role="img" aria-label={alt || words.imageFailed} style={{ aspectRatio: width && height ? `${width} / ${height}` : undefined }}>
           <Icon name="image" size="xl" />

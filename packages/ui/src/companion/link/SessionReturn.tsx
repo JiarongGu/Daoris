@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import type { ReactNode } from "react";
 import { Button, CopyButton, Counter, cx, StateMark, Timestamp } from "../base.ts";
 import type { SessionRef } from "../types.ts";
@@ -26,19 +27,18 @@ export function SessionFace({ session, className, children }: SessionFaceProps) 
   );
 }
 
-export interface SessionReturnProps {
+export interface SessionReturnProps extends RootProps<HTMLElement> {
   session: SessionRef;
   /** 能在哪里打开，第一个是主按钮。默认只在主窗口。 */
   places?: readonly SessionPlace[];
   onOpen: (session: SessionRef, place: SessionPlace) => void;
-  className?: string;
 }
 
 /** 回到一个会话。session.link 有值时可以复制地址，贴到文档或日历里以后再回来。 */
-export function SessionReturn({ session, places = ["main"], onOpen, className }: SessionReturnProps) {
+export function SessionReturn({ session, places = ["main"], onOpen, className, style, ref }: SessionReturnProps) {
   const words = useCompanionWords();
   return (
-    <article aria-label={session.title} className={cx("du-companion-link", className)}>
+    <article style={style} ref={ref} aria-label={session.title} className={cx("du-companion-link", className)}>
       <SessionFace session={session} />
       <div className="du-companion-link-acts">
         {places.map((place, at) => (

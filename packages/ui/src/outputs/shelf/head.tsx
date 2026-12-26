@@ -1,7 +1,9 @@
 // 正在读的东西上面那一行：回哪里去、它是什么、能拿它做什么。只占一行，结果说在下一行。
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useEffect, useRef, type ReactNode } from "react";
 import { IconButton } from "../../foundation/button.tsx";
-import { useLatestRef, useWidth } from "../../foundation/hooks.ts";
+import { useLatestRef, useWidth, useMergedRef } from "../../foundation/hooks.ts";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
 import { Breadcrumbs, type Crumb } from "../../navigation/nav/Paths";
 import { fileIcon } from "../parts/mark.tsx";
@@ -12,7 +14,7 @@ import { useBesideShelf } from "./split.tsx";
 import "../styles/parts.css";
 import "../styles/shelf.css";
 
-export interface ReadingHeadProps {
+export interface ReadingHeadProps extends RootProps<HTMLElement> {
   name: string;
   /** 看的是一个文件夹时，从外到里的每一层，代替名字和图标。 */
   crumbs?: readonly Crumb[] | undefined;
@@ -29,9 +31,10 @@ export interface ReadingHeadProps {
   actions?: ShelfActList;
 }
 
-export function ReadingHead({ name, crumbs, icon, title = name, back, description, steps, actions = [] }: ReadingHeadProps) {
+export function ReadingHead({ name, crumbs, icon, title = name, back, description, steps, actions = [], className, style, ref }: ReadingHeadProps) {
   const words = useWords(), acting = useShelfActs(), beside = useBesideShelf();
   const root = useRef<HTMLElement>(null), turning = useLatestRef(steps), width = useWidth(root);
+  const outer = useMergedRef(root, ref);
   // 翻页和能做的事要排得进一行，放不下的几件收进“更多”，正文上面最多两行。
   const turns = steps && steps.total > 1, most = !turns || width === 0 || width >= 300 ? undefined : width >= 262 ? 4 : 3;
   useEffect(() => {
@@ -46,7 +49,7 @@ export function ReadingHead({ name, crumbs, icon, title = name, back, descriptio
     return () => pane?.removeEventListener("keydown", turn);
   }, [turning]);
   return (
-    <header ref={root} className="du-outputs-head">
+    <header style={style} ref={outer} className={cx("du-outputs-head", className)}>
       {back && !beside && <IconButton size="sm" icon="arrowLeft" label={back.label} onClick={back.onBack} />}
       {crumbs ? <div className="du-outputs-head-words"><Breadcrumbs size="sm" items={crumbs} /></div> : <>
         <span className="du-outputs-head-icon"><Icon name={icon ?? fileIcon(name)} size="md" /></span>

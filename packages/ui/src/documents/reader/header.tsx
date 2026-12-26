@@ -1,7 +1,7 @@
 import type { HTMLAttributes, ReactNode } from "react";
 import { Avatar, AvatarGroup } from "../../foundation/avatar.tsx";
 import { useNow } from "../../foundation/hooks.ts";
-import { cx } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import { useWords } from "../../foundation/words.tsx";
 import type { DocumentStats } from "../core/model.ts";
 import { fullTime } from "../../foundation/format.ts";
@@ -10,7 +10,7 @@ import type { Moment, Person } from "../core/people.ts";
 import { useDocumentWords } from "../words.tsx";
 import "./header.css";
 
-export interface DocumentHeaderProps extends Omit<HTMLAttributes<HTMLElement>, "title"> {
+export interface DocumentHeaderProps extends Omit<HTMLAttributes<HTMLElement>, "title">, Pick<RootProps<HTMLElement>, "ref"> {
   /** 标题上方的小字：所在项目、文档种类。 */
   eyebrow?: ReactNode;
   title: ReactNode;
@@ -24,7 +24,7 @@ export interface DocumentHeaderProps extends Omit<HTMLAttributes<HTMLElement>, "
 }
 
 /** 篇首：标题、摘要、谁写的、何时更新、要读多久。 */
-export function DocumentHeader({ eyebrow, title, summary, authors = [], updated, stats, tags, actions, className, ...rest }: DocumentHeaderProps) {
+export function DocumentHeader({ eyebrow, title, summary, authors = [], updated, stats, tags, actions, className, ref, ...rest }: DocumentHeaderProps) {
   const { list: listed } = useWords();
   const words = useDocumentWords();
   const common = useWords(), { locale } = common;
@@ -35,7 +35,7 @@ export function DocumentHeader({ eyebrow, title, summary, authors = [], updated,
     stats && stats.minutes > 0 && <span key="minutes">{words.minutes(stats.minutes)}</span>,
   ].filter(Boolean);
   return (
-    <header {...rest} className={cx("du-documents-header", className)}>
+    <header ref={ref} {...rest} className={cx("du-documents-header", className)}>
       {eyebrow && <div className="du-documents-header-eyebrow">{eyebrow}</div>}
       <h1>{title}</h1>
       {summary && <p>{summary}</p>}

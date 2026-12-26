@@ -1,5 +1,5 @@
 // The flow of a conversation. It follows what is written while the reader is at the foot, and keeps the line being read still everywhere else.
-import { cx } from "../foundation/utils.ts";
+import { cx, type RootProps } from "../foundation/utils.ts";
 import type { MenuEntryList } from "../navigation/overlay/Menu.tsx";
 import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref, type RefObject } from "react";
 import { previewText } from "@daoris/documents";
@@ -175,16 +175,16 @@ function SelectionBar({ range, text, onQuote, onClose }: { range: Range; text: s
   </div>;
 }
 
-export function ConversationSkeleton({ label }: { label?: string }) {
+export function ConversationSkeleton({ label, className, style, ref }: { label?: string } & RootProps) {
   const words = useWords();
-  return <div className="du-conversation du-conversation-skeleton" role="status" aria-label={label ?? words.flow.loading}>{["far", "near", "far", "near"].map((side, n) => <div key={n} data-side={side} aria-hidden="true"><i /><i /><i /></div>)}</div>;
+  return <div style={style} ref={ref} className={cx("du-conversation du-conversation-skeleton", className)} role="status" aria-label={label ?? words.flow.loading}>{["far", "near", "far", "near"].map((side, n) => <div key={n} data-side={side} aria-hidden="true"><i /><i /><i /></div>)}</div>;
 }
 
-export interface ConversationEmptyProps { title?: string; description?: string; icon?: IconName; suggestions?: { id: string; title: string; description?: string }[]; onSuggest?: (id: string) => void; children?: ReactNode }
+export interface ConversationEmptyProps extends RootProps { title?: string; description?: string; icon?: IconName; suggestions?: { id: string; title: string; description?: string }[]; onSuggest?: (id: string) => void; children?: ReactNode }
 
-export function ConversationEmpty({ title, description, icon = "chat", suggestions = [], onSuggest, children }: ConversationEmptyProps) {
+export function ConversationEmpty({ title, description, icon = "chat", suggestions = [], onSuggest, children, className, style, ref }: ConversationEmptyProps) {
   const words = useWords();
-  return <div className="du-conversation du-conversation-empty"><Icon name={icon} size="xl" /><h3>{title ?? words.flow.empty}</h3><p>{description ?? words.flow.emptyDetail}</p>
+  return <div style={style} ref={ref} className={cx("du-conversation du-conversation-empty", className)}><Icon name={icon} size="xl" /><h3>{title ?? words.flow.empty}</h3><p>{description ?? words.flow.emptyDetail}</p>
     {suggestions.length > 0 && <ul>{suggestions.map(one => <li key={one.id}><button type="button" onClick={() => onSuggest?.(one.id)}><b>{one.title}</b>{one.description && <small>{one.description}</small>}</button></li>)}</ul>}{children}</div>;
 }
 

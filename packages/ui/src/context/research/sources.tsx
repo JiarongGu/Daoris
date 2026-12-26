@@ -5,12 +5,12 @@ import { announce } from "../../foundation/announce.ts";
 import { Button } from "../../foundation/button.tsx";
 import { useCopy } from "../../foundation/hooks.ts";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
-import { cx, hueOf, type Tone } from "../../foundation/utils.ts";
+import { cx, hueOf, type Tone, type RootProps } from "../../foundation/utils.ts";
 import { useWords } from "../../foundation/words.tsx";
 import { useTask } from "../core/hooks.ts";
 import { matches } from "../core/text.ts";
 import { fullTime } from "../core/time.ts";
-import type { Awaitable, RootProps } from "../core/types.ts";
+import type { Awaitable } from "../core/types.ts";
 import { Avatar, type AvatarSize } from "../../foundation/avatar.tsx";
 import { useContextWords } from "../core/words.tsx";
 import { Fold, Meta, Section } from "../parts/basics.tsx";
@@ -30,12 +30,12 @@ const kindIcon: Record<SourceKind, IconName> = { web: "globe", paper: "book", fi
 const trustTone: Record<SourceTrust, Tone> = { primary: "success", secondary: "neutral", weak: "warning" };
 
 /** 来源的小方块。用站点名的首字和固定颜色，不去外面取图标。 */
-export function SourceMark({ source, size = "xs" }: { source: ResearchSource; size?: AvatarSize }) {
+export function SourceMark({ source, size = "xs", className, style, ref }: { source: ResearchSource; size?: AvatarSize } & RootProps<HTMLSpanElement>) {
   const from = source.site ?? source.title;
-  return <Avatar decorative shape="square" name={from} hue={source.hue ?? hueOf(from)} size={size} icon={source.kind === "web" || source.kind === "paper" ? undefined : kindIcon[source.kind]} />;
+  return <Avatar ref={ref} className={className} style={style} decorative shape="square" name={from} hue={source.hue ?? hueOf(from)} size={size} icon={source.kind === "web" || source.kind === "paper" ? undefined : kindIcon[source.kind]} />;
 }
 
-export interface SourceCardProps extends RootProps {
+export interface SourceCardProps extends RootProps<HTMLElement> {
   source: ResearchSource;
   /** 报告里的编号。 */
   number?: number;
@@ -48,7 +48,7 @@ export interface SourceCardProps extends RootProps {
 }
 
 /** 一个来源：谁写的、什么时候、可不可靠、引的是哪几句。没采用的说明为什么。 */
-export function SourceCard({ source, number, cited, query, lit, onOpen, onExclude, className, id }: SourceCardProps) {
+export function SourceCard({ source, number, cited, query, lit, onOpen, onExclude, className, style, ref }: SourceCardProps) {
   const { sources: w, common } = useContextWords();
   const { locale } = useWords();
   const { copy } = useCopy();
@@ -57,7 +57,7 @@ export function SourceCard({ source, number, cited, query, lit, onOpen, onExclud
   const off = state === "rejected" || state === "failed";
   const title = <Highlight query={query}>{source.title}</Highlight>;
   return (
-    <article id={id} className={cx("du-context", "du-context-source", className)} data-lit={lit || undefined} data-off={off || undefined}>
+    <article style={style} ref={ref} className={cx("du-context", "du-context-source", className)} data-lit={lit || undefined} data-off={off || undefined}>
       {number !== undefined ? <span className="du-context-source-no">{number}</span> : <SourceMark source={source} size="xs" />}
       <div className="du-context-grow du-context-stack du-context-stack-tight">
         <div className="du-context-source-title">
@@ -101,7 +101,7 @@ export interface SourceListProps extends RootProps {
 }
 
 /** 全部来源。先看引用过的；读过但没采用的也查得到，并写着原因。 */
-export function SourceList({ sources, numbers, counts, litId, onOpen, onExclude, actions, className, id }: SourceListProps) {
+export function SourceList({ sources, numbers, counts, litId, onOpen, onExclude, actions, className,  }: SourceListProps) {
   const { sources: w, common } = useContextWords();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"cited" | "all" | "rejected">(numbers?.size ? "cited" : "all");
@@ -112,7 +112,7 @@ export function SourceList({ sources, numbers, counts, litId, onOpen, onExclude,
   const shown = useMemo(() => sources.filter((source) => inside(source, which) && (source.id === litId || matches(query, source.title, source.site, source.author, ...(source.quotes ?? []).map((quote) => quote.text))))
     .sort((a, b) => (numbers?.get(a.id) ?? Infinity) - (numbers?.get(b.id) ?? Infinity) || 0), [sources, which, query, numbers, litId]);
   return (
-    <Section id={id} className={className} level={3} title={w.title} actions={actions}>
+    <Section className={className} level={3} title={w.title} actions={actions}>
       <div className="du-context-toolbar">
         {sources.length > 5 && <SearchField label={w.search} value={query} onChange={setQuery} />}
         {sources.length > 0 && <Segments label={common.filter} value={which} onChange={setFilter} options={(["cited", "all", "rejected"] as const).filter((each) => each !== "cited" || numbers?.size).map((each) => ({ value: each, label: w.filters[each], count: sources.filter((source) => inside(source, each)).length }))} />}
@@ -137,7 +137,7 @@ export interface ClaimListProps extends RootProps {
 }
 
 /** 报告里的说法一条条对依据。没找到依据和说法不一的排在前面，不会被埋在多数里。 */
-export function ClaimList({ claims, sources, numbers, onOpenSource, onShow, onRecheck, className, id }: ClaimListProps) {
+export function ClaimList({ claims, sources, numbers, onOpenSource, onShow, onRecheck, className,  }: ClaimListProps) {
   const { claims: w } = useContextWords();
   const [filter, setFilter] = useState<ClaimStatus | "all">("all");
   const task = useTask();
@@ -155,7 +155,7 @@ export function ClaimList({ claims, sources, numbers, onOpenSource, onShow, onRe
     </div>
   );
   return (
-    <Section id={id} className={className} level={3} title={w.title} description={claims.length > 0 ? w.summary(claims.filter((claim) => claim.status === "verified").length, claims.length) : w.hint}>
+    <Section className={className} level={3} title={w.title} description={claims.length > 0 ? w.summary(claims.filter((claim) => claim.status === "verified").length, claims.length) : w.hint}>
       {claims.length > 0 && <Segments label={w.title} value={filter} onChange={setFilter} options={[{ value: "all", label: w.all, count: claims.length }, ...order.filter((status) => claims.some((claim) => claim.status === status)).map((status) => ({ value: status, label: w.states[status], count: claims.filter((claim) => claim.status === status).length }))]} />}
       {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       {claims.length === 0 ? <Empty art={<Icon name="shieldCheck" size="xl" />} title={w.empty} /> : (

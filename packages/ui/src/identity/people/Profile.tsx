@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { useRef, type ReactNode } from "react";
 import type { LinkedMethod, LinkedMethodHandlers, Profile, ProfileHandlers } from "../core/types.ts";
 import { useAccessWords } from "../settings.tsx";
@@ -7,14 +8,14 @@ import { Avatar, Button, Icon, InlineEdit, Menu, Timestamp, renderIcon, useConfi
 import "../styles/base.css";
 import "../styles/people.css";
 
-export interface ProfileCardProps extends ProfileHandlers {
+export interface ProfileCardProps extends ProfileHandlers, RootProps<HTMLElement> {
   profile: Profile;
   /** 放在下面的内容，例如套餐。 */
   children?: ReactNode;
 }
 
 /** 自己的名片：名字、头像。换头像时把文件交给宿主，裁切与上传都不在这里做。 */
-export function ProfileCard({ profile, children, ...acts }: ProfileCardProps) {
+export function ProfileCard({ profile, children, className, style, ref, ...acts }: ProfileCardProps) {
   const w = useAccessWords().profile, report = useReport<ProfileHandlers>(acts), file = useRef<HTMLInputElement>(null), { managed } = profile;
   const names = !managed && report.takes("onRename"), pictures = !managed && report.takes("onPictureChange");
   const choose = () => file.current?.click();
@@ -22,7 +23,7 @@ export function ProfileCard({ profile, children, ...acts }: ProfileCardProps) {
     <Avatar name={profile.name} src={profile.picture} size="xl" decorative />{pictures && <span><Icon name="edit" size="sm" /></span>}
   </button>;
   return (
-    <Panel aria-label={w.title}>
+    <Panel className={className} style={style} ref={ref} aria-label={w.title}>
       <div className="du-identity-hero">
         {profile.picture && pictures ? <Menu label={w.changePicture} trigger={picture} entries={[
           { id: "choose", label: w.choosePicture, icon: <Icon name="image" />, onSelect: choose },
@@ -44,18 +45,18 @@ export function ProfileCard({ profile, children, ...acts }: ProfileCardProps) {
   );
 }
 
-export interface LinkedMethodsProps extends LinkedMethodHandlers {
+export interface LinkedMethodsProps extends LinkedMethodHandlers, RootProps<HTMLElement> {
   methods: readonly LinkedMethod[];
   /** 还能添上哪些，例如通行密钥。 */
   options?: readonly { id: string; title: string; description?: string; icon?: IconName; unavailable?: string }[];
 }
 
 /** 能用哪些办法登录自己这个身份。最后一种移不掉，否则就再也进不来了。 */
-export function LinkedMethods({ methods, options = [], ...acts }: LinkedMethodsProps) {
+export function LinkedMethods({ methods, options = [], className, style, ref, ...acts }: LinkedMethodsProps) {
   const w = useAccessWords().profile, report = useReport<LinkedMethodHandlers>(acts), [ask, question] = useConfirm();
   const entries: MenuEntry[] = options.map((one) => ({ id: one.id, label: one.title, description: one.unavailable ?? one.description, icon: <Icon name={one.icon ?? "key"} />, disabled: !!one.unavailable, onSelect: () => report.send("onAdd", [one.id], "link") }));
   return (
-    <Panel title={w.methods} description={w.methodsDetail} actions={entries.length > 0 && report.takes("onAdd") && <Menu label={w.addMethod} align="end" entries={entries} trigger={<Button size="sm" icon="plus" busy={report.busy("link")}>{w.addMethod}</Button>} />}>
+    <Panel className={className} style={style} ref={ref} title={w.methods} description={w.methodsDetail} actions={entries.length > 0 && report.takes("onAdd") && <Menu label={w.addMethod} align="end" entries={entries} trigger={<Button size="sm" icon="plus" busy={report.busy("link")}>{w.addMethod}</Button>} />}>
       <Trouble of={report} at="link" />
       <ul className="du-identity-list">
         {methods.map((one) => (
@@ -86,17 +87,17 @@ export interface GraveAct {
   tone?: "danger" | "neutral";
 }
 
-export interface DangerZoneProps {
+export interface DangerZoneProps extends RootProps<HTMLElement> {
   title?: string;
   items: readonly GraveAct[];
   onAction: (id: string) => unknown;
 }
 
 /** 退出所有设备、删除账户这类重的事放在一处，都要再问一次。做什么由宿主列。 */
-export function DangerZone({ title, items, onAction }: DangerZoneProps) {
+export function DangerZone({ title, items, onAction, className, style, ref }: DangerZoneProps) {
   const w = useAccessWords().profile, report = useReport({ onAction }), [ask, question] = useConfirm();
   return (
-    <Panel title={title ?? w.danger}>
+    <Panel className={className} style={style} ref={ref} title={title ?? w.danger}>
       <ul className="du-identity-list">
         {items.map((one) => (
           <Item key={one.id} title={<span>{one.title}</span>} description={[one.description]} below={<Trouble of={report} at={one.id} />}

@@ -8,7 +8,7 @@ import { toneIcon } from "../foundation/feedback.tsx";
 import { useRoving } from "../foundation/hooks.ts";
 import { Icon, renderIcon } from "../foundation/icon.tsx";
 import { StatusDot } from "../foundation/status.tsx";
-import { cx, length } from "../foundation/utils.ts";
+import { cx, length, type RootProps } from "../foundation/utils.ts";
 import { DisplayBoundary } from "./Boundary.tsx";
 import { displaysIn } from "./core.ts";
 import { useGiven, useHost } from "./host.tsx";
@@ -165,7 +165,7 @@ export function DisplayTabs({ displays, label, value, defaultValue, onChange: on
 
 /* ---------- 一行小牌子 ---------- */
 
-export interface DisplayStripProps {
+export interface DisplayStripProps extends Pick<RootProps, "className" | "style"> {
   displays: readonly Display[];
   label?: string;
   /** 点开的是哪一个。 */
@@ -173,7 +173,6 @@ export interface DisplayStripProps {
   onOpenChange?: (id: string | null) => void;
   side?: Side;
   extras?: DisplayListProps["extras"];
-  className?: string;
 }
 
 function Summary({ display }: { display: Display }) {
@@ -192,7 +191,7 @@ function Summary({ display }: { display: Display }) {
 }
 
 /** 只露一行，放在输入框上方或状态栏里。点开看全部，关上就回到这一行。 */
-export function DisplayStrip({ displays, label, open: given, onOpenChange, side = "top", extras, className }: DisplayStripProps) {
+export function DisplayStrip({ displays, label, open: given, onOpenChange, side = "top", extras, className, style }: DisplayStripProps) {
   const { words } = useHost();
   const shown = displays.filter((display) => display.state !== "withdrawn");
   const { root, watch } = useNeighbour(shown, ".du-displays-chip");
@@ -202,7 +201,7 @@ export function DisplayStrip({ displays, label, open: given, onOpenChange, side 
   const set = (id: string | null) => { setOwn(id); onOpenChange?.(id); };
   if (shown.length === 0) return null;
   return (
-    <div ref={root} role="group" aria-label={label ?? words.panels} className={cx("du-displays-strip", className)} onKeyDown={move}>
+    <div style={style} ref={root} role="group" aria-label={label ?? words.panels} className={cx("du-displays-strip", className)} onKeyDown={move}>
       {shown.map((display) => (
         <span key={display.id} className="du-displays-chip-place" {...watch(display.id)}>
           <DisplayBoundary inline title={words.panelThrew(display.id)} resetOn={[display]}>

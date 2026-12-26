@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type HTMLAttributes,
 import { IconButton, TextButton } from "../../foundation/button.tsx";
 import { Icon } from "../../foundation/icon.tsx";
 import { useRoving } from "../../foundation/hooks.ts";
-import { cx, isComposing } from "../../foundation/utils.ts";
+import { cx, isComposing, type RootProps } from "../../foundation/utils.ts";
 import { indexElement, LEAF, leafMap, rangeOf } from "../core/anchor.ts";
 import type { TextIndex } from "../core/anchor.ts";
 import { paint, reveal } from "../core/dom.ts";
@@ -117,7 +117,7 @@ export function useFind(root: RefObject<HTMLElement | null>, { version, enabled 
   }), [query, setQuery, options, setOptions, found, go]);
 }
 
-export interface FindBarProps extends HTMLAttributes<HTMLDivElement> {
+export interface FindBarProps extends HTMLAttributes<HTMLDivElement>, Pick<RootProps, "ref"> {
   find: FindState;
   onClose?: () => void;
   /** 打开时直接能打字，已有的字全选。 */
@@ -128,7 +128,7 @@ export interface FindBarProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 /** 查找栏。回车下一处，Shift 加回车上一处，Escape 关掉。 */
-export function FindBar({ find, onClose, autoFocus = true, list, onListChange, className, ...rest }: FindBarProps) {
+export function FindBar({ find, onClose, autoFocus = true, list, onListChange, className, ref, ...rest }: FindBarProps) {
   const words = useDocumentWords();
   const common = useWords();
   const input = useRef<HTMLInputElement>(null);
@@ -136,7 +136,7 @@ export function FindBar({ find, onClose, autoFocus = true, list, onListChange, c
   const total = find.matches.length;
   const asked = find.query.trim() !== "";
   return (
-    <div role="search" aria-label={words.find} {...rest} className={cx("du-documents-find", className)} data-none={(asked && total === 0) || undefined}>
+    <div ref={ref} role="search" aria-label={words.find} {...rest} className={cx("du-documents-find", className)} data-none={(asked && total === 0) || undefined}>
       <div className="du-documents-find-field">
         <Icon name="search" size="md" />
         <input ref={input} value={find.query} placeholder={words.findPlaceholder} aria-label={words.findPlaceholder} spellCheck={false} autoComplete="off" enterKeyHint="search"

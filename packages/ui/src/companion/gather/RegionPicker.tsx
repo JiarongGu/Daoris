@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import {
   Button, clamp, cx, InlineMessage, isComposing, largestCrop, moveCrop, place, resizeCrop, Segmented, useActing, useControlled, useDrag, useSize, type CropHandle,
@@ -7,7 +8,7 @@ import type { CaptureTarget, Handled, Point, Rect, RegionMode, RegionPick, Size 
 import { useCompanionWords } from "../words.tsx";
 import "./region.css";
 
-export interface RegionPickerProps {
+export interface RegionPickerProps extends RootProps {
   /** 整个桌面有多大，像素。结果里的位置都按它算，与这里画多大无关。 */
   desktop: Size;
   /** 定格下来的桌面画面。宿主把透明窗口盖在桌面上时不用给。 */
@@ -33,8 +34,6 @@ export interface RegionPickerProps {
   /** 用这一块。真正的截图由宿主去做。 */
   onSelect: (pick: RegionPick) => Handled;
   onCancel?: () => void;
-  className?: string;
-  style?: CSSProperties;
 }
 
 const every: readonly RegionMode[] = ["region", "window", "screen"];
@@ -48,7 +47,7 @@ const nothing: readonly CaptureTarget[] = [];
 /** 截屏时选范围：拖出一块，点一个窗口，或者整块屏幕。键盘能做完全部步骤。 */
 export function RegionPicker({
   desktop, src, backdrop, targets = nothing, modes = every, mode, defaultMode, onModeChange, value, defaultValue = null, onChange,
-  confirm = "review", least = 8, tools, onSelect, onCancel, className, style,
+  confirm = "review", least = 8, tools, onSelect, onCancel, className, style, ref,
 }: RegionPickerProps) {
   const words = useCompanionWords();
   const hint = useId();
@@ -169,7 +168,7 @@ export function RegionPicker({
   const said = rect ? [target?.title, size, !target && source && words.region.from(source)].filter(Boolean).join("，") : "";
   const lens = src && now === "region" && at && (dragging || !rect) ? at : null;
   return (
-    <div className={cx("du-companion-region", className)} style={style} onKeyDown={keys}>
+    <div ref={ref} className={cx("du-companion-region", className)} style={style} onKeyDown={keys}>
       <div ref={stage.ref} tabIndex={0} role="application" aria-label={words.region.stage} aria-describedby={hint} aria-busy={acting.busy ? true : undefined}
         className="du-companion-region-stage" data-mode={now} data-dragging={dragging || undefined} style={{ aspectRatio: `${desktop.width} / ${desktop.height}` }}
         {...drag}

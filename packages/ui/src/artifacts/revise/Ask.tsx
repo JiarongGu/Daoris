@@ -1,3 +1,5 @@
+import { useMergedRef } from "../../foundation/hooks.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Area as TextBox } from "../../foundation/input.tsx";
 import { Composer, ComposerBar, ComposerBox, ComposerEditor, ComposerFoot, ComposerShelf } from "../../prompt/composer/Composer.tsx";
@@ -17,11 +19,11 @@ import "./ask.css";
 const targetIcons = { text: "text", element: "target", area: "expand", slide: "monitor", lines: "code" } as const;
 
 /** 一块选中的内容，做成一枚小标签。 */
-export function TargetChip({ target, onRemove, onReveal }: { target: ContentTarget; onRemove?: (() => void) | undefined; onReveal?: (() => void) | undefined }) {
+export function TargetChip({ target, onRemove, onReveal, className, style, ref }: { target: ContentTarget; onRemove?: (() => void) | undefined; onReveal?: (() => void) | undefined } & RootProps<HTMLSpanElement>) {
   const t = useArtifactWords();
   const inner = <><Icon name={targetIcons[target.kind]} size="sm" /><span>{target.label}</span>{target.text && target.text !== target.label && <q>{target.text}</q>}</>;
   return (
-    <span className="du-artifacts-target">
+    <span style={style} ref={ref} className={cx("du-artifacts-target", className)}>
       {onReveal ? <button type="button" title={target.locator ?? target.text} onClick={onReveal}>{inner}</button> : <span title={target.locator ?? target.text}>{inner}</span>}
       {onRemove && <IconButton icon="close" label={t.ask.removeTarget(target.label)} size="xs" hint={false} onClick={onRemove} />}
     </span>
@@ -147,7 +149,7 @@ export function RevisionComposer({ targets = [], onRemoveTarget, onRevealTarget,
 
 const queueOnly = ["queue"] as const;
 
-export interface RevisionListProps {
+export interface RevisionListProps extends Pick<RootProps, "className" | "style"> {
   revisions: readonly Revision[];
   onCancel?: ((revision: Revision) => unknown) | undefined;
   onRetry?: ((revision: Revision) => unknown) | undefined;
@@ -155,18 +157,17 @@ export interface RevisionListProps {
   onUndo?: ((revision: Revision) => unknown) | undefined;
   onOpenVersion?: ((versionId: string) => void) | undefined;
   onRevealTarget?: ((target: ContentTarget) => void) | undefined;
-  className?: string | undefined;
 }
 
 const revisionIcons = { queued: "clock", working: "sparkle", done: "check", failed: "alert", cancelled: "ban" } as const;
 
 /** 修改请求的来去：排队、正在改、改好了、没改成。 */
-export function RevisionList({ revisions, onCancel, onRetry, onUndo, onOpenVersion, onRevealTarget, className }: RevisionListProps) {
+export function RevisionList({ revisions, onCancel, onRetry, onUndo, onOpenVersion, onRevealTarget, className, style }: RevisionListProps) {
   const t = useArtifactWords();
   const act = useAct((work: () => unknown) => work());
-  if (revisions.length === 0) return <p className="du-artifacts-quiet">{t.revision.none}</p>;
+  if (revisions.length === 0) return <p style={style} className="du-artifacts-quiet">{t.revision.none}</p>;
   return (
-    <ol className={cx("du-artifacts-revisions", className)} aria-live="polite">
+    <ol style={style} className={cx("du-artifacts-revisions", className)} aria-live="polite">
       {act.error && <li role="alert" className="du-artifacts-revisions-problem">{act.error}</li>}
       {revisions.map((revision) => (
         <li key={revision.id} data-status={revision.status}>
@@ -190,7 +191,7 @@ export function RevisionList({ revisions, onCancel, onRetry, onUndo, onOpenVersi
   );
 }
 
-export interface RegionPickerProps {
+export interface RegionPickerProps extends RootProps {
   /** 打开时盖在内容上，光标变成十字。 */
   active: boolean;
   onSelect: (area: Area) => void;
@@ -200,9 +201,10 @@ export interface RegionPickerProps {
 const middle: Area = { x: 0.35, y: 0.35, width: 0.3, height: 0.3 };
 
 /** 在画面上框一块。鼠标拖；键盘按回车先放一个框，方向键挪，Shift 加方向键改大小，再按回车选定。 */
-export function RegionPicker({ active, onSelect, onCancel }: RegionPickerProps) {
+export function RegionPicker({ active, onSelect, onCancel, className, style, ref }: RegionPickerProps) {
   const t = useArtifactWords();
   const box = useRef<HTMLDivElement>(null);
+  const outer = useMergedRef(box, ref);
   const from = useRef<{ x: number; y: number }>(undefined);
   const [area, setArea] = useState<Area>();
   useEffect(() => { if (active) box.current?.focus({ preventScroll: true }); else setArea(undefined); }, [active]);
@@ -210,7 +212,7 @@ export function RegionPicker({ active, onSelect, onCancel }: RegionPickerProps) 
   const measure = (event: { clientX: number; clientY: number }) =>
     from.current && box.current ? areaBetween(box.current.getBoundingClientRect(), from.current, { x: event.clientX, y: event.clientY }) : undefined;
   return (
-    <div ref={box} role="application" tabIndex={0} aria-label={t.ask.region} className="du-artifacts-region"
+    <div style={style} ref={outer} role="application" tabIndex={0} aria-label={t.ask.region} className={cx("du-artifacts-region", className)}
       onPointerDown={(event) => { if (event.button !== 0) return; event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); event.currentTarget.focus(); from.current = { x: event.clientX, y: event.clientY }; setArea(undefined); }}
       onPointerMove={(event) => { const next = measure(event); if (next) setArea(next); }}
       onPointerUp={(event) => {

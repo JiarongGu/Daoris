@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { startOfDay, toTime, type Moment } from "../../foundation/format.ts";
 import { useNow } from "../../foundation/hooks.ts";
-import { cx, type Tone } from "../../foundation/utils.ts";
+import { cx, type Tone, type RootProps } from "../../foundation/utils.ts";
 import { useChartWidth } from "../chart/frame.tsx";
 import { formatDate, formatDuration } from "../core/format.ts";
 import { toneColor } from "../core/palette.ts";
@@ -18,12 +18,11 @@ export interface UpcomingItem {
   tone?: Tone;
 }
 
-export interface UpcomingTimelineProps {
+export interface UpcomingTimelineProps extends Pick<RootProps, "className" | "style"> {
   label: string;
   items: readonly UpcomingItem[];
   /** 停住的钟，用于截图和测试。不给就跟着本机的钟走。 */
   now?: Moment;
-  className?: string;
 }
 
 const pin = 20;
@@ -39,7 +38,7 @@ function stack(places: readonly number[]): number[] {
 }
 
 /** 接下来会发生的几件事：轴上看远近，下面逐条写明是什么、还有多久。过了时刻的自己退出。窄处只留下面的单子。 */
-export function UpcomingTimeline({ label, items, now: held, className }: UpcomingTimelineProps) {
+export function UpcomingTimeline({ label, items, now: held, className, style }: UpcomingTimelineProps) {
   const w = useDataWords();
   const [width, ref] = useChartWidth();
   const [near, point] = useState<string | null>(null);
@@ -54,7 +53,7 @@ export function UpcomingTimeline({ label, items, now: held, className }: Upcomin
   const { ticks, step } = timeTicks(now, end, Math.max(1, Math.floor(room / 84)));
   const tickText = (tick: number) => formatDate(tick, step >= 86_400_000 || startOfDay(tick) === tick ? "day" : "time", w.locale);
   const lit = (key: string) => ({ "data-near": near === key || undefined, onPointerEnter: () => point(key), onPointerLeave: () => point(null) });
-  return <div ref={ref} className={cx("du-data-upcoming", className)}>
+  return <div style={style} ref={ref} className={cx("du-data-upcoming", className)}>
     {width >= 340 && <div className="du-data-upcoming-axis" aria-hidden="true">
       <div className="du-data-upcoming-pins" style={{ height: deep * pin + 6 }}>
         {coming.map((item, index) => <i key={item.key} data-near={near === item.key || undefined} style={{ left: xs.to(item.time) + pin / 2, height: levels[index]! * pin + 6 }} />)}

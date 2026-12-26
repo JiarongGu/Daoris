@@ -1,4 +1,6 @@
 // 额度用了多少、哪一刻重置、用完了怎么办；还有这台电脑忙不忙、最多同时跑几件。
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import type { ReactNode } from "react";
 import { formatShare } from "../../foundation/format.ts";
 import { MeterTrack } from "../../foundation/meter.tsx";
@@ -41,17 +43,17 @@ export function useLimitLines(windows: readonly LimitWindow[]): LimitLine[] {
   });
 }
 
-export interface LimitMeterProps {
+export interface LimitMeterProps extends RootProps {
   window: LimitWindow;
 }
 
 /** 一个额度窗口。竖线是时间走到的位置：填充超过它，就是用得比时间快。过了重置时刻，最后的读数留着，只是不再当作现在的。 */
-export function LimitMeter({ window }: LimitMeterProps) {
+export function LimitMeter({ window, className, style, ref }: LimitMeterProps) {
   const settings = useOperationsSettings(), { words, zone, locale } = settings, w = words.limits, now = useClock();
   const { level, over, reset, value, state, stale } = describe(window, now, settings), pace = over ? undefined : window.elapsed;
   const passed = pace !== undefined && w.elapsed(formatShare(pace, locale)), out = over || level === "spent" ? undefined : moment(window.runsOutAt);
   return (
-    <div className="du-operations du-operations-limit" data-level={level}>
+    <div style={style} ref={ref} className={cx("du-operations du-operations-limit", className)} data-level={level}>
       <div className="du-operations-limit-line">
         <span>{window.label}{window.scope && <small>{window.scope}</small>}{state && <small className="du-operations-limit-state">{state}</small>}</span>
         <strong data-quiet={over || !isRead(window) || undefined}>{value}</strong>
@@ -77,11 +79,11 @@ export interface AccountHandlers {
   onUsing?: (account: string) => void;
 }
 
-export function AccountCard({ account, onRefresh, onSignIn, onExtra, onUsing }: { account: AccountData } & AccountHandlers) {
+export function AccountCard({ account, onRefresh, onSignIn, onExtra, onUsing, className, style, ref }: { account: AccountData } & AccountHandlers & RootProps<HTMLElement>) {
   const words = useWords(), w = words.limits, act = useAct(), now = useClock(), level = accountLevel(account, now), free = freeAt(account, now);
   const out = account.state === "signed-out";
   return (
-    <section className="du-operations du-operations-account" data-level={level} aria-label={account.maker}>
+    <section style={style} ref={ref} className={cx("du-operations du-operations-account", className)} data-level={level} aria-label={account.maker}>
       <header>
         <span><strong>{account.maker}</strong>{account.plan && <small>{account.plan}</small>}</span>
         {level === "spent" && <Badge tone="danger">{free !== undefined ? <Countdown to={free} prefix={w.freeIn} /> : w.spent}</Badge>}
@@ -109,17 +111,17 @@ export function AccountCard({ account, onRefresh, onSignIn, onExtra, onUsing }: 
   );
 }
 
-export interface LimitBoardProps extends AccountHandlers {
+export interface LimitBoardProps extends AccountHandlers, RootProps<HTMLElement> {
   /** 照给的次序排。 */
   accounts: readonly AccountData[];
   actions?: ReactNode;
 }
 
-export function LimitBoard({ accounts, actions, ...on }: LimitBoardProps) {
+export function LimitBoard({ accounts, actions, className, style, ref, ...on }: LimitBoardProps) {
   const words = useWords(), w = words.limits, now = useClock();
   const free = accounts.filter((one) => ["clear", "close"].includes(accountLevel(one, now))).length;
   return (
-    <Card title={w.title} icon="bolt" description={accounts.length ? w.free(free, accounts.length) : undefined} actions={actions}>
+    <Card className={className} style={style} ref={ref} title={w.title} icon="bolt" description={accounts.length ? w.free(free, accounts.length) : undefined} actions={actions}>
       {!accounts.length ? <Empty art={<Icon name="bolt" size="xl" />} title={w.none} description={w.noneDetail} /> : <div className="du-operations-accounts">{accounts.map((one) => <AccountCard key={one.id} account={one} {...on} />)}</div>}
     </Card>
   );
@@ -134,7 +136,7 @@ export interface LimitChoice {
   disabled?: string;
 }
 
-export interface LimitNoticeProps {
+export interface LimitNoticeProps extends RootProps<HTMLElement> {
   account: AccountData;
   /** 正被它拦住的是什么。 */
   subject?: string;
@@ -145,13 +147,13 @@ export interface LimitNoticeProps {
 }
 
 /** 快用完或已经用完时出现。把什么时候恢复和能怎么办放在一起。 */
-export function LimitNotice({ account, subject, choices, onSelect, onClose }: LimitNoticeProps) {
+export function LimitNotice({ account, subject, choices, onSelect, onClose, className, style, ref }: LimitNoticeProps) {
   const { words, zone, locale } = useOperationsSettings(), w = words.limits, act = useAct(), now = useClock();
   const level = accountLevel(account, now), free = freeAt(account, now), window = tightest(account, now);
   if (level !== "spent" && level !== "close") return null;
   const spent = level === "spent";
   return (
-    <section className="du-operations du-operations-limited" data-tone={spent ? "danger" : "warning"} role={spent ? "alert" : "status"}>
+    <section style={style} ref={ref} className={cx("du-operations du-operations-limited", className)} data-tone={spent ? "danger" : "warning"} role={spent ? "alert" : "status"}>
       <header>
         <Icon name="bolt" size="md" />
         <div>
@@ -185,7 +187,7 @@ export interface ResourceData {
   icon?: IconName;
 }
 
-export interface ResourcePanelProps {
+export interface ResourcePanelProps extends RootProps<HTMLElement> {
   /** 处理器、内存、磁盘，或者别的机器上的同样几项。 */
   resources?: readonly ResourceData[];
   /** 同时能跑几件。 */
@@ -196,10 +198,10 @@ export interface ResourcePanelProps {
 }
 
 /** 机器和名额。名额用格子画，一眼看得出还能再开几件。 */
-export function ResourcePanel({ resources = [], slots, onSlots, title, readAt }: ResourcePanelProps) {
+export function ResourcePanel({ resources = [], slots, onSlots, title, readAt, className, style, ref }: ResourcePanelProps) {
   const { words, locale } = useOperationsSettings(), w = words.limits, act = useAct();
   return (
-    <Card title={title ?? w.machine} icon="cpu" actions={readAt !== undefined && <small className="du-operations-quiet"><When at={readAt} /></small>}>
+    <Card className={className} style={style} ref={ref} title={title ?? w.machine} icon="cpu" actions={readAt !== undefined && <small className="du-operations-quiet"><When at={readAt} /></small>}>
       <div className="du-operations-stack">
         {slots && (
           <div className="du-operations-slots">

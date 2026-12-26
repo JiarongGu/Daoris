@@ -3,7 +3,7 @@ import { announce } from "../../foundation/announce.ts";
 import { IconButton } from "../../foundation/button.tsx";
 import type { IconSource } from "../../foundation/icon.tsx";
 import { useLatest, useRoving } from "../../foundation/hooks.ts";
-import { commandKey, cx, writeClipboard } from "../../foundation/utils.ts";
+import { commandKey, cx, writeClipboard, type RootProps } from "../../foundation/utils.ts";
 import { useWords } from "../../foundation/words.tsx";
 import { describeRange, indexElement, rangeOf, resolveAnchor } from "../core/anchor.ts";
 import type { TextAnchor } from "../core/anchor.ts";
@@ -174,17 +174,17 @@ export function SelectionToolbar({ root, enabled = true, onHighlight, onComment,
   );
 }
 
-export interface HighlightSwatchesProps {
+export interface HighlightSwatchesProps extends RootProps<HTMLSpanElement> {
   value?: HighlightTone | undefined;
   onChange: (tone: HighlightTone) => void;
 }
 
 /** 换划线的颜色。 */
-export function HighlightSwatches({ value, onChange }: HighlightSwatchesProps) {
+export function HighlightSwatches({ value, onChange, className, style, ref }: HighlightSwatchesProps) {
   const words = useDocumentWords();
   const roving = useRoving({ selector: "button", onMove: (element) => element.click() });
   return (
-    <span className="du-documents-swatches" role="radiogroup" aria-label={words.highlight} onKeyDown={roving}>
+    <span style={style} ref={ref} className={cx("du-documents-swatches", className)} role="radiogroup" aria-label={words.highlight} onKeyDown={roving}>
       {highlightTones.map((tone, at) => (
         <button key={tone} type="button" role="radio" aria-checked={tone === value} className="du-documents-swatch" data-tone={tone} tabIndex={tone === value || (value === undefined && at === 0) ? 0 : -1} title={words.tones[tone]} aria-label={words.tones[tone]} onClick={() => onChange(tone)} />
       ))}

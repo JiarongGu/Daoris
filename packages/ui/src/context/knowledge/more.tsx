@@ -3,10 +3,10 @@ import { Empty } from "../../foundation/empty.tsx";
 import { Badge } from "../../foundation/status.tsx";
 import { Button } from "../../foundation/button.tsx";
 import { Icon } from "../../foundation/icon.tsx";
-import { cx, type Tone, isComposing } from "../../foundation/utils.ts";
+import { cx, type Tone, isComposing, type RootProps } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
 import { compactNumber, matches, percent } from "../core/text.ts";
-import type { Awaitable, Hue, Origin, RootProps } from "../core/types.ts";
+import type { Awaitable, Hue, Origin } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { hueStyle, Load, Meta, originIcon, Section } from "../parts/basics.tsx";
 import { kindIcon } from "./library.tsx";
@@ -35,7 +35,7 @@ export interface KnowledgeCapacityProps extends RootProps {
 }
 
 /** 知识放了多少，以及因此会怎么用：全文带上，还是先查找。 */
-export function KnowledgeCapacity({ used, inlineLimit, storeLimit, groups = [], className, id }: KnowledgeCapacityProps) {
+export function KnowledgeCapacity({ used, inlineLimit, storeLimit, groups = [], className, style, ref }: KnowledgeCapacityProps) {
   const { capacity: w } = useContextWords();
   const searching = used > inlineLimit;
   const limit = searching ? storeLimit ?? used : inlineLimit;
@@ -44,7 +44,7 @@ export function KnowledgeCapacity({ used, inlineLimit, storeLimit, groups = [], 
   const tone: Tone = full ? "danger" : near ? "warning" : "accent";
   const shares = groups.length > 0 ? groups : [{ id: "all", label: w.title, tokens: used, hue: undefined }];
   return (
-    <div id={id} className={cx("du-context", "du-context-capacity", className)} data-tone={tone}>
+    <div style={style} ref={ref} className={cx("du-context", "du-context-capacity", className)} data-tone={tone}>
       <div className="du-context-row du-context-between du-context-small">
         <span className="du-context-strong">{w.title}</span>
         <span className="du-context-num du-context-faint">{w.used(compactNumber(used), compactNumber(limit))}（{percent(used, limit)}）</span>
@@ -105,13 +105,13 @@ export interface KnowledgeDetailProps extends RootProps {
 }
 
 /** 一份资料：智能体实际读到了什么，用在了哪里。读漏了在这里就能看出来。 */
-export function KnowledgeDetail({ item, details, loading, error, onRetry, onBack, onUseChange, onOpenSource, onOpenUse, onEdit, className, id }: KnowledgeDetailProps) {
+export function KnowledgeDetail({ item, details, loading, error, onRetry, onBack, onUseChange, onOpenSource, onOpenUse, onEdit, className, style, ref }: KnowledgeDetailProps) {
   const { knowledge: w, common } = useContextWords();
   const [query, setQuery] = useState("");
   const task = useTask();
   const shown = useMemo(() => details?.passages.filter((each) => matches(query, each.text)) ?? [], [details, query]);
   return (
-    <div id={id} className={cx("du-context", "du-context-stack", "du-context-section", className)}>
+    <div style={style} ref={ref} className={cx("du-context", "du-context-stack", "du-context-section", className)}>
       {onBack && <div><Button size="sm" variant="ghost" icon="arrowLeft" onClick={onBack}>{w.back}</Button></div>}
       <header className="du-context-row du-context-wrap">
         <Icon name={kindIcon[item.kind]} size="xl" className="du-context-faint" />
@@ -170,7 +170,7 @@ export interface KnowledgeProbeProps extends RootProps {
 }
 
 /** 查找试验：一个问题会取到哪几段，差一点没取到的又是哪几段。回答漏了资料时先来这里看。 */
-export function KnowledgeProbe({ onSearch, onOpen, onAlways, examples = [], className, id }: KnowledgeProbeProps) {
+export function KnowledgeProbe({ onSearch, onOpen, onAlways, examples = [], className,  }: KnowledgeProbeProps) {
   const { probe: w, knowledge } = useContextWords();
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<{ query: string; passages: readonly KnowledgePassage[]; took: number }>();
@@ -186,7 +186,7 @@ export function KnowledgeProbe({ onSearch, onOpen, onAlways, examples = [], clas
   };
   const cut = found?.passages.findIndex((each) => each.taken === false) ?? -1;
   return (
-    <Section id={id} className={className} level={3} title={w.title} description={w.hint}>
+    <Section className={className} level={3} title={w.title} description={w.hint}>
       <div className="du-context-toolbar"><SearchField label={w.label} value={query} onChange={setQuery} onKeyDown={(event) => { if (event.key === "Enter" && !isComposing(event)) { event.preventDefault(); run(query); } }} loading={task.pending} /><Button busy={task.pending} disabled={!query.trim()} onClick={() => run(query)}>{w.run}</Button></div>
       {!found && examples.length > 0 && <div className="du-context-actions">{examples.map((each) => <Button key={each} size="xs" variant="soft" onClick={() => run(each)}>{each}</Button>)}</div>}
       {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}

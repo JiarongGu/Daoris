@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { createContext, useContext, useId, useMemo } from "react";
 import type { ReactNode } from "react";
 import { Spinner } from "../../foundation/spinner.tsx";
@@ -100,7 +101,7 @@ export function FieldInside({ children }: { children: ReactNode }) {
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
-export interface FieldProps {
+export interface FieldProps extends RootProps {
   label?: ReactNode;
   /** 标签下面的一句说明：填之前要知道的 */
   description?: ReactNode;
@@ -123,7 +124,6 @@ export interface FieldProps {
   /** 里面是一组控件（单选、复选、滑块组）：标签不再指向单个输入 */
   group?: boolean;
   id?: string;
-  className?: string;
   /** 表单里的路径，错误汇总靠它找到这里 */
   path?: string;
   /** 里面是原生输入时写成函数，把收到的几样交给它，标签和说明就接上了 */
@@ -132,7 +132,7 @@ export interface FieldProps {
 
 export function Field({
   label, description, help, error, warning, success, required, optional, disabled, readOnly, size, busy, actions,
-  layout = "stack", group, id, className, path, children,
+  layout = "stack", group, id, className, path, children, style, ref,
 }: FieldProps) {
   const base = useId();
   const words = useWords();
@@ -157,7 +157,7 @@ export function Field({
 
   const Label = group ? "div" : "label";
   return (
-    <div
+    <div style={style} ref={ref}
       className={cx("du-forms-field", layout === "row" && "is-row", state.disabled && "is-disabled", className)}
       data-size={state.size}
       data-field-path={path}
@@ -216,7 +216,7 @@ export function Field({
   );
 }
 
-export interface FieldGroupProps {
+export interface FieldGroupProps extends RootProps<HTMLElement> {
   title?: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
@@ -224,12 +224,11 @@ export interface FieldGroupProps {
   disabled?: boolean;
   /** 一行放几列；放不下时自动减少 */
   columns?: 1 | 2 | 3;
-  className?: string;
   children: ReactNode;
 }
 
 /** 表单里的一段：一个标题，几行字段。 */
-export function FieldGroup({ title, description, actions, disabled, columns = 1, className, children }: FieldGroupProps) {
+export function FieldGroup({ title, description, actions, disabled, columns = 1, className, children, style, ref }: FieldGroupProps) {
   const base = useId();
   const outer = useContext(Context);
   const state = useMemo<FieldState>(
@@ -237,7 +236,7 @@ export function FieldGroup({ title, description, actions, disabled, columns = 1,
     [outer.size, outer.disabled, outer.readOnly, disabled],
   );
   return (
-    <section
+    <section style={style} ref={ref}
       className={cx("du-forms-group", className)}
       role="group"
       aria-labelledby={title ? `${base}-t` : undefined}

@@ -2,10 +2,10 @@ import { useMemo, useState } from "react";
 import { Badge } from "../../foundation/status.tsx";
 import { Button } from "../../foundation/button.tsx";
 import { Icon } from "../../foundation/icon.tsx";
-import { cx } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import { diffSize, diffText } from "../core/diff.ts";
 import { useTask } from "../core/hooks.ts";
-import type { Awaitable, Origin, Revision, RootProps } from "../core/types.ts";
+import type { Awaitable, Origin, Revision } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Meta, originIcon } from "./basics.tsx";
 import "./parts.css";
@@ -20,10 +20,10 @@ export interface TextDiffProps extends RootProps {
 }
 
 /** 两段文字的逐词对比，汉字按字、西文按词。改动写成 ins 与 del，读屏也分得出。 */
-export function TextDiff({ before, after, className, id }: TextDiffProps) {
+export function TextDiff({ before, after, className, style, ref }: TextDiffProps) {
   const parts = useMemo(() => diffText(before, after), [before, after]);
   return (
-    <div id={id} className={cx("du-context", "du-context-diff", className)}>
+    <div style={style} ref={ref} className={cx("du-context", "du-context-diff", className)}>
       {parts.map((part, at) => part.kind === "same" ? <span key={at}>{part.text}</span> : part.kind === "added" ? <ins key={at}>{part.text}</ins> : <del key={at}>{part.text}</del>)}
     </div>
   );
@@ -38,13 +38,13 @@ export interface RevisionHistoryProps extends RootProps {
 }
 
 /** 一条内容从最初到现在的每一版：谁、什么时候、为什么改，改了哪几个字，用过它的有多少。 */
-export function RevisionHistory({ revisions, onRestore, onOpenOrigin, className, id }: RevisionHistoryProps) {
+export function RevisionHistory({ revisions, onRestore, onOpenOrigin, className, style }: RevisionHistoryProps) {
   const { history: w, common } = useContextWords();
   const [whole, setWhole] = useState(false);
   const task = useTask();
-  if (revisions.length === 0) return <p className="du-context du-context-note">{w.empty}</p>;
+  if (revisions.length === 0) return <p style={style} className="du-context du-context-note">{w.empty}</p>;
   return (
-    <div id={id} className={cx("du-context", "du-context-stack", className)}>
+    <div style={style} className={cx("du-context", "du-context-stack", className)}>
       <div className="du-context-row du-context-between du-context-wrap">
         <span className="du-context-note">{w.count(revisions.length)}</span>
         {revisions.length > 1 && <Segments label={w.view} value={whole ? "whole" : "changes"} onChange={(value) => setWhole(value === "whole")} options={[{ value: "changes", label: w.changes }, { value: "whole", label: w.whole }]} />}
@@ -96,11 +96,11 @@ export interface ProvenanceTrailProps extends RootProps {
 }
 
 /** 一条内容是怎么来的，从原话开始一步一步。每一步都能回到原处；原处没了也照实说。 */
-export function ProvenanceTrail({ steps, onOpen, className, id }: ProvenanceTrailProps) {
+export function ProvenanceTrail({ steps, onOpen, className, style }: ProvenanceTrailProps) {
   const { provenance: w, common } = useContextWords();
-  if (steps.length === 0) return <p className="du-context du-context-note">{w.empty}</p>;
+  if (steps.length === 0) return <p style={style} className="du-context du-context-note">{w.empty}</p>;
   return (
-    <ol id={id} aria-label={w.title} className={cx("du-context", "du-context-rail", "du-context-trail", className)}>
+    <ol style={style} aria-label={w.title} className={cx("du-context", "du-context-rail", "du-context-trail", className)}>
       {steps.map((step) => (
         <li key={step.id}>
           <span className="du-context-rail-dot"><Icon name={originIcon[step.kind]} size="md" /></span>

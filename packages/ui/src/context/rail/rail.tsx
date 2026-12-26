@@ -3,8 +3,7 @@ import { Children, createContext, use, useId, useLayoutEffect, useMemo, useRef, 
 import { useControlled, useLatest, useRoving } from "../../foundation/hooks.ts";
 import { Icon, renderIcon, type IconSource } from "../../foundation/icon.tsx";
 import { MeterTrack, type MeterTrackProps } from "../../foundation/meter.tsx";
-import { cx, isComposing, type Tone } from "../../foundation/utils.ts";
-import type { RootProps } from "../core/types.ts";
+import { cx, isComposing, type Tone, type RootProps } from "../../foundation/utils.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ArrangingContext, RailMenu, useArranging, type RailArrangement } from "./arrange.tsx";
 import "../parts/parts.css";
@@ -32,7 +31,7 @@ export interface ContextRailProps extends RootProps {
   children?: ReactNode;
 }
 
-export function ContextRail({ label, closed, onClosedChange, arrangement, onArrangementChange, children, className, id }: ContextRailProps) {
+export function ContextRail({ label, closed, onClosedChange, arrangement, onArrangementChange, children, className,  }: ContextRailProps) {
   const root = useRef<HTMLDivElement>(null);
   const [now, set] = useControlled<RailFolds>(closed, {}, onClosedChange);
   const turn = useLatest((section: string, fold: boolean, all: boolean) => {
@@ -44,7 +43,7 @@ export function ContextRail({ label, closed, onClosedChange, arrangement, onArra
   const { arranging, placed, foot } = useArranging(root, children, arrangement, onArrangementChange), free = onArrangementChange !== undefined;
   return (
     <Folds value={group}>
-      <div ref={root} id={id} role="group" aria-label={label} className={cx("du-context du-context-rail", className)} onKeyDown={move}>
+      <div ref={root} role="group" aria-label={label} className={cx("du-context du-context-rail", className)} onKeyDown={move}>
         <ArrangingContext value={free ? arranging : null}>{free ? placed : children}</ArrangingContext>
         {free && foot}
       </div>
@@ -52,7 +51,7 @@ export function ContextRail({ label, closed, onClosedChange, arrangement, onArra
   );
 }
 
-export interface RailSectionProps {
+export interface RailSectionProps extends RootProps<HTMLElement> {
   /** 记住收起与否时认它。 */
   id: string;
   /** 不给标题就没有可收的头，只是细线隔开的一组。 */
@@ -72,7 +71,7 @@ export interface RailSectionProps {
 }
 
 /** 一组。没有内容可说的组不要画出来，由宿主决定。 */
-export function RailSection({ id, title, count, summary, hint, startsFolded = false, needed = false, actions, children }: RailSectionProps) {
+export function RailSection({ id, title, count, summary, hint, startsFolded = false, needed = false, actions, children, className, style, ref }: RailSectionProps) {
   const rail = use(Folds), arranging = use(ArrangingContext), know = arranging?.know, [own, setOwn] = useState(startsFolded);
   const name = useId(), body = useId();
   const folded = title !== undefined && (rail ? rail.closed[id] ?? startsFolded : own);
@@ -84,7 +83,7 @@ export function RailSection({ id, title, count, summary, hint, startsFolded = fa
     if (rail) rail.turn(id, !folded, event.altKey); else setOwn(!folded);
   };
   return (
-    <section data-rail-section={title === undefined ? undefined : id} data-drag={arranging?.mark(id)} hidden={away} aria-labelledby={title === undefined ? undefined : name} className={cx(!rail && "du-context", "du-context-rail-section")}>
+    <section style={style} ref={ref} data-rail-section={title === undefined ? undefined : id} data-drag={arranging?.mark(id)} hidden={away} aria-labelledby={title === undefined ? undefined : name} className={cx(!rail && "du-context", "du-context-rail-section", className)}>
       {title !== undefined && (
         <header className="du-context-rail-head">
           <h2>
@@ -119,8 +118,8 @@ export interface RailRowsProps {
 export interface RailFact { id: string; label: string; value: ReactNode; /** 放在末尾的按钮，例如复制，用小号的 `IconButton`。 */ action?: ReactNode }
 
 /** 一组下面的几项事实，写全，可以选中：完整路径、怎样处理文件。单行里放不下、又不必一直看见的放这里。 */
-export function RailFacts({ facts }: { facts: readonly RailFact[] }) {
-  return <dl className="du-context-rail-facts">{facts.map(({ id, label, value, action }) => <div key={id}><dt>{label}</dt><dd>{value}</dd>{action}</div>)}</dl>;
+export function RailFacts({ facts, className, style, ref }: { facts: readonly RailFact[] } & RootProps<HTMLDListElement>) {
+  return <dl style={style} ref={ref} className={cx("du-context-rail-facts", className)}>{facts.map(({ id, label, value, action }) => <div key={id}><dt>{label}</dt><dd>{value}</dd>{action}</div>)}</dl>;
 }
 
 /** 一列行。没放出来的仍在页面里，只是藏着。 */
@@ -142,7 +141,7 @@ export function RailRows({ children, most, more, ordered }: RailRowsProps) {
   );
 }
 
-export interface RailRowProps {
+export interface RailRowProps extends RootProps<HTMLLIElement> {
   icon?: IconSource;
   /** 代替图标，例如智能体的头像。20 像素见方。 */
   mark?: ReactNode;
@@ -179,7 +178,7 @@ export interface RailRowProps {
   children?: ReactNode;
 }
 
-export function RailRow({ icon, mark, label, detail, description, disclosure, figure, note, tone = "neutral", state, current, hint, meter, onOpen, command, actions, acting, children }: RailRowProps) {
+export function RailRow({ icon, mark, label, detail, description, disclosure, figure, note, tone = "neutral", state, current, hint, meter, onOpen, command, actions, acting, children, className, style, ref }: RailRowProps) {
   const acts = Children.toArray(actions).length;
   const line = <>
     {(mark || icon) && <span className="du-context-rail-mark">{mark ?? renderIcon(icon, "md")}</span>}
@@ -188,7 +187,7 @@ export function RailRow({ icon, mark, label, detail, description, disclosure, fi
     {description && <span className="du-context-rail-description">{description}</span>}
   </>;
   return (
-    <li data-state={state} data-tone={tone} data-current={current || undefined} className="du-context-rail-row">
+    <li style={style} ref={ref} data-state={state} data-tone={tone} data-current={current || undefined} className={cx("du-context-rail-row", className)}>
       <div className="du-context-rail-line" data-acts={acts || undefined} data-acting={acting || undefined} style={acts ? { "--_acts": acts } as CSSProperties : undefined}>
         {onOpen ? <button type="button" data-rail-stop="" data-command={command} aria-current={current ? "page" : undefined} title={hint} className="du-context-rail-open" onClick={onOpen}
           aria-expanded={disclosure?.open} onKeyDown={disclosure && (event => {

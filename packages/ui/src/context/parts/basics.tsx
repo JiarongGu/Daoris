@@ -6,8 +6,8 @@ import { Children, type CSSProperties, type ReactNode } from "react";
 import { Avatar, type AvatarSize } from "../../foundation/avatar.tsx";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
 import { Badge } from "../../foundation/status.tsx";
-import { cx, hueOf } from "../../foundation/utils.ts";
-import type { Actor, OriginKind, RootProps, Scope, ScopeKind } from "../core/types.ts";
+import { cx, hueOf, type RootProps } from "../../foundation/utils.ts";
+import type { Actor, OriginKind, Scope, ScopeKind } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import "./parts.css";
 
@@ -57,12 +57,12 @@ export const originIcon: Record<OriginKind, IconName> = {
   conversation: "chat", person: "person", agent: "agent", task: "checklist", file: "fileText", web: "globe", setting: "settings", decision: "flag", memory: "bookmark", import: "download", review: "shieldCheck",
 };
 
-export interface ScopeTagProps { scope: Scope; className?: string }
+export interface ScopeTagProps extends RootProps<HTMLSpanElement> { scope: Scope; }
 
 /** 这条内容管到哪里。 */
-export function ScopeTag({ scope, className }: ScopeTagProps) {
+export function ScopeTag({ scope, className, style, ref }: ScopeTagProps) {
   const { common: w } = useContextWords();
-  return <Badge icon={scopeIcon[scope.kind]} className={className} title={scope.label ? w.scope[scope.kind] : undefined}>{scope.label ?? w.scope[scope.kind]}</Badge>;
+  return <Badge ref={ref} style={style} icon={scopeIcon[scope.kind]} className={className} title={scope.label ? w.scope[scope.kind] : undefined}>{scope.label ?? w.scope[scope.kind]}</Badge>;
 }
 
 /** 一行零碎信息，中间用点隔开。空的自动略过。 */

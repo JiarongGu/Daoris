@@ -1,3 +1,5 @@
+import { useMergedRef } from "../foundation/hooks.ts";
+import type { RootProps } from "../foundation/utils.ts";
 import { Badge } from "../foundation/status.tsx";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { Icon } from "./core/icons.tsx";
@@ -191,7 +193,7 @@ export function Album({
   );
 }
 
-export interface FilmstripProps {
+export interface FilmstripProps extends RootProps {
   items: readonly PictureItem[];
   /** 当前是第几张，从 0 数起。 */
   index: number;
@@ -199,13 +201,13 @@ export interface FilmstripProps {
   label?: string;
   /** 缩略图的高，像素。默认 56。 */
   size?: number;
-  className?: string;
 }
 
 /** 一条小图，当前那张始终在视野里。 */
-export function Filmstrip({ items, index, onIndexChange, label, size = 56, className }: FilmstripProps) {
+export function Filmstrip({ items, index, onIndexChange, label, size = 56, className, style, ref }: FilmstripProps) {
   const words = useMediaWords();
   const strip = useRef<HTMLDivElement>(null);
+  const outer = useMergedRef(strip, ref);
   const started = useRef(false);
 
   useEffect(() => {
@@ -225,8 +227,8 @@ export function Filmstrip({ items, index, onIndexChange, label, size = 56, class
   };
 
   return (
-    <div ref={strip} className={cx("du-media-strip", className)} role="group" aria-label={label ?? words.filmstrip} onKeyDown={keys}
-      style={{ "--du-media-strip": `${size}px` } as CSSProperties}>
+    <div ref={outer} className={cx("du-media-strip", className)} role="group" aria-label={label ?? words.filmstrip} onKeyDown={keys}
+      style={{ "--du-media-strip": `${size}px`, ...style } as CSSProperties}>
       {items.map((item, at) => (
         <button key={item.id} type="button" aria-current={at === index ? "true" : undefined} tabIndex={at === index ? 0 : -1}
           aria-label={`${words.position(at + 1, items.length)}：${item.title ?? item.alt}`} title={item.title} onClick={() => onIndexChange(at)}

@@ -7,10 +7,10 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, t
 import { announce } from "../../foundation/announce.ts";
 import { Button, TextButton } from "../../foundation/button.tsx";
 import { Markdown } from "../../documents/article/article.tsx";
-import { useControlled, useNow } from "../../foundation/hooks.ts";
+import { useControlled, useNow, useMergedRef } from "../../foundation/hooks.ts";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
 import { Spinner } from "../../foundation/spinner.tsx";
-import { isComposing } from "../../foundation/utils.ts";
+import { isComposing, type RootProps, cx } from "../../foundation/utils.ts";
 import { ParticipantMark } from "../../conversation/parts/person.tsx";
 import { clockText, timeOf } from "../core/format.ts";
 import type { Handled, Moment, Participant, PermissionAnswer, PermissionChoice, PermissionData, QuestionAnswer, QuestionData } from "../types.ts";
@@ -21,7 +21,7 @@ import "../styles/request.css";
 
 const QUIET = 650;
 
-export interface ComposerSwitchProps {
+export interface ComposerSwitchProps extends RootProps {
   /** 有东西要决定时给，空的时候显示输入栏。 */
   request?: ReactNode;
   /** 决定的是哪一件，换了一件会重新接住焦点。 */
@@ -30,8 +30,9 @@ export interface ComposerSwitchProps {
 }
 
 /** 在输入栏与待决定的事之间换。输入栏一直挂着。 */
-export function ComposerSwitch({ request, requestKey, children }: ComposerSwitchProps) {
+export function ComposerSwitch({ request, requestKey, children, className, style, ref }: ComposerSwitchProps) {
   const root = useRef<HTMLDivElement>(null);
+  const outer = useMergedRef(root, ref);
   const composer = useRef<HTMLDivElement>(null);
   // 之前在写字，或刚才就在这里作了决定：事情办完，焦点回到输入框。
   const typed = useRef(false);
@@ -53,7 +54,7 @@ export function ComposerSwitch({ request, requestKey, children }: ComposerSwitch
     if (event.type === "focus") typed.current = true;
     else if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) typed.current = false;
   };
-  return <div ref={root} className="du-prompt-switcher" onFocus={near} onBlur={near}>{request}<div ref={composer} hidden={asking} inert={asking}>{children}</div></div>;
+  return <div style={style} ref={outer} className={cx("du-prompt-switcher", className)} onFocus={near} onBlur={near}>{request}<div ref={composer} hidden={asking} inert={asking}>{children}</div></div>;
 }
 
 function useQuiet(key: string) {
@@ -97,7 +98,7 @@ export function useChoiceKeys(key: string) {
   return (event: KeyboardEvent<HTMLElement>) => choiceKeys(event, quiet);
 }
 
-export interface RequestCardProps {
+export interface RequestCardProps extends Pick<RootProps, "className" | "style"> {
   from: Participant;
   title: string;
   /** 标题上面的小字。不写就是「某某请你决定」。 */
@@ -114,12 +115,12 @@ export interface RequestCardProps {
 }
 
 /** 等人决定的一件事：谁、什么事、还有多久。依据、选项和写回复的地方放在里面。 */
-export function RequestCard({ from, title, start, about, waiting, deadline, risky, children, ref, onKeyDown }: RequestCardProps) {
+export function RequestCard({ from, title, start, about, waiting, deadline, risky, children, ref, onKeyDown, className, style }: RequestCardProps) {
   const words = usePromptWords(), id = useId();
   const until = deadline === undefined ? undefined : timeOf(deadline);
   const now = useNow(until === undefined ? 0 : 1000);
   return (
-    <section ref={ref} data-request="" tabIndex={-1} aria-labelledby={id} className="du-prompt-request" data-risk={risky ? "high" : undefined} onKeyDown={onKeyDown}>
+    <section style={style} ref={ref} data-request="" tabIndex={-1} aria-labelledby={id} className={cx("du-prompt-request", className)} data-risk={risky ? "high" : undefined} onKeyDown={onKeyDown}>
       <header>
         <ParticipantMark who={from} size="sm" />
         <div><small>{start ?? words.request.from(from.name)}{waiting ? ` · ${words.request.waiting(waiting)}` : ""}{about && <> · {about}</>}</small><h3 id={id} data-part="title">{title}</h3></div>
@@ -131,7 +132,7 @@ export function RequestCard({ from, title, start, about, waiting, deadline, risk
   );
 }
 
-export interface RequestChoicesProps {
+export interface RequestChoicesProps extends RootProps {
   /** 这组选项答的是什么，读屏时念。 */
   label: string;
   choices: readonly { id: string; label: string; description?: string | undefined; recommended?: boolean | undefined }[];
@@ -141,9 +142,9 @@ export interface RequestChoicesProps {
 }
 
 /** 放在 RequestCard 里的一组选项，按一下就是答复。按键由卡片的 `useChoiceKeys` 接。 */
-export function RequestChoices({ label, choices, disabled, onSelect }: RequestChoicesProps) {
+export function RequestChoices({ label, choices, disabled, onSelect, className, style, ref }: RequestChoicesProps) {
   const words = usePromptWords();
-  return <div className="du-prompt-choices" role="group" aria-label={label}>
+  return <div style={style} ref={ref} className={cx("du-prompt-choices", className)} role="group" aria-label={label}>
     {choices.map((choice, i) => <Choice key={choice.id} index={i + 1} label={choice.label} description={choice.description} tag={choice.recommended ? words.request.recommended : undefined} disabled={disabled ?? false}
       onPress={() => onSelect(choice.id)} />)}
   </div>;
@@ -151,7 +152,7 @@ export function RequestChoices({ label, choices, disabled, onSelect }: RequestCh
 
 const kinds: Record<NonNullable<PermissionData["call"]>["kind"], IconName> = { read: "file", edit: "edit", create: "filePlus", delete: "trash", command: "terminal", search: "search", web: "globe", agent: "agent", tool: "tool" };
 
-export interface PermissionRequestProps {
+export interface PermissionRequestProps extends RootProps<HTMLElement> {
   permission: PermissionData;
   /** 不给就只看，没有选项。 */
   onAnswer?: ((answer: PermissionAnswer) => Handled) | undefined;
@@ -172,7 +173,7 @@ export interface PermissionRequestProps {
   overComposer?: boolean;
 }
 
-export function PermissionRequest({ permission, onAnswer, waiting, details, open: shown, onOpenChange, note: given, onNoteChange, about, answering, overComposer = true }: PermissionRequestProps) {
+export function PermissionRequest({ permission, onAnswer, waiting, details, open: shown, onOpenChange, note: given, onNoteChange, about, answering, overComposer = true, ref, className, style }: PermissionRequestProps) {
   const words = usePromptWords();
   const { from, title, reason, call, risk, warning, deadline } = permission;
   const [own, setOwn] = useState("");
@@ -190,7 +191,7 @@ export function PermissionRequest({ permission, onAnswer, waiting, details, open
   const refusal = choices.find(choice => choice.effect === "refuse");
   const target = call?.target ?? (typeof call?.input === "string" ? call.input : undefined);
   return (
-    <RequestCard from={from} title={title} about={about} waiting={waiting} deadline={deadline} risky={risk === "high"} onKeyDown={keys}>
+    <RequestCard className={className} style={style} ref={ref} from={from} title={title} about={about} waiting={waiting} deadline={deadline} risky={risk === "high"} onKeyDown={keys}>
       {reason && <p data-part="reason">{reason}</p>}
       {target && <div className="du-prompt-request-target">{call && <Icon name={kinds[call.kind]} size="md" />}<code tabIndex={0} data-part="call/asked">{target}</code></div>}
       {risk === "high" && warning && <p className="du-prompt-request-warning" data-part="warning">{warning}</p>}
@@ -210,7 +211,7 @@ export function PermissionRequest({ permission, onAnswer, waiting, details, open
   );
 }
 
-export interface QuestionRequestProps {
+export interface QuestionRequestProps extends RootProps<HTMLElement> {
   /** 可以一次问几题，一题一屏。 */
   questions: readonly QuestionData[];
   /** 不给就只看。 */
@@ -224,7 +225,7 @@ export interface QuestionRequestProps {
 const none: QuestionAnswer = { options: [] };
 const answered = (answer: QuestionAnswer | undefined) => !!answer && (answer.delegated || answer.options.length > 0 || !!answer.text?.trim());
 
-export function QuestionRequest({ questions, onSubmit, renderDetail = (detail) => <Markdown measure="full" text={detail} />, overComposer = true }: QuestionRequestProps) {
+export function QuestionRequest({ questions, onSubmit, renderDetail = (detail) => <Markdown measure="full" text={detail} />, overComposer = true, ref, className, style }: QuestionRequestProps) {
   const words = usePromptWords();
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Record<string, QuestionAnswer>>({});
@@ -233,6 +234,7 @@ export function QuestionRequest({ questions, onSubmit, renderDetail = (detail) =
   const question = questions[at];
   const keys = useChoiceKeys(questions[0]?.id ?? "");
   const root = useRef<HTMLElement>(null);
+  const outer = useMergedRef(root, ref);
   const turned = useRef(false);
   useEffect(() => { if (question && overComposer) announce(`${words.request.from(question.from.name)}：${question.title}`, "assertive"); }, [question?.id]);
   useLayoutEffect(() => { if (turned.current) { turned.current = false; root.current?.focus({ preventScroll: true }); } }, [at]);
@@ -255,7 +257,7 @@ export function QuestionRequest({ questions, onSubmit, renderDetail = (detail) =
   };
   const allDone = questions.every(item => answered(answers[item.id]));
   return (
-    <RequestCard ref={root} from={question.from} title={question.title} onKeyDown={keys}>
+    <RequestCard className={className} style={style} ref={outer} from={question.from} title={question.title} onKeyDown={keys}>
       {question.description && <div className="du-prompt-request-detail">{renderDetail(question.description)}</div>}
       <div className="du-prompt-choices" role={question.multiple ? "group" : "radiogroup"} aria-label={question.title}>
         {question.options.map((option, i) => <Choice key={option.id} index={i + 1} label={option.label} description={option.disabled ?? option.description} disabled={!!option.disabled || pending !== "" || !onSubmit} chosen={answer.options.includes(option.id)} multiple={question.multiple} tag={option.recommended ? words.request.recommended : undefined} onPress={() => pick(option.id)} />)}

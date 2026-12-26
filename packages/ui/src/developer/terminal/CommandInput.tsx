@@ -1,13 +1,13 @@
 /** 敲命令，或回答正在跑的程序的那一行。只交出文字，跑不跑、排不排队由外面定。 */
 import { useImperativeHandle, useRef, type KeyboardEvent, type ReactNode, type Ref } from "react";
-import { cx, isComposing } from "../../foundation/utils.ts";
+import { cx, isComposing, type RootProps } from "../../foundation/utils.ts";
 import { useWords } from "../words.ts";
 import "../styles/base.css";
 import "../styles/terminal.css";
 
 export interface CommandInputHandle { focus: () => void; insert: (text: string) => void }
 
-export interface CommandInputProps {
+export interface CommandInputProps extends Pick<RootProps, "className" | "style"> {
   value: string;
   onChange: (text: string) => void;
   onSubmit: () => void;
@@ -30,7 +30,6 @@ export interface CommandInputProps {
   above?: ReactNode;
   /** 输入行后面的按钮。 */
   children?: ReactNode;
-  className?: string;
   ref?: Ref<CommandInputHandle>;
 }
 
@@ -53,7 +52,7 @@ export function useRecall(lines: readonly string[], value: string): { recall: (w
 }
 
 export function CommandInput({
-  value, onChange, onSubmit, answering, readOnly, label, placeholder, hint = "", onRecall, onStop, onEnd, onClear, above, children, className, ref,
+  value, onChange, onSubmit, answering, readOnly, label, placeholder, hint = "", onRecall, onStop, onEnd, onClear, above, children, className, ref, style,
 }: CommandInputProps) {
   const words = useWords();
   const input = useRef<HTMLTextAreaElement>(null);
@@ -83,7 +82,7 @@ export function CommandInput({
     event.stopPropagation();
   };
   return (
-    <div className={cx("du-developer-prompt", className)} data-answering={answering || undefined} data-readonly={readOnly || undefined}
+    <div style={style} className={cx("du-developer-prompt", className)} data-answering={answering || undefined} data-readonly={readOnly || undefined}
       onClick={(event) => { if (!(event.target as HTMLElement).closest("button")) input.current?.focus(); }}>
       {above && <span className="du-developer-prompt-above">{above}</span>}
       <div>

@@ -1,5 +1,5 @@
 import { use, useState, type ReactNode } from "react";
-import { cx } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import { formatNumber, formatPercent } from "../core/format.ts";
 import { colorOf, type DataColor } from "../core/palette.ts";
 import { arcPath } from "../core/scale.ts";
@@ -11,7 +11,7 @@ import "../styles/chart.css";
 
 export interface Slice { key: string; name: string; value: number; color?: DataColor }
 
-export interface DonutChartProps {
+export interface DonutChartProps extends Pick<RootProps, "className" | "style"> {
   label: string;
   slices: readonly Slice[];
   size?: number;
@@ -23,7 +23,6 @@ export interface DonutChartProps {
   limit?: number;
   selected?: readonly string[];
   onSliceOpen?: (key: string) => void;
-  className?: string;
 }
 
 /** 合成“其他”之后的份额，大的在前。零和负数不参与。 */
@@ -35,7 +34,7 @@ export function shareOut(slices: readonly Slice[], limit: number, other: string)
 }
 
 /** 占比。读数写在旁边的清单里，不必对着扇形猜。 */
-export function DonutChart({ label, slices, size = 168, format, center, centerLabel, limit = 6, selected = [], onSliceOpen, className }: DonutChartProps) {
+export function DonutChart({ label, slices, size = 168, format, center, centerLabel, limit = 6, selected = [], onSliceOpen, className, style }: DonutChartProps) {
   const w = useDataWords();
   const view = use(ChartViewContext);
   const [active, setActive] = useState<string | null>(null);
@@ -43,8 +42,8 @@ export function DonutChart({ label, slices, size = 168, format, center, centerLa
   const total = parts.reduce((sum, slice) => sum + slice.value, 0);
   const say = (value: number) => format?.(value) ?? formatNumber(value, {}, w.locale);
   const share = (value: number) => formatPercent(value / total, { digits: value / total < 0.1 ? 1 : 0 }, w.locale);
-  if (!total) return <DataNotice kind="empty" small description="" title={w.noData} />;
-  if (view === "table") return <ChartTable label={label} data={{ head: [w.category, w.values, w.share], rows: parts.map((slice) => [slice.name, say(slice.value), share(slice.value)]) }} />;
+  if (!total) return <DataNotice style={style} kind="empty" small description="" title={w.noData} />;
+  if (view === "table") return <ChartTable style={style} label={label} data={{ head: [w.category, w.values, w.share], rows: parts.map((slice) => [slice.name, say(slice.value), share(slice.value)]) }} />;
 
   const radius = size / 2 - 3, hole = radius * 0.68, gap = parts.length > 1 ? 1.6 / radius : 0;
   let angle = 0;
@@ -56,7 +55,7 @@ export function DonutChart({ label, slices, size = 168, format, center, centerLa
   const chosen = new Set(selected), current = parts.find((slice) => slice.key === active);
   const dim = (key: string) => active !== null ? active !== key : chosen.size > 0 && !chosen.has(key);
   const open = (key: string) => { if (key !== ":other") onSliceOpen?.(key); };
-  return <figure className={cx("du-data-donut", className)} aria-label={label}>
+  return <figure style={style} className={cx("du-data-donut", className)} aria-label={label}>
     <div className="du-data-donut-ring" style={{ width: size, height: size }}>
       <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} aria-hidden="true">
         {arcs.map(({ slice, color, from, to }) => <path key={slice.key} d={arcPath(size / 2, size / 2, radius + (active === slice.key ? 2.5 : 0), hole, from, to)} fill={color} opacity={dim(slice.key) ? 0.28 : 1}

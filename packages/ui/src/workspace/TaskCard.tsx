@@ -1,3 +1,4 @@
+import type { RootProps } from "../foundation/utils.ts";
 import { fullTime } from "../foundation/format.ts";
 import { useWords } from "../foundation/words.tsx";
 import { useWorkspaceWords } from "./words.ts";
@@ -37,7 +38,7 @@ export interface TaskData {
   completed?: boolean;
 }
 
-export interface TaskCardProps {
+export interface TaskCardProps extends RootProps<HTMLElement> {
   task: TaskData;
   density?: "compact" | "comfortable";
   selected?: boolean;
@@ -52,12 +53,11 @@ export interface TaskCardProps {
   assignee?: ReactNode;
   footer?: ReactNode;
   now?: TimeInput;
-  className?: string;
 }
 
 /** 一件事的卡片。可以单独使用，也是 TaskBoard 的默认卡面。 */
 export function TaskCard({
-  task, density = "comfortable", selected = false, busy = false, lifted = false, onOpen, actions, assignee, footer, now, className,
+  task, density = "comfortable", selected = false, busy = false, lifted = false, onOpen, actions, assignee, footer, now, className, style, ref,
 }: TaskCardProps) {
   const w = useWorkspaceWords(), { locale } = useWords();
   const at = useNow(now);
@@ -72,7 +72,7 @@ export function TaskCard({
   const hasMeta = Boolean(due || checklist || task.comments || task.attachments || people || urgent);
 
   return (
-    <article
+    <article style={style} ref={ref}
       className={cx("du-workspace-root", "du-workspace-card", className)}
       data-density={density}
       data-selected={selected || undefined}

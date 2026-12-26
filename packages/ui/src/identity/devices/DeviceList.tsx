@@ -1,4 +1,6 @@
 // 登录着的设备。眼前这台排最前，等着进来的先问，很久没用的收起来。
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import type { Device, DeviceAct, DeviceHandlers, DeviceKind } from "../core/types.ts";
 import { toTime } from "../core/time.ts";
 import { useAccessClock, useAccessWords } from "../settings.tsx";
@@ -13,19 +15,19 @@ const DeviceGlyph = extendIcons({
   server: "M4 3.6h12v5.2H4ZM4 11.2h12v5.2H4ZM6.6 6.2h.01M6.6 13.8h.01M9.4 6.2h4M9.4 13.8h4",
 });
 
-export function DeviceMark({ kind, size = "lg" }: { kind: DeviceKind; size?: IconSize }) {
-  return <span className="du-identity-glyph"><DeviceGlyph name={kind === "browser" ? "globe" : kind === "desktop" ? "monitor" : kind === "other" ? "plug" : kind} size={size} /></span>;
+export function DeviceMark({ kind, size = "lg", className, style, ref }: { kind: DeviceKind; size?: IconSize } & RootProps<HTMLSpanElement>) {
+  return <span style={style} ref={ref} className={cx("du-identity-glyph", className)}><DeviceGlyph name={kind === "browser" ? "globe" : kind === "desktop" ? "monitor" : kind === "other" ? "plug" : kind} size={size} /></span>;
 }
 
 const DAY = 86_400_000;
 
-export interface DeviceListProps extends DeviceHandlers {
+export interface DeviceListProps extends DeviceHandlers, RootProps<HTMLElement> {
   devices: readonly Device[];
   /** 多少天没用就收起来，默认 30。 */
   quietAfter?: number;
 }
 
-export function DeviceList({ devices, quietAfter = 30, ...acts }: DeviceListProps) {
+export function DeviceList({ devices, quietAfter = 30, className, style, ref, ...acts }: DeviceListProps) {
   const w = useAccessWords().devices, report = useReport<DeviceHandlers>(acts), now = useAccessClock(), [ask, question] = useConfirm();
   const asking = devices.filter((one) => one.state === "pending"), rest = devices.filter((one) => one.state !== "pending");
   const old = (one: Device) => !one.current && one.state === "offline" && now - (toTime(one.seenAt) ?? now) > quietAfter * DAY;
@@ -34,7 +36,7 @@ export function DeviceList({ devices, quietAfter = 30, ...acts }: DeviceListProp
   const leave = (one: Device) => void ask({ title: w.signOutAsk(one.name), description: one.running ? w.runningThere(one.running) : w.signOutDetail, confirmLabel: w.signOut, tone: "danger", onConfirm: () => report.send("onSignOut", [one.id], one.id) });
   const row = (one: Device) => <DeviceRow key={one.id} device={one} report={report} onLeave={() => leave(one)} />;
   return (
-    <Panel title={w.title} description={w.detail} actions={<>
+    <Panel className={className} style={style} ref={ref} title={w.title} description={w.detail} actions={<>
       {others.length > 1 && report.takes("onSignOutOthers") && <Button size="sm" variant="ghost" busy={report.busy("others")} onClick={() => void ask({ title: w.signOutOthersAsk(others.length), description: running ? w.runningThere(running) : w.signOutDetail, confirmLabel: w.signOutOthers, tone: "danger", onConfirm: () => report.send("onSignOutOthers", [others.map((one) => one.id)], "others") })}>{w.signOutOthers}</Button>}
       {report.takes("onAdd") && <Button size="sm" icon="plus" busy={report.busy("add")} onClick={() => report.send("onAdd", [], "add")}>{w.add}</Button>}
     </>}>

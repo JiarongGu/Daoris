@@ -4,7 +4,7 @@
 */
 import { useState, type ReactNode } from "react";
 import { Button } from "../../foundation/button.tsx";
-import { isComposing } from "../../foundation/utils.ts";
+import { isComposing, type RootProps, cx } from "../../foundation/utils.ts";
 import { Field, type ControlProps } from "../../forms/field/Field.tsx";
 import { TextField } from "../../forms/inputs/Text.tsx";
 import { Select } from "../../forms/select/Select.tsx";
@@ -54,10 +54,10 @@ const Written = ({ value, onChange, ...rest }: Pick<EffortPickerProps, "value" |
 };
 
 /** 一排档位加一句说明，放在面板里。 */
-export function EffortControl(props: EffortPickerProps) {
+export function EffortControl(props: EffortPickerProps & RootProps) {
   const words = usePromptWords(), { efforts, value, onChange, model } = props, levels = effortsOf(model, efforts), note = noteOf(words, props);
   return (
-    <div className="du-prompt-effort">
+    <div style={props.style} ref={props.ref} className={cx("du-prompt-effort", props.className)}>
       {!levels ? <Written size="sm" aria-label={words.effort.title} value={value} onChange={onChange} />
         : levels.length > 0 && <Segments wrap label={words.effort.title} value={value ?? ""} options={[{ value: "", label: blank(words, model) }, ...itemsOf(words, levels).map(({ id, label, detail }) => ({ value: id, label, hint: detail }))]} onChange={id => onChange(id || undefined)} />}
       {note && <p className="du-prompt-panel-note" data-tone={note.wrong ? "warning" : undefined}>{note.text}</p>}
@@ -91,7 +91,7 @@ function EffortList({ efforts, value, model, onChange, busy, description: more, 
   return <OptionList key={levels ? "read" : "reading"} label={words.effort.title} items={items} value={value ?? ""} onSelect={id => take(id || undefined)} busy={busy} footer={(foot || more) && <>{foot && <p className="du-prompt-panel-note" role="status">{foot}</p>}{more && <p className="du-prompt-panel-note">{more}</p>}</>} />;
 }
 
-export interface EffortChipProps extends EffortPickerProps, Pick<PickerChipProps, "icon" | "tone" | "disabled" | "onOpenChange" | "aria-label"> {
+export interface EffortChipProps extends EffortPickerProps, Pick<PickerChipProps, "icon" | "tone" | "disabled" | "onOpenChange" | "aria-label">, RootProps<HTMLButtonElement> {
   /** 还在读有哪几档。 */
   busy?: boolean | undefined;
   /** 单子最下面的一两句：什么时候改，改了会怎样。 */
@@ -101,30 +101,30 @@ export interface EffortChipProps extends EffortPickerProps, Pick<PickerChipProps
 }
 
 /** 一枚：现在是哪一档。选定一档就收起，只叫一次 onChange。明确不能调的那一枚按不开，停在上面看得到原因。 */
-export function EffortPicker({ icon = "bulb", tone, disabled, onOpenChange, "aria-label": spoken, busy, description, hint, ...props }: EffortChipProps) {
+export function EffortPicker({ icon = "bulb", tone, disabled, onOpenChange, "aria-label": spoken, busy, description, hint, className, style, ref, ...props }: EffortChipProps) {
   const words = usePromptWords(), { efforts, value, model } = props;
   const fixed = effortsOf(model, efforts)?.length === 0 && value === undefined, name = fixed ? words.effort.none : value === undefined ? blank(words, model) : effortName(words, efforts, value);
   return (
-    <PickerChip icon={icon} tone={tone} title={words.effort.title} width={280} align="end" disabled={disabled} aria-disabled={fixed || undefined} arrow={!fixed} onOpenChange={onOpenChange}
+    <PickerChip className={className} style={style} ref={ref} icon={icon} tone={tone} title={words.effort.title} width={280} align="end" disabled={disabled} aria-disabled={fixed || undefined} arrow={!fixed} onOpenChange={onOpenChange}
       hint={fixed ? noteOf(words, props)?.text : hint ?? words.effort.title} aria-label={spoken ?? words.effort.current(name)} data-part="effort" panel={close => <EffortList {...props} busy={busy} description={description} close={close} />}>
       {name}
     </PickerChip>
   );
 }
 
-export interface EffortFieldProps extends EffortPickerProps {
+export interface EffortFieldProps extends EffortPickerProps, RootProps {
   label?: string | undefined;
   disabled?: boolean | undefined;
 }
 
 /** 表单里的一格。以前写下、现在没有报告的一档还留在单子里，看得到，也说得清。 */
-export function EffortField({ label, disabled, ...props }: EffortFieldProps) {
+export function EffortField({ label, disabled, className, style, ref, ...props }: EffortFieldProps) {
   const words = usePromptWords(), { efforts, value, onChange, model } = props, levels = effortsOf(model, efforts), note = noteOf(words, props);
   const usual = !levels?.length ? words.effort.none : model?.defaultEffort === undefined || model.efforts?.includes("default") ? blank(words, model) : words.effort.usualWith(effortName(words, efforts, model.defaultEffort));
   const options = levels && [{ value: "", label: usual }, ...itemsOf(words, levels).map(({ id, label, detail }) => ({ value: id, label, ...(detail ? { description: detail } : {}) })),
     ...(value === undefined || levels.some(({ id }) => id === value) ? [] : [{ value, label: value }])];
   return (
-    <Field label={label ?? words.effort.title} disabled={disabled || options?.length === 1} help={note?.wrong ? undefined : note?.text} warning={note?.wrong ? note.text : undefined}>
+    <Field style={style} ref={ref} className={className} label={label ?? words.effort.title} disabled={disabled || options?.length === 1} help={note?.wrong ? undefined : note?.text} warning={note?.wrong ? note.text : undefined}>
       {options ? <Select value={value ?? ""} options={options} onChange={id => onChange(id || undefined)} /> : <Written value={value} onChange={onChange} />}
     </Field>
   );

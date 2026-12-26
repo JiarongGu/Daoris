@@ -1,3 +1,5 @@
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useState } from "react";
 import { settleScopes } from "../core/scopes.ts";
 import { toTime } from "../core/time.ts";
@@ -15,7 +17,7 @@ import "../styles/base.css";
 import "../styles/devices.css";
 import "../styles/signin.css";
 
-export interface PairingProps extends PairHandlers {
+export interface PairingProps extends PairHandlers, Pick<RootProps, "className" | "style"> {
   attempt?: PairAttempt;
   /** 可以走哪几边。只有一边时不出现切换。 */
   sides?: readonly PairAttempt["side"][];
@@ -30,7 +32,7 @@ export interface PairingProps extends PairHandlers {
 }
 
 /** 把另一台设备接进来。一边给代码一边输，两边核对同一组数字，确认一致再给权限。 */
-export function Pairing({ attempt, sides = ["offer", "join"], abilities = [], usual = [], nearby = [], codeLength = 8, ...acts }: PairingProps) {
+export function Pairing({ attempt, sides = ["offer", "join"], abilities = [], usual = [], nearby = [], codeLength = 8, className, style, ...acts }: PairingProps) {
   const w = useAccessWords().pairing, report = useReport<PairHandlers>(acts), [picked, setPicked] = useState<PairAttempt["side"]>(sides[0] ?? "offer");
   const side = attempt?.side ?? picked, phase = attempt?.phase ?? "idle", box = usePhase(phase, phase === "idle" ? undefined : w.phases[phase as keyof typeof w.phases]);
   const body = () => {
@@ -50,7 +52,7 @@ export function Pairing({ attempt, sides = ["offer", "join"], abilities = [], us
     }
   };
   return (
-    <div {...box} className="du-identity du-identity-pairing" data-phase={phase}>
+    <div style={style} {...box} className={cx("du-identity du-identity-pairing", className)} data-phase={phase}>
       {sides.length > 1 && !attempt && <Segmented aria-label={w.side} value={side} options={sides.map((one) => ({ value: one, label: w.sides[one] }))} onChange={setPicked} />}
       {body()}
       {["start", "join", "match", "grant", "renew", "cancel", "finish"].map((key) => <Trouble key={key} of={report} at={key} />)}

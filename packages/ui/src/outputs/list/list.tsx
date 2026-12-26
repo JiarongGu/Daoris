@@ -2,6 +2,7 @@
   面板里的清单，三组：还在后台的、交出来的、做过的事。交付新的在前，有得看的几件先露出自己的开头；做过的事跟着提问走，最近一次展开，先前的各收成一行。
   每组只先列几行。正在进行的和没成的不收，出了什么事不会被折叠藏起来。
 */
+import type { RootProps } from "../../foundation/utils.ts";
 import { use, useMemo, useRef, useState, type ReactNode } from "react";
 import { useActing } from "../../foundation/act.ts";
 import { IconButton, TextButton } from "../../foundation/button.tsx";
@@ -43,13 +44,13 @@ function Handed({ of }: { of: readonly OutputBundle[] }) {
 }
 
 /** 几样东西，一样一行，多了先收着。 */
-export function OutputRows({ of, most, last, query, apart, opens }: {
+export function OutputRows({ of, most, last, query, apart, opens, className, style, ref }: {
   of: readonly OutputBundle[]; /** 先列几行。 */ most: number; /** 先列最后几行。 */ last?: boolean; query?: string;
   /** 同名的几件各用哪一截文件夹分清，按 bundleKey 找。 */ apart?: ReadonlyMap<string, string>;
   /** 开头一样的几段答复各从哪里露起，按 bundleKey 找。 */ opens?: ReadonlyMap<string, string>;
-}) {
+} & RootProps<HTMLUListElement>) {
   const { current } = useOutputs(), read = use(LastRead);
-  return <ul><Few all={of} most={most} {...(last ? { last } : {})} keep={({ item }) => isLive(item) || isTrouble(item) || item.id === (current?.id ?? read)}>
+  return <ul className={className} style={style} ref={ref}><Few all={of} most={most} {...(last ? { last } : {})} keep={({ item }) => isLive(item) || isTrouble(item) || item.id === (current?.id ?? read)}>
     {(one) => <OutputRow key={bundleKey(one)} of={one} apart={apart?.get(bundleKey(one))} opens={opens?.get(bundleKey(one))} {...(query ? { query } : {})} />}
   </Few></ul>;
 }

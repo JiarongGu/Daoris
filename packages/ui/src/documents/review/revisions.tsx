@@ -2,7 +2,7 @@ import { Badge } from "../../foundation/status.tsx";
 import { Input } from "../../foundation/input.tsx";
 import { useId, useMemo, useState, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 import { Button, ConfirmButton, IconButton } from "../../foundation/button.tsx";
-import { cx } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import { Byline } from "../annotate/comments.tsx";
 import { CommentComposer } from "../annotate/composer.tsx";
 import type { RevisionView } from "../article/article.tsx";
@@ -14,10 +14,10 @@ import { Segments } from "../../foundation/segments.tsx";
 import "./revisions.css";
 
 /** 一处改动前后的字，删的划掉，加的标出。 */
-export function TextDiff({ before, after, className }: { before: string; after: string; className?: string }) {
+export function TextDiff({ before, after, className, style, ref }: { before: string; after: string } & RootProps<HTMLSpanElement>) {
   const changes = useMemo(() => compareText(before, after), [before, after]);
   return (
-    <span className={cx("du-documents-diff", className)}>
+    <span style={style} ref={ref} className={cx("du-documents-diff", className)}>
       {changes.map((change, at) => (change.type === "same" ? <span key={at}>{change.text}</span> : change.type === "added" ? <ins key={at}>{change.text}</ins> : <del key={at}>{change.text}</del>))}
     </span>
   );
@@ -31,7 +31,7 @@ export interface RevisionHandlers {
   onUndo?: ((id: string) => unknown) | undefined;
 }
 
-export interface RevisionCardProps extends RevisionHandlers, Omit<HTMLAttributes<HTMLElement>, "id"> {
+export interface RevisionCardProps extends RevisionHandlers, Omit<HTMLAttributes<HTMLElement>, "id">, Pick<RootProps<HTMLElement>, "ref"> {
   revision: Revision;
   current?: boolean | undefined;
   onCurrentChange?: ((id: string) => void) | undefined;
@@ -39,13 +39,13 @@ export interface RevisionCardProps extends RevisionHandlers, Omit<HTMLAttributes
   lost?: boolean | undefined;
 }
 
-export function RevisionCard({ revision, current, onCurrentChange, lost, onAccept, onReject, onUndo, className, onKeyDown, ...rest }: RevisionCardProps) {
+export function RevisionCard({ revision, current, onCurrentChange, lost, onAccept, onReject, onUndo, className, onKeyDown, ref, ...rest }: RevisionCardProps) {
   const words = useDocumentWords();
   const name = useId();
   const { id, anchor, insert, reason, author, at, state = "open" } = revision;
   const kind = kindOfRevision(revision);
   return (
-    <section aria-labelledby={name} tabIndex={0} {...rest} className={cx("du-documents-revision", className)} data-kind={kind} data-state={state} data-active={current || undefined}
+    <section ref={ref} aria-labelledby={name} tabIndex={0} {...rest} className={cx("du-documents-revision", className)} data-kind={kind} data-state={state} data-active={current || undefined}
       onClick={() => { if (!current) onCurrentChange?.(id); }}
       onKeyDown={(event: KeyboardEvent<HTMLElement>) => {
         onKeyDown?.(event);
@@ -74,7 +74,7 @@ export function RevisionCard({ revision, current, onCurrentChange, lost, onAccep
   );
 }
 
-export interface RevisionBarProps extends Omit<HTMLAttributes<HTMLDivElement>, "onSelect"> {
+export interface RevisionBarProps extends Omit<HTMLAttributes<HTMLDivElement>, "onSelect">, Pick<RootProps, "ref"> {
   revisions: readonly Revision[];
   /** 用来排先后、跳过找不到原文的。 */
   places?: ReadonlyMap<string, ResolvedAnchor> | undefined;
@@ -96,7 +96,7 @@ export function pendingRevisions(revisions: readonly Revision[], places?: Readon
 }
 
 /** 校阅时的横条：还剩几条、前后走动、换显示方式、一并处理。 */
-export function RevisionBar({ revisions, places, current, onSelect, view, onViewChange, onAcceptAll, onRejectAll, children, className, ...rest }: RevisionBarProps) {
+export function RevisionBar({ revisions, places, current, onSelect, view, onViewChange, onAcceptAll, onRejectAll, children, className, ref, ...rest }: RevisionBarProps) {
   const words = useDocumentWords();
   const open = useMemo(() => pendingRevisions(revisions, places), [revisions, places]);
   const at = open.findIndex((revision) => revision.id === current);
@@ -106,7 +106,7 @@ export function RevisionBar({ revisions, places, current, onSelect, view, onView
     if (next) onSelect(next.id);
   };
   return (
-    <div role="toolbar" aria-label={words.revisions} {...rest} className={cx("du-documents-revision-bar", className)}>
+    <div ref={ref} role="toolbar" aria-label={words.revisions} {...rest} className={cx("du-documents-revision-bar", className)}>
       <span className="du-documents-revision-count" role="status">{total === 0 ? words.noRevisions : at < 0 ? words.revisionsLeft(total) : words.revisionPosition(at + 1, total)}</span>
       <span className="du-documents-revision-walk">
         <IconButton size="sm" icon="chevronUp" label={words.previousChange} shortcut="alt+up" disabled={total === 0} onClick={() => move(-1)} />
@@ -125,7 +125,7 @@ export function RevisionBar({ revisions, places, current, onSelect, view, onView
   );
 }
 
-export interface SuggestionComposerProps {
+export interface SuggestionComposerProps extends RootProps<HTMLElement> {
   /** 要改的那一段。 */
   anchor: TextAnchor;
   onSubmit: (suggestion: { insert: string; reason?: string }) => unknown;
@@ -133,13 +133,13 @@ export interface SuggestionComposerProps {
 }
 
 /** 提一条修改建议。先放上原文，在上面直接改，底下马上看到差别。 */
-export function SuggestionComposer({ anchor, onSubmit, onCancel }: SuggestionComposerProps) {
+export function SuggestionComposer({ anchor, onSubmit, onCancel, className, style, ref }: SuggestionComposerProps) {
   const words = useDocumentWords();
   const [text, setText] = useState(anchor.quote);
   const [reason, setReason] = useState("");
   const same = text.trim() === anchor.quote.trim();
   return (
-    <section aria-label={words.suggest} className="du-documents-suggestion">
+    <section style={style} ref={ref} aria-label={words.suggest} className={cx("du-documents-suggestion", className)}>
       <CommentComposer value={text} onChange={setText} placeholder={words.suggestPlaceholder} submitLabel={words.submitSuggestion} autoFocus allowEmpty blocked={same} onCancel={onCancel}
         onSubmit={(insert) => onSubmit({ insert, ...(reason.trim() ? { reason: reason.trim() } : {}) })}>
         {!same && <p className="du-documents-revision-text"><TextDiff before={anchor.quote} after={text} /></p>}

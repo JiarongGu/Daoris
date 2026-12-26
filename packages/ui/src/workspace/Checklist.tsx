@@ -1,3 +1,5 @@
+import { cx } from "../foundation/utils.ts";
+import type { RootProps } from "../foundation/utils.ts";
 import { fullTime } from "../foundation/format.ts";
 import { useWords } from "../foundation/words.tsx";
 import { useWorkspaceWords } from "./words.ts";
@@ -26,7 +28,7 @@ import { SkeletonRows } from "../foundation/loading.tsx";
 import { Callout } from "../foundation/feedback.tsx";
 import "./styles/lists.css";
 
-export interface ChecklistProps {
+export interface ChecklistProps extends RootProps<HTMLElement> {
   items?: readonly ChecklistItem[];
   defaultItems?: readonly ChecklistItem[];
   /** 返回 Promise 时先行显示结果，拒绝则退回并说明。 */
@@ -53,7 +55,7 @@ const NONE: readonly ChecklistItem[] = [];
 
 export function Checklist({
   items, defaultItems = NONE, onChange, title: ownTitle, readOnly = false, fixed = false, people, currentUserId,
-  defaultHideDone = false, loading = false, empty: ownEmptyText, now,
+  defaultHideDone = false, loading = false, empty: ownEmptyText, now, className, style, ref,
 }: ChecklistProps) {
   const w = useWorkspaceWords(), { locale } = useWords();
   const title = ownTitle ?? w.checklist;
@@ -176,7 +178,7 @@ export function Checklist({
   };
 
   return (
-    <section className="du-workspace-root du-workspace-checklist" aria-labelledby={`${id}-title`}>
+    <section style={style} ref={ref} className={cx("du-workspace-root du-workspace-checklist", className)} aria-labelledby={`${id}-title`}>
       <header className="du-workspace-head">
         <h3 id={`${id}-title`}>{title}</h3>
         {!loading && settled.length > 0 && (

@@ -1,7 +1,7 @@
 import { useId, type ComponentPropsWithRef, type ReactNode } from "react";
 import { Icon } from "../foundation/icon.tsx";
 import { Clamp } from "../foundation/text.tsx";
-import { cx } from "../foundation/utils.ts";
+import { cx, type RootProps } from "../foundation/utils.ts";
 import "./rows.css";
 
 export interface SettingsPartProps extends Omit<ComponentPropsWithRef<"section">, "title"> {
@@ -96,7 +96,7 @@ export function SettingsEntry({ title, mark, summary, actions, open, onOpenChang
   </section>;
 }
 
-export interface SettingsValueProps {
+export interface SettingsValueProps extends RootProps {
   /** 原样显示，换行也留着。 */
   children: ReactNode;
   /** 先露几行。不给就全部显示。 */
@@ -104,8 +104,8 @@ export interface SettingsValueProps {
 }
 
 /** 现在的值，放在那一条设置下面。 */
-export function SettingsValue({ children, lines }: SettingsValueProps) {
-  return lines ? <Clamp lines={lines} className="du-preferences-value">{children}</Clamp> : <div className="du-preferences-value">{children}</div>;
+export function SettingsValue({ children, lines, className, style, ref }: SettingsValueProps) {
+  return lines ? <Clamp ref={ref} style={style} lines={lines} className={cx("du-preferences-value", className)}>{children}</Clamp> : <div ref={ref} style={style} className={cx("du-preferences-value", className)}>{children}</div>;
 }
 
 export interface SettingsOrigin {
@@ -117,7 +117,7 @@ export interface SettingsOrigin {
 }
 
 /** 这个值还在哪些地方写过，各写了什么。 */
-export function SettingsOrigins({ label, items }: { label?: string; items: readonly SettingsOrigin[] }) {
-  return items.length === 0 ? null : <ul aria-label={label} className="du-preferences-origins">{items.map(({ relation, origin, value }, at) =>
+export function SettingsOrigins({ label, items, className, style, ref }: { label?: string; items: readonly SettingsOrigin[] } & RootProps<HTMLUListElement>) {
+  return items.length === 0 ? null : <ul style={style} ref={ref} aria-label={label} className={cx("du-preferences-origins", className)}>{items.map(({ relation, origin, value }, at) =>
     <li key={at}><span>{relation} · {origin}</span><div>{value}</div></li>)}</ul>;
 }

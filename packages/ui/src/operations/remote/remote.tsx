@@ -1,4 +1,6 @@
 // 从别的设备接着看、接着说。谁连着、各自能做到哪一步、断了怎么办，都摆在明处。
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useState, type ReactNode } from "react";
 import { useClock, useWords } from "../settings.tsx";
 import type { Handled, LinkState, Pairing, RemoteDevice, Tone } from "../types.ts";
@@ -16,7 +18,7 @@ const DeviceIcon = ({ kind }: { kind: RemoteDevice["kind"] }) => <DeviceGlyph na
 
 const reaches = ["view", "steer", "full"] as const;
 
-export interface LinkBannerProps {
+export interface LinkBannerProps extends RootProps {
   link: LinkState;
   onRetry?: () => Handled;
   /** 连不上时改在这里继续。 */
@@ -24,12 +26,12 @@ export interface LinkBannerProps {
 }
 
 /** 和远处断开时才出现的一条。说清楚话有没有丢、什么时候再试。连着的时候什么都不画。 */
-export function LinkBanner({ link, onRetry, onLocal }: LinkBannerProps) {
+export function LinkBanner({ link, onRetry, onLocal, className, style, ref }: LinkBannerProps) {
   const words = useWords(), w = words.remote, act = useAct(), now = useClock();
   if (link.state === "online") return null;
   const tone: Tone = link.state === "offline" ? "danger" : link.state === "retrying" ? "warning" : "neutral";
   return (
-    <div className="du-operations du-operations-link" data-tone={tone} role="status">
+    <div style={style} ref={ref} className={cx("du-operations du-operations-link", className)} data-tone={tone} role="status">
       <Icon name={link.state === "offline" ? "alert" : "refresh"} size="md" spin={link.state !== "offline"} />
       <span>
         <strong>{w.links[link.state]}</strong>
@@ -47,7 +49,7 @@ export function LinkBanner({ link, onRetry, onLocal }: LinkBannerProps) {
   );
 }
 
-export interface PairingCardProps {
+export interface PairingCardProps extends RootProps {
   pairing: Pairing;
   /** 二维码。这里不生成，由宿主画好放进来。 */
   picture?: ReactNode;
@@ -55,12 +57,12 @@ export interface PairingCardProps {
 }
 
 /** 配对码。过期就变灰，按一下换新的；不会自己换，免得正照着输时突然变了。 */
-export function PairingCard({ pairing, picture, onRenew }: PairingCardProps) {
+export function PairingCard({ pairing, picture, onRenew, className, style, ref }: PairingCardProps) {
   const words = useWords(), w = words.remote, act = useAct(), code = [...pairing.code];
   const [old, setOld] = useState<string>(), expired = old === pairing.code;
   const half = code.length > 5 ? Math.ceil(code.length / 2) : code.length;
   return (
-    <div className="du-operations du-operations-pairing">
+    <div style={style} ref={ref} className={cx("du-operations du-operations-pairing", className)}>
       {picture && <div className="du-operations-pairing-picture">{picture}</div>}
       <div>
         <p className="du-operations-quiet">{w.pairDetail}</p>
@@ -77,7 +79,7 @@ export function PairingCard({ pairing, picture, onRenew }: PairingCardProps) {
   );
 }
 
-export interface RemotePanelProps {
+export interface RemotePanelProps extends RootProps<HTMLElement> {
   on: boolean;
   onToggle?: (on: boolean) => Handled;
   devices: readonly RemoteDevice[];
@@ -90,10 +92,10 @@ export interface RemotePanelProps {
   onRemove?: (device: string) => Handled;
 }
 
-export function RemotePanel({ on, onToggle, devices, pairing, picture, onRenew, onPair, onReach, onRemove }: RemotePanelProps) {
+export function RemotePanel({ on, onToggle, devices, pairing, picture, onRenew, onPair, onReach, onRemove, className, style, ref }: RemotePanelProps) {
   const words = useWords(), w = words.remote, act = useAct();
   return (
-    <Card title={w.title} description={on ? w.on(devices.filter((one) => !one.own && one.state !== "offline").length) : w.off} icon="link"
+    <Card className={className} style={style} ref={ref} title={w.title} description={on ? w.on(devices.filter((one) => !one.own && one.state !== "offline").length) : w.off} icon="link"
       actions={onToggle && <Switch aria-label={w.title} checked={on} onChange={(next: boolean) => {
         const answer = onToggle(next);
         if (!(answer instanceof Promise)) return undefined;

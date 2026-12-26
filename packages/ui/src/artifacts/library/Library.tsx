@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { InlineField } from "../../forms/inputs/Inline.tsx";
 import { Chip } from "../../foundation/chip.tsx";
 import { CheckInput } from "../../foundation/check.tsx";
@@ -33,7 +34,7 @@ export interface LibraryItem extends ArtifactSummary {
 
 export type LibrarySort = "recent" | "name" | "kind";
 
-export interface ArtifactLibraryProps {
+export interface ArtifactLibraryProps extends RootProps<HTMLElement> {
   items: readonly LibraryItem[];
   onOpen: (item: LibraryItem) => void;
   loading?: boolean | undefined;
@@ -54,11 +55,10 @@ export interface ArtifactLibraryProps {
   onQueryChange?: ((query: string) => void) | undefined;
   /** 还有更多没取来。 */
   onLoadMore?: (() => unknown) | undefined;
-  className?: string | undefined;
 }
 
 /** 做过的产物都在这里：搜、筛、排、收藏、成批处理。方向键在格子间走，空格勾选，回车打开。 */
-export function ArtifactLibrary({ items, onOpen, loading, error, onRetry, onCreate, onRename, onPin, onDelete, bulkActions, menuFor, layout, onLayoutChange, query, onQueryChange, onLoadMore, className }: ArtifactLibraryProps) {
+export function ArtifactLibrary({ items, onOpen, loading, error, onRetry, onCreate, onRename, onPin, onDelete, bulkActions, menuFor, layout, onLayoutChange, query, onQueryChange, onLoadMore, className, style, ref }: ArtifactLibraryProps) {
   const t = useArtifactWords();
   const [shape, setShape] = useControlled<"grid" | "list">(layout, "grid", onLayoutChange);
   const [text, setText] = useControlled(query, "", onQueryChange);
@@ -110,7 +110,7 @@ export function ArtifactLibrary({ items, onOpen, loading, error, onRetry, onCrea
     ...(items.some((item) => item.shared) ? [{ value: "shared", label: t.library.shared }] : []),
   ];
   return (
-    <section aria-label={t.library.title} aria-busy={Boolean(loading)} className={cx("du-artifacts-library", className)}>
+    <section style={style} ref={ref} aria-label={t.library.title} aria-busy={Boolean(loading)} className={cx("du-artifacts-library", className)}>
       <div className="du-artifacts-library-bar">
         <SearchField size="sm" label={t.library.search} value={text} onChange={setText} />
         <NativeSelect size="sm" label={t.library.sort} value={sort} onChange={(value) => setSort(value as LibrarySort)} options={[{ value: "recent", label: t.library.recent }, { value: "name", label: t.library.name }, { value: "kind", label: t.library.kind }]} />

@@ -1,3 +1,5 @@
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useMemo, useState } from "react";
 import { groupBy } from "../core/group.ts";
 import type { Provider } from "../core/types.ts";
@@ -9,7 +11,7 @@ import { SignIn, type SignInProps } from "./SignIn.tsx";
 import "../styles/base.css";
 import "../styles/signin.css";
 
-export interface ProviderPickerProps {
+export interface ProviderPickerProps extends RootProps {
   providers: readonly Provider[];
   /** 每家已经连了几个账号。 */
   connected?: Readonly<Record<string, number>>;
@@ -21,7 +23,7 @@ export interface ProviderPickerProps {
 const fold = (text: string) => text.normalize("NFKC").toLocaleLowerCase();
 
 /** 挑一家来连接。按组排，写明每家能怎么登录。 */
-export function ProviderPicker({ providers, connected = {}, onSelect, searchFrom = 6 }: ProviderPickerProps) {
+export function ProviderPicker({ providers, connected = {}, onSelect, searchFrom = 6, className, style, ref }: ProviderPickerProps) {
   const words = useAccessWords().signIn, [query, setQuery] = useState("");
   const groups = useMemo(() => {
     const parts = fold(query).split(/\s+/u).filter(Boolean);
@@ -31,7 +33,7 @@ export function ProviderPicker({ providers, connected = {}, onSelect, searchFrom
     }), (provider) => provider.group ?? "");
   }, [providers, query]);
   return (
-    <div className="du-identity du-identity-providers">
+    <div style={style} ref={ref} className={cx("du-identity du-identity-providers", className)}>
       {providers.length > searchFrom && <SearchField label={words.searchProvider} value={query} onChange={setQuery} />}
       {groups.length === 0 && <Empty layout="line" title={words.noProvider} actions={<Button size="sm" variant="ghost" onClick={() => setQuery("")}>{words.clearSearch}</Button>} />}
       {groups.map(([group, list]) => (
@@ -50,7 +52,7 @@ export function ProviderPicker({ providers, connected = {}, onSelect, searchFrom
   );
 }
 
-export interface ConnectAccountProps extends Omit<SignInProps, "provider" | "account" | "hideHeader"> {
+export interface ConnectAccountProps extends Omit<SignInProps, "provider" | "account" | "hideHeader">, Pick<RootProps, "ref"> {
   providers: readonly Provider[];
   /** 选中的那家。null 是还在挑。 */
   provider: string | null;
@@ -59,12 +61,12 @@ export interface ConnectAccountProps extends Omit<SignInProps, "provider" | "acc
 }
 
 /** 从挑厂家到登录成功。登录走到一半回去挑别家，会先请宿主取消这一次。 */
-export function ConnectAccount({ providers, provider: id, onProviderChange, connected, attempt, ...rest }: ConnectAccountProps) {
+export function ConnectAccount({ providers, provider: id, onProviderChange, connected, attempt, ref, ...rest }: ConnectAccountProps) {
   const words = useAccessWords().signIn, provider = providers.find((one) => one.id === id), report = useReport({ onCancel: rest.onCancel });
-  if (!provider) return <ProviderPicker providers={providers} connected={connected} onSelect={onProviderChange} />;
+  if (!provider) return <ProviderPicker ref={ref} providers={providers} connected={connected} onSelect={onProviderChange} />;
   const moving = attempt?.provider === provider.id && !["done", "failed", "cancelled", "expired"].includes(attempt.phase);
   return (
-    <div className="du-identity-connect">
+    <div ref={ref} className="du-identity-connect">
       {providers.length > 1 && attempt?.phase !== "done" && (
         <Button size="sm" variant="ghost" icon="arrowLeft" onClick={() => { if (moving) report.send("onCancel", [attempt.id], "cancel"); onProviderChange(null); }}>{words.otherProvider}</Button>
       )}

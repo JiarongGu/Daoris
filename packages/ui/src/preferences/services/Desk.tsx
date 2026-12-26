@@ -6,7 +6,7 @@ import { Disclosure } from "../../foundation/disclosure.tsx";
 import { Empty } from "../../foundation/empty.tsx";
 import { useControlled, useRoving } from "../../foundation/hooks.ts";
 import { Icon } from "../../foundation/icon.tsx";
-import { cx, prefersStill } from "../../foundation/utils.ts";
+import { cx, prefersStill, type RootProps } from "../../foundation/utils.ts";
 import { ExtensionActions, type ExtensionAction } from "../extensions.tsx";
 import { matchesPreference } from "../settings.tsx";
 import type { ServiceLog } from "./changes.ts";
@@ -19,7 +19,7 @@ import type { PluginEntry, PluginLayer, PluginPair, ServiceEvent, ServiceFinding
 import { useServiceWords } from "./words.tsx";
 import "./services.css";
 
-export interface ServiceDeskProps {
+export interface ServiceDeskProps extends RootProps {
   /** 宿主给的最新一份读数。同一份保持同一个引用。 */
   plugins: readonly PluginEntry[];
   /** 前后几份读数之间的变化。给了才有变化和“从起点多了几件”。 */
@@ -41,7 +41,6 @@ export interface ServiceDeskProps {
   layerActions?: (plugin: PluginPair, layer: PluginLayer) => ReactNode;
   /** 放在各层下面的内容，例如插件自己的面板。 */
   details?: (plugin: PluginPair) => ReactNode;
-  className?: string;
 }
 
 const nothing: readonly never[] = [];
@@ -53,7 +52,7 @@ const placed = (root: HTMLElement | null, place: string | undefined) =>
  * 插件服务的检查台。左边按插件或按消息找，右边是选中的那个：装上、启用、在工作各到哪一步，每一层此刻在做什么，刚才变了什么。
  * 从问题、变化、消息去向都能走到具体的一处。只显示交进来的读数，不启动、不停下、也不拦截任何东西。
  */
-export function ServiceDesk({ plugins: entries, log, events = nothing, findings = nothing, target, defaultTarget, onTargetChange, query: asked, actions, onAction, layerActions, details, className }: ServiceDeskProps) {
+export function ServiceDesk({ plugins: entries, log, events = nothing, findings = nothing, target, defaultTarget, onTargetChange, query: asked, actions, onAction, layerActions, details, className, style, ref }: ServiceDeskProps) {
   const words = useServiceWords();
   const plugins = useMemo(() => pluginsOf(entries), [entries]), routes = useMemo(() => kindRoutes(entries), [entries]);
   const changes = useMemo(() => [...events, ...log?.changes ?? []], [events, log?.changes]);
@@ -88,7 +87,7 @@ export function ServiceDesk({ plugins: entries, log, events = nothing, findings 
     node?.focus({ preventScroll: true });
   }, [kindJump]);
 
-  if (!plugins.length) return <div className={cx("du-preferences-services", className)}><Empty layout="panel" title={words.none} /></div>;
+  if (!plugins.length) return <div style={style} ref={ref} className={cx("du-preferences-services", className)}><Empty layout="panel" title={words.none} /></div>;
 
   const watched = isWatched(entries) !== false, plugin = plugins.find(({ name }) => name === at.plugin);
   const shownPlugins = plugins.filter(({ name, now, next }) => matchesPreference(query, [name, ...[now, next].flatMap((entry) => entry?.layers.flatMap((layer) =>
@@ -96,7 +95,7 @@ export function ServiceDesk({ plugins: entries, log, events = nothing, findings 
   const shownRoutes = routes.filter((route) => matchesPreference(query, [route.kind, ...[...stances.flatMap((does) => route[does]), ...route.declared].map(({ target: { plugin: name }, layer }) => `${name} ${layerTitle(words, layer)}`)]));
   const matched = view === "plugins" ? shownPlugins.length : shownRoutes.length;
 
-  return <div className={cx("du-preferences-services", className)}>
+  return <div style={style} ref={ref} className={cx("du-preferences-services", className)}>
     <ServiceFindings findings={findings} watched={watched} onLocate={locate} onOpenKind={openKind} />
     <div className="du-preferences-services-body">
       <div ref={list} className="du-preferences-services-list">

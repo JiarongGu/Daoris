@@ -1,4 +1,6 @@
 // 放在对话里的几行摘录：先看个大概，要细看就到旁边去。
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useWords as useSharedWords } from "../../foundation/words.tsx";
 import { Button } from "../../foundation/button.tsx";
 import { useReading } from "../core/content.ts";
@@ -14,7 +16,7 @@ import { OutputBody } from "./body.tsx";
 import "../styles/parts.css";
 import "../styles/reader.css";
 
-export interface OutputExcerptProps {
+export interface OutputExcerptProps extends RootProps<HTMLElement> {
   item: OutputItem;
   /** 最多几行高。 */
   lines?: number;
@@ -23,7 +25,7 @@ export interface OutputExcerptProps {
 }
 
 /** 摘录。截短了会写明看到多少、一共多少、完整的在哪里。 */
-export function OutputExcerpt({ item, lines = 10, head = true }: OutputExcerptProps) {
+export function OutputExcerpt({ item, lines = 10, head = true, className, style, ref }: OutputExcerptProps) {
   const words = useWords();
   const { locale } = useSharedWords();
   const { store, handlers } = useOutputParts();
@@ -32,7 +34,7 @@ export function OutputExcerpt({ item, lines = 10, head = true }: OutputExcerptPr
   const reading = useReading(store, item, handlers.onLoad, words.failed);
   const extent = useExtent(reading.piece?.content, reading.piece?.extent);
   return (
-    <section className="du-outputs-excerpt" data-active={shown && current?.id === item.id || undefined} aria-label={item.title}>
+    <section style={style} ref={ref} className={cx("du-outputs-excerpt", className)} data-active={shown && current?.id === item.id || undefined} aria-label={item.title}>
       {head && <header><OutputMark item={item} /><strong className="du-outputs-ellipsis">{item.title}</strong><span className="du-outputs-quiet">{describe(item, words, locale, items)}</span><OutputActs acting={acting} size="xs" reveal={false} /></header>}
       <div className="du-outputs-excerpt-body"><OutputBody item={item} reading={reading} acting={acting} variant="excerpt" lines={lines} /></div>
       <footer>

@@ -1,4 +1,5 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import type { RootProps } from "../foundation/utils.ts";
+import { useEffect, useState, type ReactNode } from "react";
 import { Icon } from "./core/icons.tsx";
 import { Button, IconButton } from "../foundation/button.tsx";
 import { useDeckSource, useDeckState, useMediaDeck, type MediaDeck } from "./core/deck.ts";
@@ -14,7 +15,7 @@ import "./styles/base.css";
 import "./styles/audio.css";
 import "./styles/picture.css";
 
-export interface AudioPlayerProps {
+export interface AudioPlayerProps extends RootProps {
   /** 还没准备好时不给，播放器保持等待的样子。 */
   src?: string;
   title: string;
@@ -40,14 +41,12 @@ export interface AudioPlayerProps {
   /** 标题右边的操作，例如下载。 */
   actions?: ReactNode;
   onEnded?: () => void;
-  className?: string;
-  style?: CSSProperties;
 }
 
 /** 音频播放器。同一页里一次只响一个。 */
 export function AudioPlayer({
   src, title, description, artwork, deck: given, peaks, duration = 0, layout = "full", chapters, markers, onMarkerMove, onMarkerAdd,
-  sectionable = false, onSectionChange, actions, onEnded, className, style,
+  sectionable = false, onSectionChange, actions, onEnded, className, style, ref,
 }: AudioPlayerProps) {
   const words = useMediaWords();
   const own = useMediaDeck();
@@ -80,7 +79,7 @@ export function AudioPlayer({
   const waiting = state.waiting ? words.buffering : !src ? words.playerPending : null;
 
   return (
-    <div className={cx("du-media-audio", className)} style={style} data-layout={layout} role="group" aria-label={title}
+    <div ref={ref} className={cx("du-media-audio", className)} style={style} data-layout={layout} role="group" aria-label={title}
       onKeyDown={(event) => src && handleDeckKey(event, deck, { onMarker: onMarkerAdd && (() => onMarkerAdd(deck.time())) })}>
       <audio ref={deck.attach} src={src} preload="metadata" onEnded={onEnded} />
       {compact ? (

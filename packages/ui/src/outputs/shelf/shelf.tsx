@@ -4,13 +4,14 @@
   有得看的几件排在最前，两列，露出自己的开头；旁边开着阅读区时，它们也收成一行。
   不需要 OutputsProvider，也不认识会话。每一行说什么、按下去做什么都由使用者给。
 */
+import { useMergedRef } from "../../foundation/hooks.ts";
 import { use, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { DiffStat } from "../../developer/diff/DiffStat.tsx";
 import { SearchField } from "../../forms/index.ts";
 import { Icon } from "../../foundation/icon.tsx";
 import { Skeleton } from "../../foundation/loading.tsx";
 import { VisuallyHidden } from "../../foundation/text.tsx";
-import { commandKey, cx, isComposing } from "../../foundation/utils.ts";
+import { commandKey, cx, isComposing, type RootProps } from "../../foundation/utils.ts";
 import { textFinder } from "../core/gather.ts";
 import { useStops } from "../list/stops.ts";
 import { Heading } from "../parts/heading.tsx";
@@ -43,7 +44,7 @@ export interface ShelfGroup {
   note?: string | undefined;
 }
 
-export interface ShelfProps {
+export interface ShelfProps extends RootProps {
   /** 整张清单的名字。 */
   label: string;
   groups: readonly ShelfGroup[];
@@ -90,9 +91,10 @@ export function Waiting({ rows }: { rows: number }) {
 }
 
 /** 整张只占一个 Tab 位，上下键走到哪一行，再按 Tab 才进这一行的按钮。收起的组找东西时一样找得到。 */
-export function Shelf({ label, groups: given, current, findAt = 14, empty, waiting, more }: ShelfProps) {
+export function Shelf({ label, groups: given, current, findAt = 14, empty, waiting, more, className, style, ref }: ShelfProps) {
   const words = useWords();
   const root = useRef<HTMLDivElement>(null);
+  const outer = useMergedRef(root, ref);
   const [own] = useState(createShelfMemory), memory = use(Remembered) ?? own;
   const [turned, turn] = useRemembered(memory, "turned"), [extents, extend] = useRemembered(memory, "shown"), [query, find] = useRemembered(memory, "query");
   // 指针停在清单上时，后来写好的不把别的挤开，免得按到另一件上。离开以后再照新的次序排。
@@ -132,7 +134,7 @@ export function Shelf({ label, groups: given, current, findAt = 14, empty, waiti
   const hits = found ? found.reduce((sum, { items }) => sum + items.length, 0) : 0;
   useEffect(() => { memory.last = last; if (!waiting) memory.rows = all.length; });
   return (
-    <div ref={root} role="group" aria-label={label} className="du-outputs-list du-outputs-shelf" aria-busy={waiting || undefined} data-finds={all.length > 0 || undefined}
+    <div style={style} ref={outer} role="group" aria-label={label} className={cx("du-outputs-list du-outputs-shelf", className)} aria-busy={waiting || undefined} data-finds={all.length > 0 || undefined}
       onPointerEnter={(event) => point(event.pointerType === "mouse")} onPointerLeave={() => point(false)} onFocus={stops.onFocus} onKeyDown={onKeyDown}>
       {findable && <div ref={finder} className="du-outputs-shelf-find" onBlur={() => { if (query === "") ask(false); }}><SearchField size="sm" value={query} onChange={(next) => find(next)} label={finding} /></div>}
       {found ? <>

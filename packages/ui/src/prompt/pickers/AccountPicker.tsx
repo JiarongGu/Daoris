@@ -1,4 +1,6 @@
 /* 账号与各自的额度。每段额度单独画，不相加，没有报告的写明没有报告。 */
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { Badge } from "../../foundation/status.tsx";
 import { IconButton, Button, TextButton } from "../../foundation/button.tsx";
 import { useNow, useRoving } from "../../foundation/hooks.ts";
@@ -16,10 +18,10 @@ const usable: Record<AccountState, boolean> = { ready: true, limited: true, unch
 
 export const accountSummary = (account: AccountOption, words: PromptWords) => account.state === "ready" ? account.name : `${account.name} · ${words.account.states[account.state]}`;
 
-export function UsageWindows({ windows, now }: { windows: readonly UsageWindow[]; now: number }) {
+export function UsageWindows({ windows, now, className, style, ref }: { windows: readonly UsageWindow[]; now: number } & RootProps<HTMLUListElement>) {
   const words = usePromptWords();
   return (
-    <ul className="du-prompt-windows">
+    <ul style={style} ref={ref} className={cx("du-prompt-windows", className)}>
       {windows.map(item => {
         const said = item.value ?? (item.used === undefined ? words.run.unreported : words.percent(item.used));
         const when = item.resets === undefined ? "" : words.resets(untilText(item.resets, now, words));
@@ -35,7 +37,7 @@ export function UsageWindows({ windows, now }: { windows: readonly UsageWindow[]
   );
 }
 
-export interface AccountListProps {
+export interface AccountListProps extends RootProps {
   accounts: readonly AccountOption[];
   /** null 是自动选择。 */
   value: string | null;
@@ -49,7 +51,7 @@ export interface AccountListProps {
   only?: readonly string[] | undefined;
 }
 
-export function AccountList({ accounts, value, onChange, onSignIn, onRefresh, onManage, maker, only }: AccountListProps) {
+export function AccountList({ accounts, value, onChange, onSignIn, onRefresh, onManage, maker, only, className, style, ref }: AccountListProps) {
   const words = usePromptWords();
   const now = useNow(30_000);
   const roving = useRoving({ selector: "[role=radio]", orientation: "vertical" });
@@ -58,7 +60,7 @@ export function AccountList({ accounts, value, onChange, onSignIn, onRefresh, on
   const mixed = new Set(shown.map(account => account.maker)).size > 1;
   const inside = value === null || shown.some(account => account.id === value);
   return (
-    <div className="du-prompt-accounts">
+    <div style={style} ref={ref} className={cx("du-prompt-accounts", className)}>
       <div role="radiogroup" aria-label={words.account.title} onKeyDown={roving}>
         <button type="button" role="radio" aria-checked={value === null} tabIndex={value === null || !inside ? 0 : -1} className="du-prompt-account-main" onClick={() => onChange(null)}>
           <Icon name="sort" size="md" /><span className="du-prompt-account-name"><span>{words.account.auto}</span><small>{words.account.autoDetail}</small></span><span className="du-prompt-radio" aria-hidden="true" />
@@ -91,15 +93,15 @@ export function AccountList({ accounts, value, onChange, onSignIn, onRefresh, on
   );
 }
 
-export interface AccountPickerProps extends AccountListProps { disabled?: boolean; folds?: boolean }
+export interface AccountPickerProps extends Omit<AccountListProps, "ref">, RootProps<HTMLButtonElement> { disabled?: boolean; folds?: boolean }
 
-export function AccountPicker({ disabled, folds, ...list }: AccountPickerProps) {
+export function AccountPicker({ disabled, folds, className, style, ref, ...list }: AccountPickerProps) {
   const words = usePromptWords();
   const { accounts, value, onChange } = list;
   const account = accounts.find(item => item.id === value);
   const trouble = account && account.state !== "ready" && account.state !== "unchecked";
   return (
-    <PickerChip icon="person" folds={folds} title={words.account.title} width={330} disabled={disabled} tone={trouble ? "warning" : "neutral"} hint={words.account.title} aria-label={words.account.current(account ? accountSummary(account, words) : words.account.auto)}
+    <PickerChip className={className} style={style} ref={ref} icon="person" folds={folds} title={words.account.title} width={330} disabled={disabled} tone={trouble ? "warning" : "neutral"} hint={words.account.title} aria-label={words.account.current(account ? accountSummary(account, words) : words.account.auto)}
       panel={close => <div className="du-prompt-panel"><AccountList {...list} onChange={id => { onChange(id); close(); }} /></div>}>
       {account ? account.name : words.account.auto}
     </PickerChip>

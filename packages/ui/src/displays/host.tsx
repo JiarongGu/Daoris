@@ -3,7 +3,7 @@ import { Button, ButtonLink, type ButtonLook } from "../foundation/button.tsx";
 import { useLatest } from "../foundation/hooks.ts";
 import type { IconSource } from "../foundation/icon.tsx";
 import { Link } from "../foundation/text.tsx";
-import { commandKey, cx } from "../foundation/utils.ts";
+import { commandKey, cx, type RootProps } from "../foundation/utils.ts";
 import { findRenderer } from "./core.ts";
 import type { Display, DisplayActionEvent, DisplayProblem, DisplayRendererEntry, DisplayRenderers, DisplaySpot, DisplayVisit } from "./types.ts";
 import { displayWords, type DisplayWords } from "./words.tsx";
@@ -117,20 +117,19 @@ export function DisplayProvider({ renderers, displays, place, onVisit, onAction,
   return <HostContext value={host}><GivenContext value={given}>{children}</GivenContext></HostContext>;
 }
 
-export interface DisplayLinkProps extends ButtonLook {
+export interface DisplayLinkProps extends ButtonLook, Pick<RootProps, "className" | "style"> {
   to: string;
   children: ReactNode;
   /** 画成按钮；默认是句子里的链接。 */
   button?: boolean;
   icon?: IconSource;
-  className?: string;
 }
 
 /** 通向一个地方的链接。去不了的地方只剩文字，不会有按了没反应的链接。 */
-export function DisplayLink({ to, children, button, icon, variant, tone, size = "sm", className }: DisplayLinkProps) {
+export function DisplayLink({ to, children, button, icon, variant, tone, size = "sm", className, style }: DisplayLinkProps) {
   const host = useHost();
   const spot = useSpot();
-  if (!host.leads(to)) return <span className={className}>{children}</span>;
+  if (!host.leads(to)) return <span style={style} className={className}>{children}</span>;
   const { outside, href } = host.placeOf(to) ?? { outside: false };
   const go = (event: MouseEvent) => {
     if (host.visit({ ...spot, to, newWindow: commandKey(event) })) event.preventDefault();
@@ -138,10 +137,10 @@ export function DisplayLink({ to, children, button, icon, variant, tone, size = 
   const look = { variant, tone, size };
   if (href !== undefined) {
     return button
-      ? <ButtonLink {...look} href={href} external={outside} icon={icon} className={className} onClick={go}>{children}</ButtonLink>
-      : <Link href={href} external={outside} className={className} onClick={go}>{children}</Link>;
+      ? <ButtonLink style={style} {...look} href={href} external={outside} icon={icon} className={className} onClick={go}>{children}</ButtonLink>
+      : <Link style={style} href={href} external={outside} className={className} onClick={go}>{children}</Link>;
   }
   return button
-    ? <Button {...look} icon={icon} className={className} onClick={go}>{children}</Button>
-    : <button type="button" className={cx("du-foundation-link", "du-displays-link", className)} onClick={go}>{children}</button>;
+    ? <Button style={style} {...look} icon={icon} className={className} onClick={go}>{children}</Button>
+    : <button style={style} type="button" className={cx("du-foundation-link", "du-displays-link", className)} onClick={go}>{children}</button>;
 }

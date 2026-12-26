@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import type { ReactNode } from "react";
 import type { Identity, IdentityHandlers, Invitation } from "../core/types.ts";
 import { concealHandle } from "../core/secret.ts";
@@ -9,11 +10,11 @@ import "../styles/base.css";
 import "../styles/people.css";
 
 /** 人是圆的，组织是方的。 */
-export function IdentityMark({ identity, size = "sm" }: { identity: Pick<Identity, "name" | "kind" | "picture" | "icon">; size?: AvatarSize }) {
-  return <Avatar name={identity.name} src={identity.picture} icon={identity.icon} size={size} shape={identity.kind === "personal" ? "circle" : "square"} decorative />;
+export function IdentityMark({ identity, size = "sm", className, style, ref }: { identity: Pick<Identity, "name" | "kind" | "picture" | "icon">; size?: AvatarSize } & RootProps<HTMLSpanElement>) {
+  return <Avatar ref={ref} className={className} style={style} name={identity.name} src={identity.picture} icon={identity.icon} size={size} shape={identity.kind === "personal" ? "circle" : "square"} decorative />;
 }
 
-export interface IdentitySwitcherProps extends Pick<IdentityHandlers, "onSwitch" | "onVerify" | "onAccept" | "onManage" | "onAdd" | "onSignOut"> {
+export interface IdentitySwitcherProps extends Pick<IdentityHandlers, "onSwitch" | "onVerify" | "onAccept" | "onManage" | "onAdd" | "onSignOut">, RootProps<HTMLSpanElement> {
   identities: readonly Identity[];
   current: string;
   invitations?: readonly Invitation[];
@@ -22,18 +23,17 @@ export interface IdentitySwitcherProps extends Pick<IdentityHandlers, "onSwitch"
   /** 添在菜单里的其他项，例如外观、帮助。用 Navigation 的菜单项写。 */
   children?: ReactNode;
   side?: "top" | "bottom";
-  className?: string;
 }
 
 /** 窗口角上的那一个：现在是谁，换成谁，还有退出。待接受的邀请也在这里提醒。 */
-export function IdentitySwitcher({ identities, current, invitations = [], compact, children, side = "top", className, ...acts }: IdentitySwitcherProps) {
+export function IdentitySwitcher({ identities, current, invitations = [], compact, children, side = "top", className, style, ref, ...acts }: IdentitySwitcherProps) {
   const { words, conceal } = useAccessSettings(), w = words.identity, report = useReport<IdentityHandlers>(acts), now = identities.find((one) => one.id === current);
   const handle = (text: string | undefined) => (text && conceal ? concealHandle(text) : text);
   const say = (one: Identity) => [one.kind === "personal" ? handle(one.handle) : one.role, one.plan].filter(Boolean).join(" · ");
   const others = invitations.length + identities.filter((one) => one.id !== current).reduce((sum, one) => sum + (one.unread ?? 0), 0);
   const switching = report.busy("switch");
   return (
-    <span className={cx("du-identity-switcher", className)}>
+    <span style={style} ref={ref} className={cx("du-identity-switcher", className)}>
       <Menu side={side} align="start" label={w.menu} trigger={(
         <button type="button" className="du-identity-switch" data-compact={compact || undefined} aria-label={now ? w.current(now.name) : w.menu} aria-busy={switching || undefined}>
           {now ? <IdentityMark identity={now} /> : <Icon name="person" size="lg" />}

@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { CheckMark } from "../../foundation/check.tsx";
 import { useId, useMemo, useRef, useState } from "react";
 import type { PointerEvent, ReactNode } from "react";
@@ -18,7 +19,7 @@ import "../styles/choice.css";
 import "../styles/select.css";
 import "../styles/combine.css";
 
-export interface SelectableListProps<T> extends Omit<SelectionOptions, "keys" | "canSelect" | "columns"> {
+export interface SelectableListProps<T> extends Omit<SelectionOptions, "keys" | "canSelect" | "columns">, RootProps {
   items: readonly T[];
   keyOf: (item: T) => string;
   /** 每一项的名字，读屏用 */
@@ -33,7 +34,6 @@ export interface SelectableListProps<T> extends Omit<SelectionOptions, "keys" | 
   /** 选中之后顶上的一条：几项、能做什么 */
   actions?: (selection: Selection) => ReactNode;
   empty?: ReactNode;
-  className?: string;
   "aria-label": string;
 }
 
@@ -92,7 +92,7 @@ export function SelectableList<T>(props: SelectableListProps<T>) {
   };
 
   return (
-    <div className={cx("du-forms-selectable", className)}>
+    <div style={props.style} ref={props.ref} className={cx("du-forms-selectable", className)}>
       {actions ? <SelectionBar selection={selection}>{selection.value.length ? actions(selection) : null}</SelectionBar> : null}
       <div
         ref={box}
@@ -149,19 +149,18 @@ export function SelectableList<T>(props: SelectableListProps<T>) {
   );
 }
 
-export interface SelectionBarProps {
+export interface SelectionBarProps extends RootProps {
   selection: Selection;
   /** 选中之后能做的事 */
   children?: ReactNode;
-  className?: string;
 }
 
 /** 选了几项、全选、清空，和对这几项的动作。没选的时候只剩全选。 */
-export function SelectionBar({ selection, children, className }: SelectionBarProps) {
+export function SelectionBar({ selection, children, className, style, ref }: SelectionBarProps) {
   const words = useWords();
   const count = selection.value.length;
   return (
-    <div className={cx("du-forms-selection-bar", count > 0 && "is-on", className)}>
+    <div style={style} ref={ref} className={cx("du-forms-selection-bar", count > 0 && "is-on", className)}>
       <button
         type="button"
         role="checkbox"
@@ -181,7 +180,7 @@ export function SelectionBar({ selection, children, className }: SelectionBarPro
   );
 }
 
-export interface TransferListProps extends ControlProps {
+export interface TransferListProps extends ControlProps, RootProps {
   options: readonly Option<string>[];
   value?: readonly string[];
   defaultValue?: readonly string[];
@@ -190,7 +189,6 @@ export interface TransferListProps extends ControlProps {
   /** 右边按加入的先后排；默认按原来的次序 */
   keepOrder?: boolean;
   titles?: [string, string];
-  className?: string;
 }
 
 /** 左右两栏，把要的挪到右边。双击或回车直接挪一项，选几项一起挪。 */
@@ -210,7 +208,7 @@ export function TransferList(props: TransferListProps) {
   const add = (keys: readonly string[]) => set([...now, ...keys.filter((key) => !inside.has(key))], { reason: "pick" });
   const drop = (keys: readonly string[]) => set(now.filter((one) => !keys.includes(one)), { reason: "remove" });
   return (
-    <div {...control.region} role="group" data-tone={control.tone} className={cx("du-forms-transfer", control.disabled && "is-disabled", className)}>
+    <div style={props.style} ref={props.ref} {...control.region} role="group" data-tone={control.tone} className={cx("du-forms-transfer", control.disabled && "is-disabled", className)}>
       <TransferSide title={titles?.[0] ?? words.available} options={left} searchable={searchable} still={still} act={words.moveRight} onMove={add} />
       <TransferSide title={titles?.[1] ?? words.chosen} options={right} searchable={searchable} still={still} act={words.moveLeft} onMove={drop} back />
     </div>

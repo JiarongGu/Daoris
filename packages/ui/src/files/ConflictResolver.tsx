@@ -1,3 +1,4 @@
+import type { RootProps } from "../foundation/utils.ts";
 import { useFileWords, type FileWords } from "./words.ts";
 import { Input } from "../foundation/input.tsx";
 import { useId, useRef, useState } from "react";
@@ -49,7 +50,7 @@ export interface ConflictDecision {
 
 export type ConflictDecisions = Readonly<Record<string, ConflictDecision>>;
 
-export interface ConflictResolverProps {
+export interface ConflictResolverProps extends RootProps<HTMLElement> {
   conflicts: readonly FileConflict[];
   /** 目标位置的名字。 */
   destination: string;
@@ -62,7 +63,6 @@ export interface ConflictResolverProps {
   onCancel?: () => void;
   busy?: boolean;
   now?: FileTime;
-  className?: string;
 }
 
 const words = (w: FileWords): Record<ConflictAction, { title: string; text: string; done: string }> => ({
@@ -211,7 +211,7 @@ export function ConflictResolver(props: ConflictResolverProps) {
   const options = actionsFor(conflict);
   const problem = problemOf(conflict);
   return (
-    <section aria-labelledby={`${id}-title`} className={cx("du-files-root du-files-clash", className)} onKeyDown={onKeyDown}>
+    <section style={props.style} ref={props.ref} aria-labelledby={`${id}-title`} className={cx("du-files-root du-files-clash", className)} onKeyDown={onKeyDown}>
       <header className="du-files-clash-head">
         <h2 id={`${id}-title`}>{conflicts.length === 1 ? w.oneExists(destination) : w.manyExist(destination, conflicts.length)}</h2>
         <p>{open.length === 0 ? w.allDecided : conflicts.length === 1 ? w.pickOne : w.stillOpen(open.length)}</p>

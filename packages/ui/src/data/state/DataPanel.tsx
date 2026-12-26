@@ -7,7 +7,7 @@ import { relativeTime } from "../../foundation/time.tsx";
 import { toTime, type Moment } from "../../foundation/format.ts";
 import { Icon } from "../../foundation/icon.tsx";
 import { useDelayed } from "../../foundation/hooks.ts";
-import { cx } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import { ChartViewContext } from "../chart/frame.tsx";
 import { Say } from "../core/controls.tsx";
 import { formatDate } from "../core/format.ts";
@@ -21,11 +21,11 @@ export type DataStatus = "ready" | "loading" | "refreshing" | "empty" | "filtere
 export type SkeletonShape = "chart" | "bars" | "donut" | "list" | "metrics" | "text";
 
 /** 还没到的内容占着自己的形状。快的时候不闪。 */
-export function DataSkeleton({ shape = "chart", height = 200, rows = 5 }: { shape?: SkeletonShape; height?: number; rows?: number }) {
+export function DataSkeleton({ shape = "chart", height = 200, rows = 5, className, style, ref }: { shape?: SkeletonShape; height?: number; rows?: number } & RootProps) {
   const w = useDataWords();
   const shown = useDelayed(true, 140, 0);
   const bars = [46, 68, 54, 82, 60, 74, 90, 64, 78, 52, 70, 86];
-  return <div className="du-data-skeleton" data-shape={shape} data-shown={shown || undefined} style={{ minHeight: shape === "text" || shape === "list" || shape === "metrics" ? undefined : height }}>
+  return <div ref={ref} className={cx("du-data-skeleton", className)} data-shape={shape} data-shown={shown || undefined} style={{ minHeight: shape === "text" || shape === "list" || shape === "metrics" ? undefined : height, ...style }}>
     <Say>{w.loading}</Say>
     <div aria-hidden="true">{shape === "chart" || shape === "bars" ? bars.map((bar, index) => <Skeleton key={index} shape="block" height={`${bar}%`} />)
       : shape === "donut" ? <><Skeleton shape="circle" width={150} className="du-data-bone-ring" /><span className="du-data-bone-lines">{[80, 64, 72, 50].map((wide) => <Skeleton key={wide} width={`${wide}%`} />)}</span></>
@@ -58,19 +58,19 @@ export function DataState({ status, skeleton, message, onRetry, onClearFilters, 
   </div>;
 }
 
-export interface FreshnessProps { at: Moment; now?: Moment; busy?: boolean; /** 超过多久算旧，毫秒。 */ staleAfter?: number; onRefresh?: () => void }
+export interface FreshnessProps extends RootProps<HTMLSpanElement> { at: Moment; now?: Moment; busy?: boolean; /** 超过多久算旧，毫秒。 */ staleAfter?: number; onRefresh?: () => void }
 
 /** 数据是什么时候的，能不能再取一次。 */
-export function Freshness({ at, now = Date.now(), busy, staleAfter, onRefresh }: FreshnessProps) {
+export function Freshness({ at, now = Date.now(), busy, staleAfter, onRefresh, className, style, ref }: FreshnessProps) {
   const w = useDataWords();
   const old = staleAfter !== undefined && toTime(now) - toTime(at) > staleAfter;
-  return <span className="du-data-fresh" data-old={old || undefined}>
+  return <span style={style} ref={ref} className={cx("du-data-fresh", className)} data-old={old || undefined}>
     <Hint content={formatDate(at, "full", w.locale)}><span>{busy ? w.refreshing : w.updated(relativeTime(at, toTime(now), w))}</span></Hint>
     {busy ? <Spinner size="sm" /> : onRefresh && <IconButton size="xs" icon="refresh" label={w.refresh} onClick={onRefresh} />}
   </span>;
 }
 
-export interface DataPanelProps {
+export interface DataPanelProps extends RootProps<HTMLElement> {
   title: ReactNode;
   /** 一句话说清这张图在讲什么。 */
   description?: ReactNode;
@@ -87,16 +87,15 @@ export interface DataPanelProps {
   /** 内容贴边，表格和列表用。 */
   flush?: boolean;
   children?: ReactNode;
-  className?: string;
 }
 
 /** 装一张图或一张表的面板：标题、说明、动作、状态、脚注都有固定的位置。 */
-export function DataPanel({ title, description, hint, actions, switchable, status = "ready", skeleton, message, onRetry, onClearFilters, footer, flush, children, className }: DataPanelProps) {
+export function DataPanel({ title, description, hint, actions, switchable, status = "ready", skeleton, message, onRetry, onClearFilters, footer, flush, children, className, style, ref }: DataPanelProps) {
   const w = useDataWords();
   const id = useId();
   const [view, setView] = useState<"chart" | "table">("chart");
   const busy = useDelayed(status === "refreshing");
-  return <section className={cx("du-data-panel", className)} aria-labelledby={id} data-flush={flush || undefined}>
+  return <section style={style} ref={ref} className={cx("du-data-panel", className)} aria-labelledby={id} data-flush={flush || undefined}>
     {busy && <span className="du-data-progress" aria-hidden="true" />}
     <header><div><h3 id={id}>{title}{hint && <Hint content={hint}><span className="du-data-hint" tabIndex={0} role="note" aria-label={typeof hint === "string" ? hint : undefined}><Icon name="info" size="sm" /></span></Hint>}</h3>{description && <p>{description}</p>}</div>
       <div className="du-data-panel-acts">{actions}{switchable && <IconButton size="xs" pressed={view === "table"} icon={view === "chart" ? "table" : "chart"} label={view === "chart" ? w.asTable : w.asChart} onClick={() => setView(view === "chart" ? "table" : "chart")} />}</div></header>

@@ -3,8 +3,10 @@
   清单一直在，不拆也不重取：回去时滚到哪里、展开了哪几组、找的词都还在，焦点落回打开它的那一行。
   读过的每一件也记着读到哪里，翻过去再翻回来接着读。整个撤掉再回来，把同一份 memory 给它就行。
 */
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { createContext, use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { useWidth } from "../../foundation/hooks.ts";
+import { useWidth, useMergedRef } from "../../foundation/hooks.ts";
 import { createShelfMemory, keepRead, Remembered, returnTo, type ShelfMemory } from "./memory.ts";
 import "../styles/parts.css";
 import "../styles/shelf.css";
@@ -17,7 +19,7 @@ export const useBesideShelf = () => use(Beside);
 /** 正有一件打开着：和清单并排，或者盖住了清单。 */
 export const useReadingShelf = () => use(Reading);
 
-export interface ShelfSplitProps {
+export interface ShelfSplitProps extends RootProps {
   list: ReactNode;
   /** 正在读哪一样。没读过的从头看起，读过的回到上次的地方；没有就只有清单。 */
   reading?: string | undefined;
@@ -32,8 +34,9 @@ export interface ShelfSplitProps {
   children?: ReactNode;
 }
 
-export function ShelfSplit({ list, reading, label, fresh, memory: given, splitAt = 720, children }: ShelfSplitProps) {
+export function ShelfSplit({ list, reading, label, fresh, memory: given, splitAt = 720, children, className, style, ref }: ShelfSplitProps) {
   const root = useRef<HTMLDivElement>(null), lists = useRef<HTMLDivElement>(null), pane = useRef<HTMLDivElement>(null);
+  const outer = useMergedRef(root, ref);
   const split = useWidth(root) >= splitAt, covered = reading !== undefined && !split, beside = reading !== undefined && split;
   const [own] = useState(createShelfMemory), memory = given ?? own;
   // 打开它的那一行，回来时要用。名字对得上的不一定还在，例如它被收进了一组里。
@@ -70,7 +73,7 @@ export function ShelfSplit({ list, reading, label, fresh, memory: given, splitAt
   }, [reading, split]);
 
   return (
-    <div ref={root} className="du-outputs-split" data-split={split || undefined} data-reading={reading === undefined ? undefined : true}>
+    <div style={style} ref={outer} className={cx("du-outputs-split", className)} data-split={split || undefined} data-reading={reading === undefined ? undefined : true}>
       <div ref={lists} className="du-outputs-split-list" inert={covered} data-away={covered || undefined}
         onScroll={(event) => { if (event.target === event.currentTarget && !beside && !listing.current) memory.top = event.currentTarget.scrollTop; }}
         onClickCapture={(event) => { from.current = (event.target as HTMLElement).closest<HTMLElement>("button, a"); }}>

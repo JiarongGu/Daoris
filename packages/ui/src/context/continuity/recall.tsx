@@ -4,12 +4,12 @@ import { Badge } from "../../foundation/status.tsx";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { useLatest } from "../../foundation/hooks.ts";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
-import { cx, isComposing, reasonOf } from "../../foundation/utils.ts";
+import { cx, isComposing, reasonOf, type RootProps } from "../../foundation/utils.ts";
 import { useWords } from "../../foundation/words.tsx";
 import { useTask } from "../core/hooks.ts";
 import { groupBy } from "../core/text.ts";
 import { daysApart, monthLabel, toTime } from "../core/time.ts";
-import type { Awaitable, RootProps } from "../core/types.ts";
+import type { Awaitable } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Meta, Section } from "../parts/basics.tsx";
 import type { BriefItem, Milestone, MilestoneKind, RecallHit, RecallKind } from "./types.ts";
@@ -23,7 +23,7 @@ import { Timestamp } from "../../foundation/time.tsx";
 import { Highlight } from "../../foundation/text.tsx";
 import "../rail/rail.css";
 
-export interface ContinuityBriefProps extends RootProps {
+export interface ContinuityBriefProps extends RootProps<HTMLElement> {
   /** 离开了多少毫秒。 */
   away?: number;
   /** 一两句话的总述。 */
@@ -42,7 +42,7 @@ export interface ContinuityBriefProps extends RootProps {
 }
 
 /** 隔了一阵回来先看这个：什么等你定、做完了什么、什么变了、接下来是什么。 */
-export function ContinuityBrief({ away, text, needs = [], done = [], changed = [], moving = [], limit = 3, onOpen, onResume, onSeen, className, id }: ContinuityBriefProps) {
+export function ContinuityBrief({ away, text, needs = [], done = [], changed = [], moving = [], limit = 3, onOpen, onResume, onSeen, className, style, ref }: ContinuityBriefProps) {
   const { brief: w } = useContextWords();
   const [wide, setWide] = useState<ReadonlySet<string>>(new Set());
   const task = useTask();
@@ -50,7 +50,7 @@ export function ContinuityBrief({ away, text, needs = [], done = [], changed = [
   const gone = minutes >= 2880 ? w.days(Math.round(minutes / 1440)) : minutes >= 60 ? w.hours(Math.round(minutes / 60)) : w.minutes(Math.max(1, minutes));
   const groups = ([["needs", w.needs, "help", needs], ["done", w.done, "success", done], ["changed", w.changed, "refresh", changed], ["moving", w.moving, "circleHalf", moving]] as [string, string, IconName, readonly BriefItem[]][]).filter(([, , , items]) => items.length > 0);
   return (
-    <section id={id} aria-label={w.title} className={cx("du-context", "du-context-panel", "du-context-brief", className)}>
+    <section style={style} ref={ref} aria-label={w.title} className={cx("du-context", "du-context-panel", "du-context-brief", className)}>
       <header className="du-context-row du-context-wrap">
         <div className="du-context-grow"><h2>{w.title}</h2>{away !== undefined && <p className="du-context-note">{w.away(gone)}</p>}</div>
         {onSeen && <Button size="sm" variant="ghost" onClick={onSeen}>{w.seen}</Button>}
@@ -93,7 +93,7 @@ export interface ContinuityTimelineProps extends RootProps {
 }
 
 /** 几个月的来路，按月排。停了很久的地方会标出来，接手的人一眼看出断在哪里。 */
-export function ContinuityTimeline({ milestones, onOpen, gapDays = 10, className, id }: ContinuityTimelineProps) {
+export function ContinuityTimeline({ milestones, onOpen, gapDays = 10, className,  }: ContinuityTimelineProps) {
   const { timeline: w, common } = useContextWords();
   const { locale } = useWords();
   const [kind, setKind] = useState<MilestoneKind | "all">("all");
@@ -102,9 +102,9 @@ export function ContinuityTimeline({ milestones, onOpen, gapDays = 10, className
   const kinds = [...new Set(sorted.map((each) => each.kind))];
   const gaps = new Map<string, number>();
   sorted.forEach((each, at) => { const next = sorted[at + 1]; if (next) { const days = daysApart(toTime(next.at), toTime(each.at)); if (days >= gapDays) gaps.set(each.id, days); } });
-  if (milestones.length === 0) return <Section id={id} className={className} title={w.title}><Empty art={<Icon name="history" size="xl" />} title={w.empty} /></Section>;
+  if (milestones.length === 0) return <Section className={className} title={w.title}><Empty art={<Icon name="history" size="xl" />} title={w.empty} /></Section>;
   return (
-    <Section id={id} className={className} title={w.title} description={w.hint}>
+    <Section className={className} title={w.title} description={w.hint}>
       {kinds.length > 1 && <Segments label={common.filter} value={kind} onChange={setKind} options={[{ value: "all", label: common.all }, ...kinds.map((value) => ({ value, label: w.kinds[value] }))]} />}
       {groupBy(shown, (each) => monthLabel(each.at, locale)).map(([month, items]) => (
         <div key={month} className="du-context-month">
@@ -140,7 +140,7 @@ export interface RecallSearchProps extends RootProps {
 const recallIcon: Record<RecallKind, IconName> = { conversation: "chat", memory: "bookmark", decision: "flag", knowledge: "book", work: "layers" };
 
 /** 找以前说过、定过、做过的。边打边找，每条都带出处；方向键选，回车打开，Ctrl+回车带进对话。 */
-export function RecallSearch({ onSearch, onOpen, onUse, acrossProjects, defaultQuery = "", className, id }: RecallSearchProps) {
+export function RecallSearch({ onSearch, onOpen, onUse, acrossProjects, defaultQuery = "", className,  }: RecallSearchProps) {
   const { recall: w, common } = useContextWords();
   const [query, setQuery] = useState(defaultQuery);
   const [everywhere, setEverywhere] = useState(false);
@@ -178,7 +178,7 @@ export function RecallSearch({ onSearch, onOpen, onUse, acrossProjects, defaultQ
   useEffect(() => { rows.current?.querySelector("[data-active]")?.scrollIntoView({ block: "nearest" }); }, [active]);
   const use = (hit: RecallHit) => { if (onUse && !hit.used) void task.run(() => onUse(hit)); };
   return (
-    <Section id={id} className={className} title={w.title}>
+    <Section className={className} title={w.title}>
       <div className="du-foundation-field">
         <Icon name="search" size="md" />
         <input role="combobox" aria-expanded={shown.length > 0} aria-controls={list} aria-activedescendant={shown.length ? `${list}-${active}` : undefined} aria-label={w.label} aria-busy={state.busy || undefined} placeholder={w.placeholder} autoComplete="off" spellCheck={false} value={query} onChange={(event) => setQuery(event.target.value)}

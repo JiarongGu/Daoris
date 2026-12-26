@@ -1,4 +1,6 @@
 // 做得好不好、有没有在原地打转。复核的结论、一轮轮的修补、绕圈时怎么拉回来。
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useId, useState, type ReactNode } from "react";
 import { Disclosure } from "../../foundation/disclosure.tsx";
 import { RadioGroup } from "../../forms/choice/Choice.tsx";
@@ -18,7 +20,7 @@ export interface OwnDecision { state: "passed" | "changes" | "rejected"; text: s
 /** 以前看过的一轮。 */
 export interface ReviewRound { id: string; title: string; at?: Moment; verdicts: readonly GateVerdict[] }
 
-export interface ReviewGateProps {
+export interface ReviewGateProps extends RootProps<HTMLElement> {
   verdicts: readonly GateVerdict[];
   title?: string;
   /** 要看的是什么：摘要、版本、链接。 */
@@ -36,11 +38,11 @@ export interface ReviewGateProps {
 }
 
 /** 几位复核者各自看过没有、结论是什么、还差谁。 */
-export function ReviewGate({ verdicts, title, children, me, onDecide, rounds = [], onOpen, onAsk, onWaive, pass }: ReviewGateProps) {
+export function ReviewGate({ verdicts, title, children, me, onDecide, rounds = [], onOpen, onAsk, onWaive, pass, className, style, ref }: ReviewGateProps) {
   const words = useWords(), w = words.quality, act = useAct(), holding = verdicts.filter((one) => one.holds), gate = { open: verdicts.length > 0 && !holding.length, holding }, mine = onDecide && verdicts.find((one) => one.id === me);
   const [waiving, setWaiving] = useState<GateVerdict>(), [open, setOpen] = useState(false), [reason, setReason] = useState("");
   return (
-    <Card title={title ?? w.title} icon={gate.open ? "shieldCheck" : "shield"} tone={gate.open ? "success" : "neutral"} description={gate.open ? w.clear : verdicts.length ? w.waitingFor(gate.holding.length) : undefined} flush
+    <Card className={className} style={style} ref={ref} title={title ?? w.title} icon={gate.open ? "shieldCheck" : "shield"} tone={gate.open ? "success" : "neutral"} description={gate.open ? w.clear : verdicts.length ? w.waitingFor(gate.holding.length) : undefined} flush
       actions={pass && <Button size="sm" variant="solid" busy={act.busy === "pass"} disabledReason={gate.open ? undefined : w.notYet(gate.holding.map((one) => one.who.name))} onClick={() => act.run("pass", pass.onPass)}>{pass.label}</Button>}>
       {children && <div className="du-operations-review-subject">{children}</div>}
       {!verdicts.length ? <Empty art={<Icon name="shield" size="xl" />} title={w.none} description={w.noneDetail} /> : (
@@ -108,7 +110,7 @@ function OwnVerdict({ verdict, onDecide }: { verdict: GateVerdict; onDecide: (de
   );
 }
 
-export interface RepairRoundsProps {
+export interface RepairRoundsProps extends RootProps<HTMLElement> {
   rounds: readonly RepairRound[];
   /** 最多修几轮。到了就该停下来问人。 */
   most?: number;
@@ -116,13 +118,13 @@ export interface RepairRoundsProps {
 }
 
 /** 一轮一列：还剩几个问题。往下走是好事，不动或往上就该留意。 */
-export function RepairRounds({ rounds, most, onOpen }: RepairRoundsProps) {
+export function RepairRounds({ rounds, most, onOpen, className, style, ref }: RepairRoundsProps) {
   const words = useWords(), w = words.quality, top = Math.max(1, ...rounds.map((round) => Math.max(round.open, round.found)));
   const last = rounds[rounds.length - 1], before = rounds[rounds.length - 2];
   const trend = !last ? undefined : last.open === 0 ? "clear" : !before ? undefined : last.open < before.open ? "down" : last.open > before.open ? "up" : "flat";
   const tone: Record<NonNullable<typeof trend>, Tone> = { clear: "success", down: "success", flat: "warning", up: "danger" };
   return (
-    <Card title={w.rounds} icon="refresh" description={last && w.roundNow(last.number, last.open)} actions={<>{trend && <Badge tone={tone[trend]}>{w.trends[trend]}</Badge>}{most !== undefined && last && <Badge tone={last.number >= most && last.open > 0 ? "danger" : "neutral"}>{w.most(last.number, most)}</Badge>}</>}>
+    <Card className={className} style={style} ref={ref} title={w.rounds} icon="refresh" description={last && w.roundNow(last.number, last.open)} actions={<>{trend && <Badge tone={tone[trend]}>{w.trends[trend]}</Badge>}{most !== undefined && last && <Badge tone={last.number >= most && last.open > 0 ? "danger" : "neutral"}>{w.most(last.number, most)}</Badge>}</>}>
       {!rounds.length ? <Empty art={<Icon name="refresh" size="xl" />} title={w.noRounds} /> : (
         <ol className="du-operations-rounds">
           {rounds.map((round) => {
@@ -148,7 +150,7 @@ export interface LoopChoice {
   disabled?: string;
 }
 
-export interface LoopNoticeProps {
+export interface LoopNoticeProps extends RootProps<HTMLElement> {
   finding: LoopFinding;
   /** 判断依据的那些尝试，从里面挑出相关的给人看。 */
   attempts: readonly Attempt[];
@@ -162,13 +164,13 @@ export interface LoopNoticeProps {
 }
 
 /** 发现在原地打转。先摆证据，再给几条出路；人说不是，就让它继续。 */
-export function LoopNotice({ finding, attempts, choices, onSelect, onDismiss, paused }: LoopNoticeProps) {
+export function LoopNotice({ finding, attempts, choices, onSelect, onDismiss, paused, className, style, ref }: LoopNoticeProps) {
   const words = useWords(), w = words.loop, act = useAct(), name = useId();
   const [picked, setPicked] = useState(choices.find((one) => one.recommended && !one.disabled)?.id), [text, setText] = useState("");
   const choice = choices.find((one) => one.id === picked), evidence = attempts.filter((one) => finding.attempts.includes(one.id));
   const why = !choice ? w.needChoice : choice.asks && !text.trim() ? w.needWords : undefined;
   return (
-    <section className="du-operations du-operations-loop" data-tone="warning" role="alert">
+    <section style={style} ref={ref} className={cx("du-operations du-operations-loop", className)} data-tone="warning" role="alert">
       <header><span className="du-operations-loop-mark"><Icon name="refresh" size="lg" /></span><div><strong>{w.titles[finding.kind](finding.count)}</strong><p>{paused ? w.paused : w.still}</p></div></header>
       <ol className="du-operations-loop-track" aria-label={w.evidence}>
         {evidence.map((one) => (

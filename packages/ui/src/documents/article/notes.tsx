@@ -2,7 +2,7 @@ import { useWords } from "../../foundation/words.tsx";
 import { use, useId, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import { IconButton, TextButton } from "../../foundation/button.tsx";
 import { Icon } from "../../foundation/icon.tsx";
-import { cx, hueOf, initials } from "../../foundation/utils.ts";
+import { cx, hueOf, initials, type RootProps } from "../../foundation/utils.ts";
 import type { Footnote } from "@daoris/documents";
 import type { Source } from "../core/model.ts";
 import { useHoverCard } from "../parts/hover-card.ts";
@@ -87,7 +87,7 @@ function SourceIcon({ source }: { source: Source }) {
   return <span className="du-documents-source-icon" aria-hidden="true" style={{ color: `var(--du-hue-${hue})`, backgroundColor: `var(--du-hue-${hue}-soft)` }}>{initials(site)}</span>;
 }
 
-export interface SourceCardProps extends Omit<HTMLAttributes<HTMLElement>, "onSelect"> {
+export interface SourceCardProps extends Omit<HTMLAttributes<HTMLElement>, "onSelect">, Pick<RootProps<HTMLElement>, "ref"> {
   source: Source;
   number?: number;
   /** 打开资料。不给就是普通链接。 */
@@ -97,13 +97,13 @@ export interface SourceCardProps extends Omit<HTMLAttributes<HTMLElement>, "onSe
 }
 
 /** 一份资料：出处、标题、被引用的话。 */
-export function SourceCard({ source, number, onOpen, lines = 4, className, ...rest }: SourceCardProps) {
+export function SourceCard({ source, number, onOpen, lines = 4, className, ref, ...rest }: SourceCardProps) {
   const { list: listed } = useWords();
   const words = useDocumentWords();
   const detail = [listed(source.authors ?? []), source.date].filter(Boolean).join(" · ");
   const title = <>{source.title}{source.href && <Icon name="external" size="sm" />}</>;
   return (
-    <article {...rest} className={cx("du-documents-source", className)}>
+    <article ref={ref} {...rest} className={cx("du-documents-source", className)}>
       <div className="du-documents-source-site">
         <SourceIcon source={source} />
         <span>{siteOf(source)}</span>
@@ -121,7 +121,7 @@ export function SourceCard({ source, number, onOpen, lines = 4, className, ...re
   );
 }
 
-export interface CitationProps {
+export interface CitationProps extends RootProps<HTMLSpanElement> {
   sources: readonly Source[];
   /** 与 sources 对应的序号。 */
   numbers?: readonly number[];
@@ -132,7 +132,7 @@ export interface CitationProps {
 }
 
 /** 文字后面的引用标。几份资料合在一枚里，卡片里左右翻看。 */
-export function Citation({ sources, numbers, variant = "number", missing = [], onOpen }: CitationProps) {
+export function Citation({ sources, numbers, variant = "number", missing = [], onOpen, className, style, ref }: CitationProps) {
   const { list: listed } = useWords();
   const words = useDocumentWords();
   const button = useRef<HTMLButtonElement>(null);
@@ -148,7 +148,7 @@ export function Citation({ sources, numbers, variant = "number", missing = [], o
     : numbers && numbers.length > 0 ? ranges(numbers) : "?";
   const move = (by: number) => turn((at + by + total) % total);
   return (
-    <span className="du-documents-citation" data-du-skip="" data-variant={variant} data-missing={total === 0 || undefined}>
+    <span style={style} ref={ref} className={cx("du-documents-citation", className)} data-du-skip="" data-variant={variant} data-missing={total === 0 || undefined}>
       <button ref={button} type="button" aria-label={words.citation(names)} aria-expanded={card.state !== "closed"} aria-controls={card.state === "closed" ? undefined : popup} {...card.trigger}>{shown}</button>
       {card.state !== "closed" && (
         <Popup key={card.state} id={popup} role="dialog" aria-label={words.citation(names)} anchor={button.current} side="top" align="center" onClose={card.close} takeFocus={card.state === "pinned"} className="du-documents-citation-card" {...card.card}
@@ -197,7 +197,7 @@ export function CitationMark({ ids }: { ids: readonly string[] }) {
   );
 }
 
-export interface SourceListProps extends Omit<HTMLAttributes<HTMLElement>, "title" | "onSelect"> {
+export interface SourceListProps extends Omit<HTMLAttributes<HTMLElement>, "title" | "onSelect">, Pick<RootProps<HTMLElement>, "ref"> {
   sources: readonly Source[];
   /** 序号从几开始，或每份各自的序号。 */
   numbers?: readonly number[];
@@ -207,11 +207,11 @@ export interface SourceListProps extends Omit<HTMLAttributes<HTMLElement>, "titl
   layout?: "list" | "strip";
 }
 
-export function SourceList({ sources, numbers, title, onOpen, layout = "list", className, ...rest }: SourceListProps) {
+export function SourceList({ sources, numbers, title, onOpen, layout = "list", className, ref, ...rest }: SourceListProps) {
   const words = useDocumentWords();
   if (sources.length === 0) return null;
   return (
-    <section aria-label={typeof title === "string" ? title : words.sources} {...rest} className={cx("du-documents-sources", className)} data-layout={layout}>
+    <section ref={ref} aria-label={typeof title === "string" ? title : words.sources} {...rest} className={cx("du-documents-sources", className)} data-layout={layout}>
       {title !== null && <h2 className="du-documents-section-label">{title ?? words.sources}<span>{sources.length}</span></h2>}
       <ol tabIndex={layout === "strip" ? 0 : undefined}>
         {sources.map((source, at) => <li key={source.id}><SourceCard source={source} number={numbers?.[at] ?? at + 1} onOpen={onOpen} lines={layout === "strip" ? 2 : 3} /></li>)}

@@ -1,4 +1,6 @@
 /* 每周可用时间。WeeklyHours 用写的，HoursGrid 用刷的，两者的值一样，可以放在一起互相换。 */
+import { cx } from "../foundation/utils.ts";
+import type { RootProps } from "../foundation/utils.ts";
 import { useCalendarWords } from "./words.ts";
 import { Switch, Checkbox } from "../forms/choice/Choice.tsx";
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
@@ -23,7 +25,7 @@ type HoursValue = {
   clock?: Clock;
 };
 
-export type WeeklyHoursProps = HoursValue & { /** 新加一段时的默认值 */ fresh?: TimeRange };
+export type WeeklyHoursProps = HoursValue & { /** 新加一段时的默认值 */ fresh?: TimeRange } & RootProps;
 
 export function WeeklyHours(props: WeeklyHoursProps) {
   const w = useCalendarWords();
@@ -47,7 +49,7 @@ export function WeeklyHours(props: WeeklyHoursProps) {
     if (range) setDay(weekday, [...ranges, range].sort((a, b) => a.start.localeCompare(b.start)));
   };
   return (
-    <div className="du-calendar-hours" role="group" aria-label={label}>
+    <div style={props.style} ref={props.ref} className={cx("du-calendar-hours", props.className)} role="group" aria-label={label}>
       {weekdayOrder(settings.weekStart).map((weekday) => {
         const ranges = value[weekday] ?? [];
         const overlapped = mergeTimeRanges(ranges).length < ranges.length;
@@ -113,7 +115,7 @@ export type HoursGridProps = HoursValue & {
   /** 显示哪几个小时 */
   from?: number;
   to?: number;
-};
+} & RootProps;
 
 type Cell = { column: number; row: number };
 
@@ -179,7 +181,7 @@ export function HoursGrid(props: HoursGridProps) {
     && column >= Math.min(drag.start.column, drag.end.column) && column <= Math.max(drag.start.column, drag.end.column)
     && row >= Math.min(drag.start.row, drag.end.row) && row <= Math.max(drag.start.row, drag.end.row);
   return (
-    <div className="du-calendar-paint" data-disabled={disabled ? "" : undefined}>
+    <div style={props.style} ref={props.ref} className={cx("du-calendar-paint", props.className)} data-disabled={disabled ? "" : undefined}>
       <div className="du-calendar-paint-head" aria-hidden="true"><span />{days.map((weekday) => <span key={weekday}>{weekdayName(w, weekday)}</span>)}</div>
       <div className="du-calendar-paint-body">
         <div className="du-calendar-paint-hours" aria-hidden="true">

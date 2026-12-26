@@ -1,3 +1,4 @@
+import type { RootProps } from "../foundation/utils.ts";
 import { useFileWords, type FileWords } from "./words.ts";
 import { RangeInput } from "../foundation/input.tsx";
 import { SearchField } from "../forms/inputs/Text.tsx";
@@ -36,7 +37,7 @@ function directions(w: FileWords, key: FileSortKey): [string, string] {
   return [w.aToZ, w.zToA];
 }
 
-export interface FileToolbarProps {
+export interface FileToolbarProps extends RootProps {
   layout?: FileLayout;
   onLayoutChange?: (layout: FileLayout) => void;
   size?: FileTileSize;
@@ -64,7 +65,6 @@ export interface FileToolbarProps {
 
   start?: ReactNode;
   end?: ReactNode;
-  className?: string;
 }
 
 /** 文件格上方的一条：筛选、排序、分组、换样子。每一块只在给了对应事件时出现。 */
@@ -102,7 +102,7 @@ export function FileToolbar(props: FileToolbarProps) {
   if (kinds.length > 0) kindItems.push({ type: "separator" }, { id: "all", label: w.allKinds, icon: <Icon name="close" />, onSelect: () => onKindsChange?.([]) });
 
   return (
-    <div role="toolbar" aria-label={w.viewing} className={cx("du-files-root du-files-tools", props.className)}>
+    <div style={props.style} ref={props.ref} role="toolbar" aria-label={w.viewing} className={cx("du-files-root du-files-tools", props.className)}>
       {props.start}
       {onQueryChange && (
         <SearchField size="sm" label={props.searchPlaceholder ?? w.findHere} value={props.query ?? ""} onChange={onQueryChange} loading={props.searching} ref={props.searchRef}

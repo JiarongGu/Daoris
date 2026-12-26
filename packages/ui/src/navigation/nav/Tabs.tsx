@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import {
   createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState,
   type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref,
@@ -267,19 +268,19 @@ export function TabList(props: TabListProps) {
   return <TabStrip size={size} {...props} value={value} onChange={choose} orientation={orientation} activation={activation} tabId={id => `${base}-tab-${id}`} panelId={id => `${base}-panel-${id}`} />;
 }
 
-export interface TabPanelProps {
+export interface TabPanelProps extends RootProps {
   id: string;
   /** Stays on the page, hidden, once it has been shown: its scroll and its half-written fields are kept. */
   keep?: boolean;
-  className?: string;
   children: ReactNode;
 }
 
-export function TabPanel({ id, keep = false, className, children }: TabPanelProps) {
+export function TabPanel({ id, keep = false, className, children, style, ref }: TabPanelProps) {
   const { value, base } = useTie("TabPanel"), on = value === id, [seen, setSeen] = useState(on), node = useRef<HTMLDivElement>(null), [stops, setStops] = useState(true);
+  const outer = useMergedRef(node, ref);
   if (on && !seen) setSeen(true);
   // The panel itself is a stop only when nothing in it is.
   useLayoutEffect(() => { if (on && node.current) setStops(!node.current.querySelector('a[href], button, input, select, textarea, [tabindex="0"]')); }, [on, children]);
   if (!on && !(keep && seen)) return null;
-  return <div ref={node} role="tabpanel" id={`${base}-panel-${id}`} aria-labelledby={`${base}-tab-${id}`} hidden={!on} tabIndex={stops ? 0 : undefined} className={cx("du-navigation-tabpanel", className)}>{children}</div>;
+  return <div style={style} ref={outer} role="tabpanel" id={`${base}-panel-${id}`} aria-labelledby={`${base}-tab-${id}`} hidden={!on} tabIndex={stops ? 0 : undefined} className={cx("du-navigation-tabpanel", className)}>{children}</div>;
 }

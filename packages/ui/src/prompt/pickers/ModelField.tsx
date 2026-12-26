@@ -4,12 +4,12 @@ import { useWords } from "../../forms/core/words.tsx";
 import { useControl, type ControlProps } from "../../forms/field/Field.tsx";
 import { IconButton } from "../../foundation/button.tsx";
 import { Icon } from "../../foundation/icon.tsx";
-import { cx, isComposing } from "../../foundation/utils.ts";
+import { cx, isComposing, type RootProps } from "../../foundation/utils.ts";
 import type { ModelOption, RunChoice } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import { ModelCatalogue, type ModelCatalogueProps } from "./ModelCatalogue.tsx";
 
-export interface ModelFieldProps extends ControlProps, Pick<ModelCatalogueProps, "models" | "makers" | "recent" | "onName" | "efforts"> {
+export interface ModelFieldProps extends ControlProps, Pick<ModelCatalogueProps, "models" | "makers" | "recent" | "onName" | "efforts">, RootProps {
   value: string | undefined;
   /** 眼下的强度。给了 `efforts`，目录里就能一起调。 */
   effort?: string | undefined;
@@ -21,7 +21,7 @@ export interface ModelFieldProps extends ControlProps, Pick<ModelCatalogueProps,
   placeholder?: string | undefined;
 }
 
-export function ModelField({ models, makers, recent, onName, efforts, value, effort, onSelect, onClear, placeholder, ...rest }: ModelFieldProps) {
+export function ModelField({ models, makers, recent, onName, efforts, value, effort, onSelect, onClear, placeholder, className, style, ref, ...rest }: ModelFieldProps) {
   const words = usePromptWords(), forms = useWords(), control = useControl(rest), text = useId(), anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false), [start, setStart] = useState("");
   const name = value === undefined ? undefined : models.find(({ id }) => id === value)?.name ?? value, still = control.disabled || control.readOnly;
@@ -29,7 +29,7 @@ export function ModelField({ models, makers, recent, onName, efforts, value, eff
   const clear = () => { onClear?.(); anchor.current?.focus(); };
   const label = control.region["aria-labelledby"];
   return (
-    <div className="du-forms-select">
+    <div style={style} ref={ref} className={cx("du-forms-select", className)}>
       <div className={cx("du-foundation-field du-forms-frame", open && "is-active", control.disabled && "is-disabled", control.readOnly && "is-readonly")} data-size={control.size} data-tone={control.tone}>
         <button {...control.native} {...(label ? { "aria-labelledby": `${label} ${text}` } : {})} ref={anchor} type="button" className="du-forms-input du-forms-select-face" disabled={control.disabled}
           aria-haspopup="dialog" aria-expanded={open} title={name} onClick={() => show()}

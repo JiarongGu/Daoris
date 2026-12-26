@@ -1,11 +1,11 @@
 import type { CSSProperties, HTMLAttributes, KeyboardEvent, MouseEvent, ReactNode } from "react";
 import { Icon, renderIcon, type IconName, type IconSize, type IconSource } from "./icon.tsx";
 import { Spinner } from "./spinner.tsx";
-import { chain, cx, type Tone } from "./utils.ts";
+import { chain, cx, type Tone, type RootProps } from "./utils.ts";
 import { useWords, type WorkState } from "./words.tsx";
 import "./status.css";
 
-export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
+export interface BadgeProps extends HTMLAttributes<HTMLSpanElement>, Pick<RootProps<HTMLSpanElement>, "ref"> {
   tone?: Tone;
   /** soft 是默认；outline 更轻；solid 只给最要紧的一个；media 盖在图片和影片上。 */
   variant?: "soft" | "outline" | "solid" | "media";
@@ -15,9 +15,9 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 /** 说明一个东西是什么的小牌子，不能点。 */
-export function Badge({ tone = "neutral", variant = "soft", size = "md", icon, dot, className, children, ...rest }: BadgeProps) {
+export function Badge({ tone = "neutral", variant = "soft", size = "md", icon, dot, className, children, ref, ...rest }: BadgeProps) {
   return (
-    <span {...rest} className={cx("du-foundation-badge", `du-foundation-badge-${variant}`, `du-foundation-badge-${size}`, `du-foundation-status-${tone}`, className)}>
+    <span ref={ref} {...rest} className={cx("du-foundation-badge", `du-foundation-badge-${variant}`, `du-foundation-badge-${size}`, `du-foundation-status-${tone}`, className)}>
       {dot && <span aria-hidden="true" className="du-foundation-badge-dot" />}
       {renderIcon(icon, size === "sm" ? "xs" : "sm")}
       <span>{children}</span>
@@ -25,7 +25,7 @@ export function Badge({ tone = "neutral", variant = "soft", size = "md", icon, d
   );
 }
 
-export interface CounterProps extends HTMLAttributes<HTMLSpanElement> {
+export interface CounterProps extends HTMLAttributes<HTMLSpanElement>, Pick<RootProps<HTMLSpanElement>, "ref"> {
   value: number;
   max?: number;
   tone?: Tone;
@@ -37,18 +37,18 @@ export interface CounterProps extends HTMLAttributes<HTMLSpanElement> {
   label?: string;
 }
 
-export function Counter({ value, max = 99, tone = "neutral", strong, showZero, label, className, ...rest }: CounterProps) {
+export function Counter({ value, max = 99, tone = "neutral", strong, showZero, label, className, ref, ...rest }: CounterProps) {
   if (value <= 0 && !showZero) return null;
   const text = value > max ? `${max}+` : String(value);
   return (
-    <span {...rest} className={cx("du-foundation-counter", strong && "du-foundation-counter-strong", `du-foundation-status-${tone}`, className)}>
+    <span ref={ref} {...rest} className={cx("du-foundation-counter", strong && "du-foundation-counter-strong", `du-foundation-status-${tone}`, className)}>
       <span key={text} aria-hidden={label ? true : undefined}>{text}</span>
       {label && <span className="du-foundation-hidden">{label}</span>}
     </span>
   );
 }
 
-export interface TagProps extends Omit<HTMLAttributes<HTMLSpanElement>, "onClick" | "onSelect"> {
+export interface TagProps extends Omit<HTMLAttributes<HTMLSpanElement>, "onClick" | "onSelect">, Pick<RootProps<HTMLSpanElement>, "ref"> {
   /** 1 到 8 号分类色，前面多一个色点；不给就是灰的。 */
   hue?: number | undefined;
   icon?: IconSource;
@@ -65,7 +65,7 @@ export interface TagProps extends Omit<HTMLAttributes<HTMLSpanElement>, "onClick
 }
 
 /** 可以点、可以移除的标签。 */
-export function Tag({ hue, icon, size = "md", onPress, selected, onRemove, removeLabel, disabled, className, style, children, ...rest }: TagProps) {
+export function Tag({ hue, icon, size = "md", onPress, selected, onRemove, removeLabel, disabled, className, style, children, ref, ...rest }: TagProps) {
   const words = useWords();
   const onKeyDown = (event: KeyboardEvent) => {
     if (!onRemove || disabled || (event.key !== "Delete" && event.key !== "Backspace")) return;
@@ -74,7 +74,7 @@ export function Tag({ hue, icon, size = "md", onPress, selected, onRemove, remov
   };
   const body = <>{hue && !icon && <span aria-hidden="true" className="du-foundation-tag-dot" />}{renderIcon(icon, "sm")}<span className="du-foundation-tag-words">{children}</span></>;
   return (
-    <span {...rest} data-selected={selected || undefined} data-disabled={disabled || undefined} onKeyDown={chain(rest.onKeyDown, onKeyDown)}
+    <span ref={ref} {...rest} data-selected={selected || undefined} data-disabled={disabled || undefined} onKeyDown={chain(rest.onKeyDown, onKeyDown)}
       style={hue ? { "--_tint": `var(--du-hue-${hue})`, ...style } as CSSProperties : style}
       className={cx("du-foundation-tag", `du-foundation-tag-${size}`, Boolean(onPress) && "du-foundation-tag-pressable", className)}>
       {onPress
@@ -90,7 +90,7 @@ export function Tag({ hue, icon, size = "md", onPress, selected, onRemove, remov
   );
 }
 
-export interface StatusDotProps extends HTMLAttributes<HTMLSpanElement> {
+export interface StatusDotProps extends HTMLAttributes<HTMLSpanElement>, Pick<RootProps<HTMLSpanElement>, "ref"> {
   tone?: Tone;
   /** 向外扩散的一圈，表示此刻正在发生。一屏不要超过一两个。 */
   live?: boolean;
@@ -99,9 +99,9 @@ export interface StatusDotProps extends HTMLAttributes<HTMLSpanElement> {
   label?: string;
 }
 
-export function StatusDot({ tone = "neutral", live, size = "md", label, className, style, ...rest }: StatusDotProps) {
+export function StatusDot({ tone = "neutral", live, size = "md", label, className, style, ref, ...rest }: StatusDotProps) {
   return (
-    <span {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })} {...rest} style={style} data-size={size}
+    <span ref={ref} {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })} {...rest} style={style} data-size={size}
       className={cx("du-foundation-dot", live && "du-foundation-dot-live", `du-foundation-status-${tone}`, className)} />
   );
 }
@@ -118,7 +118,7 @@ export const stateLook: Record<WorkState, { icon: IconName; tone: Tone }> = {
   cancelled: { icon: "ban", tone: "neutral" },
 };
 
-export interface StateMarkProps extends Omit<HTMLAttributes<HTMLSpanElement>, "children"> {
+export interface StateMarkProps extends Omit<HTMLAttributes<HTMLSpanElement>, "children">, Pick<RootProps<HTMLSpanElement>, "ref"> {
   state: WorkState;
   /** 换掉默认的说法。 */
   label?: string;
@@ -128,12 +128,12 @@ export interface StateMarkProps extends Omit<HTMLAttributes<HTMLSpanElement>, "c
 }
 
 /** 工作状态的记号加文字。每种形状都不同，不靠颜色也分得清。 */
-export function StateMark({ state, label, iconOnly, size = "md", className, ...rest }: StateMarkProps) {
+export function StateMark({ state, label, iconOnly, size = "md", className, ref, ...rest }: StateMarkProps) {
   const words = useWords();
   const { icon, tone } = stateLook[state];
   const said = label ?? words.states[state];
   return (
-    <span {...rest} className={cx("du-foundation-state", `du-foundation-status-${tone}`, className)}>
+    <span ref={ref} {...rest} className={cx("du-foundation-state", `du-foundation-status-${tone}`, className)}>
       {state === "running" ? <Spinner size={size} /> : <Icon name={icon} size={size} />}
       <span className={iconOnly ? "du-foundation-hidden" : "du-foundation-state-words"}>{said}</span>
     </span>

@@ -1,3 +1,5 @@
+import { useMergedRef } from "../foundation/hooks.ts";
+import type { RootProps } from "../foundation/utils.ts";
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { IconButton } from "../foundation/button.tsx";
 import { cx, hueOf, Icon, isComposing, Shortcut } from "./base.ts";
@@ -13,18 +15,18 @@ import "./canvas.css";
 export type PanelPosition =
   | "top-left" | "top" | "top-right" | "left" | "right" | "bottom-left" | "bottom" | "bottom-right";
 
-export interface CanvasPanelProps extends HTMLAttributes<HTMLDivElement> {
+export interface CanvasPanelProps extends HTMLAttributes<HTMLDivElement>, Pick<RootProps, "ref"> {
   position: PanelPosition;
 }
 
 /** 浮在画布边上的一格。里面的点按、滚动和拖动都不影响画布。 */
-export function CanvasPanel({ position, className, ...rest }: CanvasPanelProps) {
-  return <div {...rest} className={cx("du-canvas-panel", className)} data-position={position} data-canvas-ui="" />;
+export function CanvasPanel({ position, className, ref, ...rest }: CanvasPanelProps) {
+  return <div ref={ref} {...rest} className={cx("du-canvas-panel", className)} data-position={position} data-canvas-ui="" />;
 }
 
 // ---- tools ----
 
-export interface CanvasToolbarProps {
+export interface CanvasToolbarProps extends RootProps {
   orientation?: "horizontal" | "vertical";
   size?: "sm" | "md";
   /** 带上撤回和重做。画布接了 history 才会出现。 */
@@ -34,10 +36,10 @@ export interface CanvasToolbarProps {
 }
 
 /** 单击换工具，双击连续使用。 */
-export function CanvasToolbar({ orientation = "horizontal", size = "md", showHistory = true, children }: CanvasToolbarProps) {
+export function CanvasToolbar({ orientation = "horizontal", size = "md", showHistory = true, children, className, style, ref }: CanvasToolbarProps) {
   const { tools, tool, toolStays, history, editable, text, actions } = useCanvas();
   return (
-    <ToolStrip label={text.tools} orientation={orientation} data-size={size}>
+    <ToolStrip className={className} style={style} ref={ref} label={text.tools} orientation={orientation} data-size={size}>
       {tools.map((item, index) => {
         const active = item.id === tool.id;
         return (
@@ -65,12 +67,12 @@ export function CanvasToolbar({ orientation = "horizontal", size = "md", showHis
 
 // ---- zoom ----
 
-export function ZoomControls({ orientation = "horizontal" }: { orientation?: "horizontal" | "vertical" }) {
+export function ZoomControls({ orientation = "horizontal", className, style, ref }: { orientation?: "horizontal" | "vertical" } & RootProps) {
   const { viewport, minZoom, maxZoom, selection, rects, text, actions } = useCanvas();
   const picked = selection.filter((id) => rects.has(id));
   const percent = `${Math.round(viewport.zoom * 100)}%`;
   return (
-    <ToolStrip label={text.zoom} orientation={orientation} data-size="sm">
+    <ToolStrip className={className} style={style} ref={ref} label={text.zoom} orientation={orientation} data-size="sm">
       <ToolButton icon={<Icon name="minus" size="md" />} label={text.zoomOut} shortcut="mod+-" disabled={viewport.zoom <= minZoom + 0.001}
         onClick={() => actions.zoomBy(0.8)} />
       <ToolButton icon={<span className="du-canvas-percent">{percent}</span>} label={`${percent}，${text.zoomReset}`} shortcut="mod+0"
@@ -85,13 +87,13 @@ export function ZoomControls({ orientation = "horizontal" }: { orientation?: "ho
 
 // ---- mini map ----
 
-export interface MiniMapProps {
+export interface MiniMapProps extends RootProps {
   width?: number;
   height?: number;
 }
 
 /** 点一下去那里，拖动视野框平移，滚轮缩放。 */
-export function MiniMap({ width = 172, height = 116 }: MiniMapProps) {
+export function MiniMap({ width = 172, height = 116, className, style, ref }: MiniMapProps) {
   const { nodes, rects, kinds, viewport, size, selection, text, actions } = useCanvas();
   // The scale holds still while dragging; otherwise the map would run from the pointer.
   const [held, setHeld] = useState<Rect | null>(null);
@@ -143,7 +145,7 @@ export function MiniMap({ width = 172, height = 116 }: MiniMapProps) {
   };
 
   return (
-    <div className="du-canvas-minimap" role="group" aria-label={text.miniMap} tabIndex={0} data-canvas-ui="" data-canvas-minimap="" onKeyDown={onKeyDown}>
+    <div style={style} ref={ref} className={cx("du-canvas-minimap", className)} role="group" aria-label={text.miniMap} tabIndex={0} data-canvas-ui="" data-canvas-minimap="" onKeyDown={onKeyDown}>
       <svg width={width} height={height} aria-hidden="true" onPointerDown={onPointerDown}
         onPointerMove={(event) => { if (held && event.currentTarget.hasPointerCapture(event.pointerId)) go(event); }}
         onPointerUp={() => setHeld(null)} onPointerCancel={() => setHeld(null)} onLostPointerCapture={() => setHeld(null)}>
@@ -167,16 +169,17 @@ export function MiniMap({ width = 172, height = 116 }: MiniMapProps) {
 
 // ---- something that follows a place in the world ----
 
-export interface CanvasFloatProps extends Omit<HTMLAttributes<HTMLDivElement>, "style"> {
+export interface CanvasFloatProps extends Omit<HTMLAttributes<HTMLDivElement>, "style">, Pick<RootProps, "style" | "ref"> {
   /** 世界坐标里的一块；浮层停在它上方，放不下就到下方。 */
   bounds: Rect;
   /** 与那块地方隔开多少像素。 */
   gap?: number;
 }
 
-export function CanvasFloat({ bounds, gap = 30, className, ...rest }: CanvasFloatProps) {
+export function CanvasFloat({ bounds, gap = 30, className, style, ref, ...rest }: CanvasFloatProps) {
   const { viewport, size } = useCanvas();
   const element = useRef<HTMLDivElement>(null);
+  const outer = useMergedRef(element, ref);
   const [own, setOwn] = useState<Size | null>(null);
   useLayoutEffect(() => {
     if (!element.current) return;
@@ -195,8 +198,8 @@ export function CanvasFloat({ bounds, gap = 30, className, ...rest }: CanvasFloa
   // Once its place has left the view, the float would only hover over unrelated content.
   const away = at.x > size.width || at.y > size.height || right < 0 || bottom < 0;
   return (
-    <div {...rest} ref={element} className={cx("du-canvas-float", className)} data-canvas-ui="" style={{
-      transform: `translate(${Math.round(x)}px, ${Math.round(y)}px)`, visibility: own && !away ? undefined : "hidden",
+    <div {...rest} ref={outer} className={cx("du-canvas-float", className)} data-canvas-ui="" style={{
+      transform: `translate(${Math.round(x)}px, ${Math.round(y)}px)`, visibility: own && !away ? undefined : "hidden", ...style,
     }} />
   );
 }
@@ -380,14 +383,14 @@ function Bar({ tones = canvasTones, children }: SelectionBarProps) {
 
 // ---- finder ----
 
-export interface CanvasFinderProps {
+export interface CanvasFinderProps extends RootProps {
   /** 除了名字，还可以从哪些字里找。 */
   wordsOf?: (id: string) => string;
   limit?: number;
 }
 
 /** 按名字找节点，边打边看，回车过去。画布里按 Ctrl/⌘ + F 打开。 */
-export function CanvasFinder({ wordsOf, limit = 8 }: CanvasFinderProps) {
+export function CanvasFinder({ wordsOf, limit = 8, className, style, ref }: CanvasFinderProps) {
   const { root, nodes, kinds, text, actions } = useCanvas();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -447,13 +450,13 @@ export function CanvasFinder({ wordsOf, limit = 8 }: CanvasFinderProps) {
 
   if (!open) {
     return (
-      <ToolStrip label={text.finder} data-size="sm">
+      <ToolStrip className={className} style={style} ref={ref} label={text.finder} data-size="sm">
         <ToolButton icon={<Icon name="search" size="md" />} label={text.finder} shortcut="mod+f" onClick={() => setOpen(true)} />
       </ToolStrip>
     );
   }
   return (
-    <div className="du-canvas-finder" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) close(); }}>
+    <div style={style} ref={ref} className={cx("du-canvas-finder", className)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) close(); }}>
       <label className="du-canvas-finder-field">
         <Icon name="search" size="md" />
         <input ref={field} value={query} type="text" role="combobox" aria-label={text.finder} placeholder={text.finderPlaceholder} autoComplete="off" spellCheck={false}
@@ -476,16 +479,17 @@ export function CanvasFinder({ wordsOf, limit = 8 }: CanvasFinderProps) {
 
 // ---- help ----
 
-export interface CanvasHelpProps {
+export interface CanvasHelpProps extends RootProps {
   /** 换成自己的一套说明。 */
   groups?: readonly { title: string; items: readonly CanvasShortcut[] }[];
 }
 
 /** 快捷键一览。画布里按 ? 打开。 */
-export function CanvasHelp({ groups: own }: CanvasHelpProps) {
+export function CanvasHelp({ groups: own, className, style, ref }: CanvasHelpProps) {
   const { root, text } = useCanvas(), groups = own ?? canvasShortcuts(text);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const outer = useMergedRef(box, ref);
   const panel = useId();
   useEffect(() => {
     const element = root.current;
@@ -505,7 +509,7 @@ export function CanvasHelp({ groups: own }: CanvasHelpProps) {
     return () => document.removeEventListener("pointerdown", outside, true);
   }, [open]);
   return (
-    <div ref={box} className="du-canvas-help" onKeyDown={(event) => {
+    <div style={style} ref={outer} className={cx("du-canvas-help", className)} onKeyDown={(event) => {
       if (event.key !== "Escape" || !open) return;
       event.preventDefault();
       event.stopPropagation();
@@ -547,10 +551,10 @@ export interface CanvasPeer {
 }
 
 /** 一起在画布上的人和助手：指针、名字、各自选中的东西。 */
-export function CanvasPresence({ peers }: { peers: readonly CanvasPeer[] }) {
+export function CanvasPresence({ peers, className, style, ref }: { peers: readonly CanvasPeer[] } & RootProps) {
   const { rects, viewport } = useCanvas();
   return (
-    <div className="du-canvas-presence" aria-hidden="true">
+    <div style={style} ref={ref} className={cx("du-canvas-presence", className)} aria-hidden="true">
       {peers.map((peer) => {
         const hue = peer.hue ?? hueOf(peer.name);
         const at = peer.cursor && toScreen(peer.cursor, viewport);

@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { ChangeCount, versionNumber } from "../../files/VersionHistory.tsx";
 import { useFileWords } from "../../files/words.ts";
@@ -11,7 +12,7 @@ import "./compare.css";
 /** changes 逐行改动   side 并排   swipe 叠在一起，拖中线揭开 */
 export type CompareLayout = "changes" | "side" | "swipe";
 
-export interface CompareViewProps {
+export interface CompareViewProps extends RootProps<HTMLElement> {
   versions: readonly ArtifactVersion[];
   from: string;
   to: string;
@@ -25,11 +26,10 @@ export interface CompareViewProps {
   onLayoutChange?: ((layout: CompareLayout) => void) | undefined;
   stats?: { added: number; removed: number } | undefined;
   onClose?: (() => void) | undefined;
-  className?: string | undefined;
 }
 
 /** 比较两个版本。画什么由应用给，这里负责选哪两版、怎么摆。 */
-export function CompareView({ versions, from, to, onChange, renderVersion, renderChanges, layout, defaultLayout, onLayoutChange, stats, onClose, className }: CompareViewProps) {
+export function CompareView({ versions, from, to, onChange, renderVersion, renderChanges, layout, defaultLayout, onLayoutChange, stats, onClose, className, style, ref }: CompareViewProps) {
   const t = useArtifactWords(), v = useFileWords();
   const [chosen, setLayout] = useControlled<CompareLayout>(layout, defaultLayout ?? (renderChanges ? "changes" : "side"), onLayoutChange);
   const older = versions.find((version) => version.id === from);
@@ -42,7 +42,7 @@ export function CompareView({ versions, from, to, onChange, renderVersion, rende
   const current = layouts.some((option) => option.value === chosen) ? chosen : layouts[0]?.value;
 
   return (
-    <section aria-label={t.compare.title} className={cx("du-artifacts-compare", className)}>
+    <section style={style} ref={ref} aria-label={t.compare.title} className={cx("du-artifacts-compare", className)}>
       <header>
         <div className="du-artifacts-compare-pick">
           <NativeSelect size="sm" label={t.compare.from} value={from} options={options} onChange={(id) => onChange(id, to)} />

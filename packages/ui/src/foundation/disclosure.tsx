@@ -1,21 +1,21 @@
 import { createContext, use, useCallback, useId, useMemo, useState, type ComponentPropsWithRef, type HTMLAttributes, type ReactNode } from "react";
 import { useControlled, useRoving } from "./hooks.ts";
 import { Icon, renderIcon, type IconSource } from "./icon.tsx";
-import { cx } from "./utils.ts";
+import { cx, type RootProps } from "./utils.ts";
 import "./disclosure.css";
 
-export interface CollapseProps extends HTMLAttributes<HTMLDivElement> {
+export interface CollapseProps extends HTMLAttributes<HTMLDivElement>, Pick<RootProps, "ref"> {
   open: boolean;
   /** 第一次打开时才把内容放进页面，之后一直留着。 */
   lazy?: boolean;
 }
 
 /** 高度平滑展开与收起。收起时里面的东西不能被键盘走到，也不会被读到。 */
-export function Collapse({ open, lazy, className, children, ...rest }: CollapseProps) {
+export function Collapse({ open, lazy, className, children, ref, ...rest }: CollapseProps) {
   const [opened, setOpened] = useState(open);
   if (open && !opened) setOpened(true);
   return (
-    <div {...rest} inert={!open} data-open={open || undefined} className={cx("du-foundation-collapse", className)}>
+    <div ref={ref} {...rest} inert={!open} data-open={open || undefined} className={cx("du-foundation-collapse", className)}>
       <div className="du-foundation-collapse-inner">{!lazy || opened || open ? children : null}</div>
     </div>
   );

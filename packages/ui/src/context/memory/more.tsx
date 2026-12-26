@@ -3,9 +3,9 @@ import { Empty } from "../../foundation/empty.tsx";
 import { Badge } from "../../foundation/status.tsx";
 import { Button, CopyButton } from "../../foundation/button.tsx";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
-import { cx, isComposing, type Tone } from "../../foundation/utils.ts";
+import { cx, isComposing, type Tone, type RootProps } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
-import type { Actor, Awaitable, Origin, RootProps, Scope, TimeInput } from "../core/types.ts";
+import type { Actor, Awaitable, Origin, Scope, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Fold, Load, Meta, originIcon, ScopeTag, scopeIcon, Section } from "../parts/basics.tsx";
 import "../parts/parts.css";
@@ -36,14 +36,14 @@ export interface MemorySummaryProps extends RootProps {
 }
 
 /** 对一个人的了解，写成几段话。不满意就直接说，不用一条条翻。 */
-export function MemorySummary({ sections, loading, error, onRetry, updatedAt, behind = 0, onAsk, onRefresh, onOpenSection, className, id }: MemorySummaryProps) {
+export function MemorySummary({ sections, loading, error, onRetry, updatedAt, behind = 0, onAsk, onRefresh, onOpenSection, className,  }: MemorySummaryProps) {
   const { summary: w } = useContextWords();
   const [text, setText] = useState("");
   const ask = useTask();
   const refresh = useTask();
   const send = () => { if (text.trim() && onAsk) void ask.run(() => onAsk(text.trim())).then((done) => { if (done) setText(""); }); };
   return (
-    <Section id={id} className={className} title={w.title} description={w.hint} actions={onRefresh && <Button size="sm" variant="ghost" icon="refresh" busyLabel={w.refreshing} action={() => refresh.run(onRefresh)}>{w.refresh}</Button>}>
+    <Section className={className} title={w.title} description={w.hint} actions={onRefresh && <Button size="sm" variant="ghost" icon="refresh" busyLabel={w.refreshing} action={() => refresh.run(onRefresh)}>{w.refresh}</Button>}>
       {behind > 0 && <Callout size="sm" tone="info">{w.stale(behind)}</Callout>}
       {refresh.error && <Callout size="sm" tone="danger" live>{refresh.error}</Callout>}
       <Load loading={loading} filled={sections.length > 0} error={error} onRetry={onRetry}>
@@ -96,7 +96,7 @@ export interface MemoryControlsProps extends RootProps {
 }
 
 /** 记忆的几个开关，以及导入、导出和清空。关掉总开关时其余的跟着停下，但选择会留着。 */
-export function MemoryControls({ settings, onChange, onImport, onExport, onReset, locked = {}, className, id }: MemoryControlsProps) {
+export function MemoryControls({ settings, onChange, onImport, onExport, onReset, locked = {}, className,  }: MemoryControlsProps) {
   const { controls: w } = useContextWords();
   const [asking, setAsking] = useState(false);
   const task = useTask();
@@ -104,7 +104,7 @@ export function MemoryControls({ settings, onChange, onImport, onExport, onReset
     <Switch key={key} side label={label} description={locked[key] ?? hint} checked={Boolean(settings[key])} disabled={Boolean(locked[key]) || (key !== "enabled" && !settings.enabled)} onChange={(on) => void task.run(() => onChange({ [key]: on }))} />
   );
   return (
-    <Section id={id} className={className} title={w.title}>
+    <Section className={className} title={w.title}>
       {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       <div className="du-context-panel du-context-switches">
         {row("enabled", w.enabled, w.enabledHint)}
@@ -195,12 +195,12 @@ export interface MemoryImpactProps extends RootProps {
 const impactTone: Record<ImpactState, Tone> = { unknown: "neutral", checking: "info", fine: "success", wrong: "danger", skipped: "neutral" };
 
 /** 改正一条之后，哪些工作用过旧的说法。只说用过，不替人断定结果错了。 */
-export function MemoryImpact({ works, onRecheck, onSkip, onOpen, className, id }: MemoryImpactProps) {
+export function MemoryImpact({ works, onRecheck, onSkip, onOpen, className,  }: MemoryImpactProps) {
   const { impact: w } = useContextWords();
   const task = useTask();
   const waiting = works.filter((work) => work.state === "unknown");
   return (
-    <Section id={id} className={className} level={3} title={w.title} description={works.length > 0 && w.hint} actions={onRecheck && waiting.length > 1 && <Button size="sm" icon="refresh" action={() => task.run(() => onRecheck(waiting))}>{w.all}</Button>}>
+    <Section className={className} level={3} title={w.title} description={works.length > 0 && w.hint} actions={onRecheck && waiting.length > 1 && <Button size="sm" icon="refresh" action={() => task.run(() => onRecheck(waiting))}>{w.all}</Button>}>
       {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       {works.length === 0 ? <p className="du-context-note">{w.none}</p> : (
         <ul className="du-context-lines">
@@ -248,11 +248,11 @@ export interface MethodTrialsProps extends RootProps {
 }
 
 /** 新的做法先试再推广。证据够了才说可以推广，不够就说还差几次。 */
-export function MethodTrials({ methods, onAdopt, onRetire, onOpenEvidence, className, id }: MethodTrialsProps) {
+export function MethodTrials({ methods, onAdopt, onRetire, onOpenEvidence, className,  }: MethodTrialsProps) {
   const { methods: w } = useContextWords();
   const task = useTask();
   return (
-    <Section id={id} className={className} title={w.title} description={w.hint}>
+    <Section className={className} title={w.title} description={w.hint}>
       {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       {methods.length === 0 ? <Empty art={<Icon name="tool" size="xl" />} title={w.empty} description={w.emptyHint} /> : (
         <ul className="du-context-methods">
@@ -314,12 +314,12 @@ export interface SelfRuleReviewProps extends RootProps {
 const effectIcon: Record<"blocked" | "asked" | "slowed", IconName> = { blocked: "ban", asked: "help", slowed: "clock" };
 
 /** 智能体给自己立的规矩，以及因此没做成、多问了什么。过头的可以放宽，也可以撤掉。 */
-export function SelfRuleReview({ rules, onKeep, onNarrow, onDrop, onOpen, children, className, id }: SelfRuleReviewProps) {
+export function SelfRuleReview({ rules, onKeep, onNarrow, onDrop, onOpen, children, className,  }: SelfRuleReviewProps) {
   const { rules: w, common } = useContextWords();
   const [editing, setEditing] = useState<{ id: string; text: string }>();
   const task = useTask();
   return (
-    <Section id={id} className={className} title={w.title} description={w.hint}>
+    <Section className={className} title={w.title} description={w.hint}>
       {children}
       {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       {rules.length === 0 ? <Empty art={<Icon name="flag" size="xl" />} title={w.empty} /> : (

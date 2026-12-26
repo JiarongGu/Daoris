@@ -1,3 +1,5 @@
+import { cx } from "../foundation/utils.ts";
+import type { RootProps } from "../foundation/utils.ts";
 import { fullTime, toTime } from "../foundation/format.ts";
 import { useWords } from "../foundation/words.tsx";
 import { relativeTime } from "../foundation/time.tsx";
@@ -17,7 +19,7 @@ import { SkeletonRows } from "../foundation/loading.tsx";
 import { Callout } from "../foundation/feedback.tsx";
 import "./styles/lists.css";
 
-export interface PollProps {
+export interface PollProps extends Pick<RootProps<HTMLElement>, "className" | "style"> {
   question: string;
   description?: string;
   options: readonly PollOption[];
@@ -46,7 +48,7 @@ export interface PollProps {
 
 export function Poll({
   question, description, options, mode = "single", maxChoices, value, onVote, author, anonymous = false, reveal = "after-vote",
-  closesAt, closed = false, onClose, voterCount, eligible, quorum, onAddOption, loading = false, now,
+  closesAt, closed = false, onClose, voterCount, eligible, quorum, onAddOption, loading = false, now, className, style,
 }: PollProps) {
   const { list: listed } = useWords();
   const w = useWorkspaceWords(), common = useWords(), { locale } = common;
@@ -106,11 +108,11 @@ export function Poll({
     : w.chosenOption(tally.leaders[0]?.text ?? "");
 
   if (loading) {
-    return <section className="du-workspace-root du-workspace-panel du-workspace-poll"><SkeletonRows rows={4} label={w.loadingPoll} /></section>;
+    return <section style={style} className={cx("du-workspace-root du-workspace-panel du-workspace-poll", className)}><SkeletonRows rows={4} label={w.loadingPoll} /></section>;
   }
 
   return (
-    <section ref={root} className="du-workspace-root du-workspace-panel du-workspace-poll" aria-labelledby={`${id}-question`} data-over={over || undefined}>
+    <section style={style} ref={root} className={cx("du-workspace-root du-workspace-panel du-workspace-poll", className)} aria-labelledby={`${id}-question`} data-over={over || undefined}>
       <header className="du-workspace-poll-head">
         <h3 id={`${id}-question`}>{question}</h3>
         {description && <p>{description}</p>}

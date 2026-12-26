@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { Area as TextBox } from "../../foundation/input.tsx";
 import { CheckInput } from "../../foundation/check.tsx";
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -13,7 +14,7 @@ import { Timestamp } from "../../foundation/time.tsx";
 import { Empty } from "../../foundation/empty.tsx";
 import "../share/share.css";
 
-export interface AnnotationLayerProps {
+export interface AnnotationLayerProps extends RootProps {
   annotations: readonly Annotation[];
   /** 每条批注此刻的位置，0 到 1。跟踪网页元素时由 PreviewFrame 报来；不给就用 target.area。 */
   areas?: Readonly<Record<string, Area | undefined>> | undefined;
@@ -39,13 +40,13 @@ const boxStyle = (area: Area): CSSProperties => ({ left: `${area.x * 100}%`, top
 const pinStyle = (area: Area): CSSProperties => ({ left: `clamp(14px, ${(area.x + area.width) * 100}%, calc(100% - 14px))`, top: `clamp(14px, ${area.y * 100}%, calc(100% - 14px))` });
 
 /** 盖在内容上的批注：编号图钉、所指的区域、点开的讨论。放进一个 position: relative 的容器里。 */
-export function AnnotationLayer({ annotations, areas, current, onCurrentChange, draft, draftArea, onSubmitDraft, onCancelDraft, onReply, onResolve, onDelete, onSend, showResolved }: AnnotationLayerProps) {
+export function AnnotationLayer({ annotations, areas, current, onCurrentChange, draft, draftArea, onSubmitDraft, onCancelDraft, onReply, onResolve, onDelete, onSend, showResolved, className, style, ref }: AnnotationLayerProps) {
   const t = useArtifactWords();
   const pins = useRef(new Map<string, HTMLElement>());
   const draftPin = useRef<HTMLSpanElement>(null);
   const place = draftArea ?? draft?.area;
   return (
-    <div className="du-artifacts-notes" role="group" aria-label={t.note.title}>
+    <div style={style} ref={ref} className={cx("du-artifacts-notes", className)} role="group" aria-label={t.note.title}>
       {annotations.map((annotation, index) => {
         const area = areas?.[annotation.id] ?? (areas && annotation.target.kind === "element" ? undefined : annotation.target.area);
         const active = annotation.id === current;
@@ -97,7 +98,7 @@ function NoteBox({ label, placeholder, submit, onSubmit, onCancel, autoFocus = t
   );
 }
 
-export interface AnnotationThreadProps {
+export interface AnnotationThreadProps extends RootProps<HTMLElement> {
   annotation: Annotation;
   onReply?: ((annotation: Annotation, text: string) => unknown) | undefined;
   onResolve?: ((annotation: Annotation, resolved: boolean) => unknown) | undefined;
@@ -106,12 +107,12 @@ export interface AnnotationThreadProps {
 }
 
 /** 一条批注和它的回复。 */
-export function AnnotationThread({ annotation, onReply, onResolve, onDelete, onSend }: AnnotationThreadProps) {
+export function AnnotationThread({ annotation, onReply, onResolve, onDelete, onSend, className, style, ref }: AnnotationThreadProps) {
   const t = useArtifactWords();
   const act = useAct((work: () => unknown) => work());
   const resolved = annotation.status === "resolved";
   return (
-    <article className="du-artifacts-note">
+    <article style={style} ref={ref} className={cx("du-artifacts-note", className)}>
       <header>
         <Byline actor={annotation.by} />
         {annotation.at !== undefined && <Timestamp at={annotation.at} />}

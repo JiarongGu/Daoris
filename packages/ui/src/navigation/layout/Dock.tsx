@@ -1,3 +1,5 @@
+import { useMergedRef } from "../../foundation/hooks.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { memo, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Ghost } from "../core/ghost";
@@ -20,7 +22,7 @@ import "./dock.css";
 
 export type DockTab = Omit<TabItem, "id">;
 
-export interface DockProps {
+export interface DockProps extends RootProps {
   state?: DockState;
   defaultState?: DockState;
   onStateChange?: (state: DockState) => void;
@@ -39,7 +41,6 @@ export interface DockProps {
   /** What an empty window shows. */
   empty?: ReactNode;
   size?: Size;
-  className?: string;
 }
 
 /** A tab carried over the window draws the dock at every step, and must not draw every page with it. */
@@ -51,8 +52,9 @@ interface Held { tab: string; x: number; y: number; target: DockTarget | null }
  * The window's work, in groups of tabs that can stand side by side. A tab is dragged among the others, into another group, or to a group's edge to
  * open a new one there; its menu and the keyboard do the same.
  */
-export function Dock({ state: held, defaultState, onStateChange, tab, render, label, beforeClose, onAdd, actions, menu, empty, size, className }: DockProps) {
+export function Dock({ state: held, defaultState, onStateChange, tab, render, label, beforeClose, onAdd, actions, menu, empty, size, className, style, ref }: DockProps) {
   const labels = useLabels(), own = useSize(size), base = useId(), root = useRef<HTMLDivElement>(null);
+  const outer = useMergedRef(root, ref);
   const [state, setState] = useControlled(held, defaultState ?? (() => createDock()), onStateChange);
   const [drag, setDrag] = useState<Held | null>(null), keepers = useRef(new Map<string, Keeper>());
   const groups = dockGroups(state.root), open = groups.flatMap(group => group.tabs), shown = groups.map(group => group.active).filter(id => id !== null);
@@ -156,7 +158,7 @@ export function Dock({ state: held, defaultState, onStateChange, tab, render, la
   };
 
   const zoomed = state.zoomed ? dockGroup(state, state.zoomed) : undefined, carried = drag && tab(drag.tab);
-  return <div ref={root} className={cx("du-navigation-scope du-navigation-dock", className)} data-size={own} role="group" aria-label={label} onKeyDown={press}>
+  return <div style={style} ref={outer} className={cx("du-navigation-scope du-navigation-dock", className)} data-size={own} role="group" aria-label={label} onKeyDown={press}>
     {zoomed ? group(zoomed) : draw(state.root)}
     {[...made].map(id => {
       const own = open.includes(id) ? keeper(id) : undefined;

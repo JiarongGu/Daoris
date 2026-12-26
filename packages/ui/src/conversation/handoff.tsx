@@ -1,4 +1,6 @@
 // Work that goes from one agent to another: its line in the flow, the form that sends it, and everyone who has had it.
+import { cx } from "../foundation/utils.ts";
+import type { RootProps } from "../foundation/utils.ts";
 import { useId, useRef, useState } from "react";
 import { previewText } from "@daoris/documents";
 import { type IconName, Icon } from "../foundation/icon.tsx";
@@ -43,7 +45,7 @@ export function handoffWords({ handoff: { asked, relay: moved, ...say } }: Retur
   return asks ? { ...say, way: asked.line(from.name, to.name), outcome: asked.outcome, states: { ...say.states, returned: asked.returned, failed: asked.failed } } : { ...say, way: say.line(from.name, to.name) };
 }
 
-export interface HandoffCardProps {
+export interface HandoffCardProps extends RootProps<HTMLElement> {
   handoff: HandoffData;
   onAction?: (act: HandoffAct) => Handled;
   /** 提供哪些操作。不写就按状态给出合适的几个。 */
@@ -58,7 +60,7 @@ export interface HandoffCardProps {
 }
 
 /** 一次交接，不管走到哪一步都是同样高的一行，所以交回时后面的字不动。没成的原因直接写在下面，其余点开看，截短的标题也在里面说全。 */
-export function HandoffCard({ handoff, onAction, actions, onOpenItem, onOpenParticipant, onOpenLink, onToReply, defaultOpen = false, size }: HandoffCardProps) {
+export function HandoffCard({ handoff, onAction, actions, onOpenItem, onOpenParticipant, onOpenLink, onToReply, defaultOpen = false, size, className, style, ref }: HandoffCardProps) {
   const words = useWords(), reading = useReadingWords(), scale = useSize(size), say = handoffWords(words, handoff), id = useId(), act = useAction(onAction), [pressed, setPressed] = useState<HandoffAct>();
   const { from, to, title, reason, note, items = [], state, outcome, progress, at, endedAt } = handoff, moving = state === "offered" || state === "working" || state === "waiting", wrong = state === "declined" || state === "failed";
   const [open, turn] = useFoldable("note", () => true, undefined, defaultOpen), choices = onAction ? actions ?? offered[state] : [];
@@ -66,7 +68,7 @@ export function HandoffCard({ handoff, onAction, actions, onOpenItem, onOpenPart
   const line = useRef<HTMLElement>(null), [whole, setWhole] = useState(true), press = () => { if (!open && line.current) setWhole(line.current.scrollWidth > line.current.clientWidth); turn(); };
   // What is said of the work right now is closer than the name of its state. The mark still tells that one.
   const now = (moving || state === "needs-you") && reason && !handoff.relay ? reason : say.states[state], { way } = say;
-  return <section className="du-conversation du-conversation-handoff-line" data-size={scale} data-state={state} data-relay={handoff.relay || undefined} aria-label={words.list([way, title, say.states[state]])}>
+  return <section style={style} ref={ref} className={cx("du-conversation du-conversation-handoff-line", className)} data-size={scale} data-state={state} data-relay={handoff.relay || undefined} aria-label={words.list([way, title, say.states[state]])}>
     <div className="du-conversation-handoff-head">
       <WorkLine said={title} open={open} controls={id} onTurn={press}>
         <StateMark state={marks[state]} label={now !== say.states[state]} />
@@ -96,12 +98,12 @@ export function HandoffCard({ handoff, onAction, actions, onOpenItem, onOpenPart
   </section>;
 }
 
-export interface HandoffTrailProps { stops: HandoffStop[]; current?: string; onOpen?: (stop: HandoffStop) => void; size?: ConversationSize }
+export interface HandoffTrailProps extends RootProps { stops: HandoffStop[]; current?: string; onOpen?: (stop: HandoffStop) => void; size?: ConversationSize }
 
 /** 这件事依次经过谁的手。宽时横排，窄时竖排。 */
-export function HandoffTrail({ stops, current, onOpen, size }: HandoffTrailProps) {
+export function HandoffTrail({ stops, current, onOpen, size, className, style, ref }: HandoffTrailProps) {
   const words = useWords(), scale = useSize(size);
-  return <div className="du-conversation du-conversation-trail-room" data-size={scale}><ol className="du-conversation-trail" aria-label={words.handoff.trail}>{stops.map(stop => {
+  return <div style={style} ref={ref} className={cx("du-conversation du-conversation-trail-room", className)} data-size={scale}><ol className="du-conversation-trail" aria-label={words.handoff.trail}>{stops.map(stop => {
     const inner = <><ParticipantMark who={stop.who} size="md" state={stop.state} /><span className="du-conversation-trail-words"><b>{stop.who.name}</b><small>{stop.title ?? stop.who.role}</small><small>{words.states[stop.state]}<Elapsed from={stop.startedAt} to={stop.endedAt} live={stop.state === "running"} /></small></span></>;
     return <li key={stop.id} aria-current={stop.id === current ? "step" : undefined} data-state={stop.state}>{onOpen ? <button type="button" onClick={() => onOpen(stop)}>{inner}</button> : <div>{inner}</div>}</li>;
   })}</ol></div>;

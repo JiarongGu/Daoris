@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { IconButton } from "../../foundation/button.tsx";
 import { Icon } from "../../foundation/icon.tsx";
-import { cx, isComposing } from "../../foundation/utils.ts";
+import { cx, isComposing, type RootProps } from "../../foundation/utils.ts";
 import { fold } from "../core/find.ts";
 import { flattenOutline, type OutlineItem } from "../core/model.ts";
 import { reveal } from "../core/dom.ts";
@@ -11,7 +11,7 @@ import { useDocumentWords } from "../words.tsx";
 import { keepInView, useReadingPlace } from "./follow.ts";
 import "./outline.css";
 
-export interface OutlineProps extends Omit<HTMLAttributes<HTMLElement>, "onSelect"> {
+export interface OutlineProps extends Omit<HTMLAttributes<HTMLElement>, "onSelect">, Pick<RootProps<HTMLElement>, "ref"> {
   items: readonly OutlineItem[];
   /** 正在读的那一节。 */
   current?: string | undefined;
@@ -43,7 +43,7 @@ const deep = (items: readonly OutlineItem[], depth: number, limit: number, into:
 };
 
 /** 目录。方向键走动，左右键收起展开，回车跳过去。 */
-export function Outline({ items, current, onSelect, numbers, note, filterable, collapsible = true, depth = Infinity, className, ...rest }: OutlineProps) {
+export function Outline({ items, current, onSelect, numbers, note, filterable, collapsible = true, depth = Infinity, className, ref, ...rest }: OutlineProps) {
   const words = useDocumentWords();
   const tree = useRef<HTMLDivElement>(null);
   const [closed, setClosed] = useState<ReadonlySet<string>>(() => deep(items, 1, depth, new Set()));
@@ -130,7 +130,7 @@ export function Outline({ items, current, onSelect, numbers, note, filterable, c
   const allClosed = parents.length > 0 && parents.every((id) => closed.has(id));
 
   return (
-    <nav aria-label={words.outline} {...rest} className={cx("du-documents-outline", className)}>
+    <nav ref={ref} aria-label={words.outline} {...rest} className={cx("du-documents-outline", className)}>
       {filterable && items.length > 0 && (
         <div className="du-documents-outline-tools">
           <label className="du-documents-outline-filter">
@@ -178,13 +178,13 @@ export function Outline({ items, current, onSelect, numbers, note, filterable, c
   );
 }
 
-export interface OutlineRailProps extends Omit<OutlineProps, "filterable" | "note"> {
+export interface OutlineRailProps extends Omit<OutlineProps, "filterable" | "note" | "ref">, Pick<RootProps, "ref"> {
   /** 展开的目录在哪一边。 */
   side?: "left" | "right";
 }
 
 /** 窄地方的目录：平时只是一列短线，停上去或按下才展开。 */
-export function OutlineRail({ items, current, onSelect, numbers, side = "right", className, ...rest }: OutlineRailProps) {
+export function OutlineRail({ items, current, onSelect, numbers, side = "right", className, ref, ...rest }: OutlineRailProps) {
   const words = useDocumentWords();
   const button = useRef<HTMLButtonElement>(null);
   const card = useHoverCard(90);
@@ -194,7 +194,7 @@ export function OutlineRail({ items, current, onSelect, numbers, side = "right",
   const step = Math.ceil(flat.length / 36);
   const lines = flat.filter((item, at) => at % step === 0 || item.id === current);
   return (
-    <div className={cx("du-documents-rail", className)}>
+    <div ref={ref} className={cx("du-documents-rail", className)}>
       <button ref={button} type="button" aria-label={words.outline} aria-expanded={card.state !== "closed"} {...card.trigger}>
         {lines.map((item) => <span key={item.id} data-level={Math.min(3, item.level)} data-current={item.id === current || undefined} />)}
       </button>
@@ -207,30 +207,30 @@ export function OutlineRail({ items, current, onSelect, numbers, side = "right",
   );
 }
 
-export interface ReadingProgressProps extends HTMLAttributes<HTMLDivElement> {
+export interface ReadingProgressProps extends HTMLAttributes<HTMLDivElement>, Pick<RootProps, "ref"> {
   /** 量谁的进度。 */
   root: RefObject<HTMLElement | null>;
   version?: unknown;
 }
 
 /** 顶上一条细线，读到哪里走到哪里。一屏放得下时不出现。 */
-export function ReadingProgress({ root, version, className, ...rest }: ReadingProgressProps) {
+export function ReadingProgress({ root, version, className, ref, ...rest }: ReadingProgressProps) {
   const words = useDocumentWords();
   const { progress, short } = useReadingPlace(root, version);
   if (short) return null;
   return (
-    <div role="progressbar" aria-label={words.progress} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} {...rest} className={cx("du-documents-progress", className)}>
+    <div ref={ref} role="progressbar" aria-label={words.progress} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} {...rest} className={cx("du-documents-progress", className)}>
       <span style={{ transform: `scaleX(${progress})` }} />
     </div>
   );
 }
 
 /** 离开开头一屏之后出现，按下回到开头。 */
-export function BackToTop({ root, version, className, ...rest }: ReadingProgressProps) {
+export function BackToTop({ root, version, className, ref, ...rest }: ReadingProgressProps) {
   const words = useDocumentWords();
   const { away } = useReadingPlace(root, version);
   return (
-    <div {...rest} className={cx("du-documents-top", className)} data-shown={away || undefined} inert={!away}>
+    <div ref={ref} {...rest} className={cx("du-documents-top", className)} data-shown={away || undefined} inert={!away}>
       <IconButton variant="outline" round icon="arrowUp" label={words.backToTop} onClick={() => { if (root.current) reveal(root.current, { align: true, at: 0 }); }} />
     </div>
   );

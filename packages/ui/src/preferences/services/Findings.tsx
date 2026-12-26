@@ -1,3 +1,5 @@
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import type { ReactNode } from "react";
 import { Button } from "../../foundation/button.tsx";
 import { toneIcon } from "../../foundation/feedback.tsx";
@@ -19,7 +21,7 @@ function describe(words: ServiceWords, found: ServiceFinding): { title: ReactNod
   }
 }
 
-export interface ServiceFindingsProps {
+export interface ServiceFindingsProps extends Pick<RootProps, "className" | "style"> {
   /** 宿主认出来的问题，急的在前。 */
   findings: readonly ServiceFinding[];
   /** 现在有没有读数。没有就不说“没有问题”。 */
@@ -29,10 +31,10 @@ export interface ServiceFindingsProps {
 }
 
 /** 需要留意的地方。每一条写明凭什么这样说，并能直接走到那一处。 */
-export function ServiceFindings({ findings, watched = true, onLocate, onOpenKind }: ServiceFindingsProps) {
+export function ServiceFindings({ findings, watched = true, onLocate, onOpenKind, className, style }: ServiceFindingsProps) {
   const words = useServiceWords();
-  if (!findings.length) return <p className="du-preferences-well" role="status"><Icon name={watched ? "success" : "eyeOff"} size="sm" />{watched ? words.allWell : words.unknownYet}</p>;
-  return <section className="du-preferences-findings" aria-label={words.findings}>
+  if (!findings.length) return <p style={style} className={cx("du-preferences-well", className)} role="status"><Icon name={watched ? "success" : "eyeOff"} size="sm" />{watched ? words.allWell : words.unknownYet}</p>;
+  return <section style={style} className={cx("du-preferences-findings", className)} aria-label={words.findings}>
     <h3>{words.findings}<span>{findings.length}</span></h3>
     <ul>{findings.map((found) => {
       const { title, note, tone, kind } = describe(words, found);

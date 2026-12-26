@@ -1,4 +1,6 @@
 // 截短了就说清楚：看到的是哪一段，一共多少，完整的在哪里，怎么拿到。
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { Button, CopyButton, TextButton } from "../../foundation/button.tsx";
 import { InlineMessage } from "../../foundation/feedback.tsx";
 import { Truncate } from "../../foundation/text.tsx";
@@ -7,7 +9,7 @@ import type { OutputExtent } from "../types.ts";
 import { useWords } from "../words.ts";
 import "../styles/parts.css";
 
-export interface ExtentNoteProps {
+export interface ExtentNoteProps extends RootProps {
   extent?: OutputExtent | undefined;
   /** 完整结果在哪里。 */
   place?: string | undefined;
@@ -22,14 +24,14 @@ export interface ExtentNoteProps {
 }
 
 /** 一行说明：已展示多少、总共多少、完整结果在哪里。前面的小刻度画出看到的是哪一段。 */
-export function ExtentNote({ extent, place, onOpenPlace, onWhole, busy, live, error }: ExtentNoteProps) {
+export function ExtentNote({ extent, place, onOpenPlace, onWhole, busy, live, error, className, style, ref }: ExtentNoteProps) {
   const words = useWords();
   const cut = isCut(extent);
   if (!extent && !place && !error) return null;
   const share = extent?.total ? Math.max(0.06, Math.min(1, extent.shown / extent.total)) : undefined;
   const tail = extent?.part === "tail";
   return (
-    <div className="du-outputs-extent" data-cut={cut || undefined}>
+    <div style={style} ref={ref} className={cx("du-outputs-extent", className)} data-cut={cut || undefined}>
       {extent && (
         <span className="du-outputs-extent-count">
           {cut && share !== undefined && <span aria-hidden="true" className="du-outputs-extent-scale"><i style={{ width: `${share * 100}%`, marginInlineStart: tail ? "auto" : undefined }} /></span>}

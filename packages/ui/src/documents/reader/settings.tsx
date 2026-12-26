@@ -4,7 +4,7 @@ import type { Measure } from "../article/article.tsx";
 import type { Typeface } from "../article/article.tsx";
 import type { HTMLAttributes, ReactNode } from "react";
 import { Button, IconButton } from "../../foundation/button.tsx";
-import { clamp, cx } from "../../foundation/utils.ts";
+import { clamp, cx, type RootProps } from "../../foundation/utils.ts";
 import type { ArticleLook } from "../article/article.tsx";
 import { useDocumentWords } from "../words.tsx";
 import { Segments } from "../../foundation/segments.tsx";
@@ -29,7 +29,7 @@ export function stepText(scale: number, by: 1 | -1): number {
   return textScales[clamp(at + by, 0, textScales.length - 1)];
 }
 
-export interface ReadingSettingsProps extends Omit<HTMLAttributes<HTMLDivElement>, "onChange"> {
+export interface ReadingSettingsProps extends Omit<HTMLAttributes<HTMLDivElement>, "onChange">, Pick<RootProps, "ref"> {
   value: ReadingPreferences;
   onChange: (value: ReadingPreferences) => void;
   /** 能不能翻页看。 */
@@ -37,13 +37,13 @@ export interface ReadingSettingsProps extends Omit<HTMLAttributes<HTMLDivElement
 }
 
 /** 字号、字体、行宽、行距和翻阅方式。改一项马上看到。 */
-export function ReadingSettings({ value, onChange, paged = true, className, ...rest }: ReadingSettingsProps) {
+export function ReadingSettings({ value, onChange, paged = true, className, ref, ...rest }: ReadingSettingsProps) {
   const words = useDocumentWords();
   const set = <K extends keyof ReadingPreferences>(key: K, next: ReadingPreferences[K]) => onChange({ ...value, [key]: next });
   const line = (label: string, control: ReactNode) => <div className="du-documents-settings-line"><span aria-hidden="true">{label}</span>{control}</div>;
   const plain = (Object.keys(defaultReading) as (keyof ReadingPreferences)[]).every((key) => value[key] === defaultReading[key]);
   return (
-    <div role="group" aria-label={words.reading} {...rest} className={cx("du-documents-settings", className)}>
+    <div ref={ref} role="group" aria-label={words.reading} {...rest} className={cx("du-documents-settings", className)}>
       {line(words.textSize, (
         <div role="group" aria-label={words.textSize} className="du-documents-settings-size">
           <IconButton size="sm" icon="minus" label={words.smaller} hint={false} disabled={value.scale <= textScales[0]} onClick={() => set("scale", stepText(value.scale, -1))} />

@@ -65,8 +65,3 @@ export interface Revision {
   used?: number;
 }
 
-/** 每个公开组件的根元素都接收这些。 */
-export interface RootProps {
-  className?: string;
-  id?: string;
-}

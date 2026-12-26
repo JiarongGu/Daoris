@@ -6,7 +6,7 @@ import { useCalendarWords } from "./words.ts";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { Icon } from "../foundation/icon.tsx";
 import { IconButton, TextButton } from "../foundation/button.tsx";
-import { prefersStill } from "../foundation/utils.ts";
+import { prefersStill, type RootProps } from "../foundation/utils.ts";
 import {
   addDays, addMonths, clampDate, datePart, diffDays, diffMonths, eachDate, FIRST_DATE, formatDate, formatMonth, formatRange, isDate,
   isoWeek, isWeekend, LAST_DATE, monthOf, monthWeeks, orderRange, shiftMonth, startOfWeek, weekdayName, weekdayOrder,
@@ -61,7 +61,7 @@ export type CalendarProps = Shared & (
       /** 区间里可以夹着不能选的日子 */
       acrossDisabled?: boolean;
     }
-);
+) & Pick<RootProps, "style" | "ref">;
 
 type Selection = DateText[] | DateRange | null;
 const isRange = (value: Selection): value is DateRange => !!value && !Array.isArray(value);
@@ -305,7 +305,7 @@ export function Calendar(props: CalendarProps) {
   const unit = view === "days" ? w.oneMonth : view === "months" ? w.year : w.years;
 
   return (
-    <div className={`du-calendar-month ${className}`} data-size={size} data-lunar={lunar ? "" : undefined} data-disabled={disabled ? "" : undefined}
+    <div style={props.style} ref={props.ref} className={`du-calendar-month ${className}`} data-size={size} data-lunar={lunar ? "" : undefined} data-disabled={disabled ? "" : undefined}
       role="group" aria-label={label} onPointerLeave={() => { if (!anchor) setHover(null); }}>
       <div className="du-calendar-month-bar">
         <IconButton size="sm" icon="chevronLeft" label={w.previous(unit)} onClick={() => step(-1)} disabled={disabled || (view === "days" ? first <= monthOf(min) : year <= datePart(min).year)} />

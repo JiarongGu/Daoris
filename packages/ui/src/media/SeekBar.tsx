@@ -1,3 +1,4 @@
+import type { RootProps } from "../foundation/utils.ts";
 import { useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import type { MediaDeck } from "./core/deck.ts";
 import { useTimeline } from "./core/deck.ts";
@@ -10,7 +11,7 @@ import "./styles/base.css";
 import "./styles/seek.css";
 import "./styles/wave.css";
 
-export interface SeekBarProps {
+export interface SeekBarProps extends Pick<RootProps, "className" | "style"> {
   /** 接上播放机后，时间、总长、缓冲和跳转都由它负责。 */
   deck?: MediaDeck;
   time?: number;
@@ -25,11 +26,10 @@ export interface SeekBarProps {
   preview?: (time: number) => ReactNode;
   disabled?: boolean;
   label?: string;
-  className?: string;
 }
 
 /** 进度条：缓冲、章节、标记和悬停预览。 */
-export function SeekBar({ deck, time: givenTime, duration: givenDuration, buffered: givenBuffered, onSeek, chapters = [], markers = [], preview, disabled = false, label, className }: SeekBarProps) {
+export function SeekBar({ deck, time: givenTime, duration: givenDuration, buffered: givenBuffered, onSeek, chapters = [], markers = [], preview, disabled = false, label, className, style }: SeekBarProps) {
   const words = useMediaWords();
   const { time, duration, buffered, seek } = useTimeline({ deck, time: givenTime, duration: givenDuration, buffered: givenBuffered, onSeek });
   const bar = useSize<HTMLDivElement>();
@@ -91,7 +91,7 @@ export function SeekBar({ deck, time: givenTime, duration: givenDuration, buffer
   const left = hover === null ? 0 : clamp(share(hover) / 100 * bar.size.width, Math.min(half, bar.size.width / 2), Math.max(bar.size.width - half, bar.size.width / 2));
 
   return (
-    <div ref={bar.ref} className={cx("du-media-seek", className)} tabIndex={usable ? 0 : -1} role="slider" aria-label={label ?? words.progress}
+    <div style={style} ref={bar.ref} className={cx("du-media-seek", className)} tabIndex={usable ? 0 : -1} role="slider" aria-label={label ?? words.progress}
       aria-disabled={!usable || undefined} aria-valuemin={0} aria-valuemax={Math.round(duration)} aria-valuenow={Math.round(time)}
       aria-valuetext={words.spokenProgress(time, duration)} data-disabled={usable ? undefined : ""} data-scrubbing={scrubbing ? "" : undefined}
       onKeyDown={keys} {...drag}

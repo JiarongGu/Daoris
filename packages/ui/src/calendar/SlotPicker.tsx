@@ -1,4 +1,6 @@
 /* 从空档里约一个时间：左边挑日子，右边挑时刻。 */
+import { cx } from "../foundation/utils.ts";
+import type { RootProps } from "../foundation/utils.ts";
 import { useCalendarWords } from "./words.ts";
 import { useMemo, useState, type ReactNode } from "react";
 import { Button } from "../foundation/button.tsx";
@@ -34,7 +36,7 @@ export type SlotPickerProps = {
   error?: ReactNode;
   onRetry?: () => void;
   clock?: Clock;
-};
+} & RootProps;
 
 type LocalSlot = { slot: Slot; date: DateText; time: string; full: boolean };
 
@@ -81,7 +83,7 @@ export function SlotPicker(props: SlotPickerProps) {
     }
   };
   return (
-    <div className="du-calendar-slots" aria-busy={loading || undefined}>
+    <div style={props.style} ref={props.ref} className={cx("du-calendar-slots", props.className)} aria-busy={loading || undefined}>
       <div className="du-calendar-slots-days">
         <Calendar value={day} label={w.bookableDays} min={today} defaultMonth={monthOf(day ?? today)} onMonthChange={props.onMonthChange}
           isDisabled={(date) => (loading ? w.readingSlots : byDate.has(date) ? (byDate.get(date)!.every((item) => item.full) ? w.dayBooked : false) : w.noSlotsDay)}

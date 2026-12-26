@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { IconButton, CopyButton } from "../../foundation/button.tsx";
 import { Icon } from "../../foundation/icon.tsx";
-import { cx, isComposing, writeClipboard } from "../../foundation/utils.ts";
+import { cx, isComposing, writeClipboard, type RootProps } from "../../foundation/utils.ts";
 import { useVirtual } from "../core/virtual.ts";
 import { useDataWords } from "../core/words.tsx";
 import "../styles/base.css";
@@ -9,7 +9,7 @@ import "../styles/table.css";
 import { SearchField } from "../../forms/inputs/Text.tsx";
 import "../styles/panel.css";
 
-export interface DataTreeProps {
+export interface DataTreeProps extends RootProps {
   label: string;
   /** 任何能写成 JSON 的内容。 */
   value: unknown;
@@ -19,7 +19,6 @@ export interface DataTreeProps {
   /** 搜索键名和值。 */
   search?: boolean;
   onPathOpen?: (path: string, value: unknown) => void;
-  className?: string;
 }
 
 interface TreeLine { path: string; parent: string | null; name: string | null; value: unknown; level: number; size: number | null; list: boolean }
@@ -59,7 +58,7 @@ function matching(value: unknown, term: string): { keep: Set<string>; hits: Set<
 }
 
 /** 结构化内容的查看器。键盘按树的习惯走，几万个节点也只画看得见的。 */
-export function DataTree({ label, value, depth = 1, height = 320, search = true, onPathOpen, className }: DataTreeProps) {
+export function DataTree({ label, value, depth = 1, height = 320, search = true, onPathOpen, className, style, ref }: DataTreeProps) {
   const w = useDataWords();
   const scroller = useRef<HTMLDivElement>(null);
   const [turned, setTurned] = useState<ReadonlyMap<string, boolean>>(new Map());
@@ -98,7 +97,7 @@ export function DataTree({ label, value, depth = 1, height = 320, search = true,
     return from < 0 ? text : <>{text.slice(0, from)}<mark>{text.slice(from, from + term.length)}</mark>{text.slice(from + term.length)}</>;
   };
   const current = lines[at];
-  return <div className={cx("du-data-json", className)}>
+  return <div style={style} ref={ref} className={cx("du-data-json", className)}>
     <div className="du-data-json-head">{search ? <SearchField size="sm" value={query} onChange={(next) => { setQuery(next); setTurned(new Map()); }} /> : <strong>{label}</strong>}{found && <span className="du-data-quiet" role="status">{w.items(found.hits.size)}</span>}
       <IconButton size="xs" icon="plus" label={w.expandAll} onClick={() => all(true)} /><IconButton size="xs" icon="minus" label={w.collapseAll} onClick={() => all(false)} /><CopyButton size="xs" value={() => JSON.stringify(value, null, 2)} label={w.copyValue} /></div>
     <div ref={scroller} className="du-data-json-scroll" style={{ maxHeight: height }} role="tree" tabIndex={0} aria-label={label} aria-activedescendant={at >= 0 ? `${label}-${at}` : undefined} onScroll={virtual.onScroll} onKeyDown={keyed}>

@@ -1,7 +1,8 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { useState } from "react";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
 import { clamp, compactNumber, percent } from "../core/text.ts";
-import type { RootProps, TimeInput } from "../core/types.ts";
+import type { TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { Meta, Section } from "../parts/basics.tsx";
 import "../parts/parts.css";
@@ -21,18 +22,18 @@ export interface ContextFlowProps extends RootProps {
 const eventIcon: Record<FlowEvent, IconName> = { compacted: "layers", handed: "agent", cleared: "trash", added: "attach" };
 
 /** 一次长对话里上下文的起落。方向键逐轮看，能看出每次整理腾出了多少。 */
-export function ContextFlow({ points, limit, compactAt, onSelect, className, id }: ContextFlowProps) {
+export function ContextFlow({ points, limit, compactAt, onSelect, className,  }: ContextFlowProps) {
   const { flow: w, common } = useContextWords();
   const [picked, setPicked] = useState<number>();
   const at = clamp(picked ?? points.length - 1, 0, Math.max(0, points.length - 1));
   const point = points[at];
   const top = Math.max(limit ?? 0, ...points.map((each) => each.tokens), 1);
-  if (!point) return <Section id={id} className={className} level={3} title={w.title}><p className="du-context-note">{w.empty}</p></Section>;
+  if (!point) return <Section className={className} level={3} title={w.title}><p className="du-context-note">{w.empty}</p></Section>;
   const x = (index: number) => (points.length === 1 ? 50 : (index / (points.length - 1)) * 100);
   const y = (tokens: number) => 100 - (tokens / top) * 100;
   const line = points.map((each, index) => `${index ? "L" : "M"}${x(index)} ${y(each.tokens)}`).join("");
   return (
-    <Section id={id} className={className} level={3} title={w.title} description={w.hint}>
+    <Section className={className} level={3} title={w.title} description={w.hint}>
       <div className="du-context-flow" role="slider" tabIndex={0} aria-label={w.title} aria-valuemin={1} aria-valuemax={points.length} aria-valuenow={at + 1}
         aria-valuetext={`${w.round(at + 1)}，${common.tokens(compactNumber(point.tokens))}${point.event ? `，${w.events[point.event]}` : ""}`}
         onPointerMove={(event) => { const box = event.currentTarget.getBoundingClientRect(); setPicked(Math.round(clamp((event.clientX - box.left) / box.width, 0, 1) * (points.length - 1))); }}

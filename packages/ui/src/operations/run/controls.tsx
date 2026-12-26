@@ -1,4 +1,6 @@
 // 对一次运行能做的事。宿主给了回调，运行又说此刻能做，才画出来。
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useWords } from "../settings.tsx";
 import type { Handled, RunAct, RunData, RunHandlers } from "../types.ts";
 import { useAct, type Acting } from "../parts/act.ts";
@@ -27,7 +29,7 @@ export function runActs(run: Pick<RunData, "id" | "actions">, on: RunHandlers): 
 /** 最该做的那一件排第一。 */
 const lead: readonly RunAct[] = ["give-back", "resume", "start", "retry", "pause", "switch"];
 
-export interface RunControlsProps extends RunHandlers {
+export interface RunControlsProps extends RunHandlers, RootProps {
   run: RunData;
   /** full 带字，用在会话头部；compact 只有图标，用在列表里。 */
   variant?: "full" | "compact";
@@ -35,7 +37,7 @@ export interface RunControlsProps extends RunHandlers {
   acting?: Acting;
 }
 
-export function RunControls({ run, variant = "full", acting, ...on }: RunControlsProps) {
+export function RunControls({ run, variant = "full", acting, className, style, ref, ...on }: RunControlsProps) {
   const words = useWords(), own = useAct(), act = acting ?? own, full = variant === "full";
   const acts = runActs(run, on), first = lead.find((one) => acts[one] && (one !== "switch" || run.phase === "limited"));
   const press = (one: RunAct) => act.run(one, acts[one]!);
@@ -64,7 +66,7 @@ export function RunControls({ run, variant = "full", acting, ...on }: RunControl
       <IconButton size={size} variant={full ? "outline" : "ghost"} icon="more" label={words.more} busy={waiting && act.busy !== first && act.busy !== "take-over"} />} />
   );
   return (
-    <div className="du-operations du-operations-controls" data-variant={variant}>
+    <div style={style} ref={ref} className={cx("du-operations du-operations-controls", className)} data-variant={variant}>
       {answer && (full ? <Button size={size} variant="solid" icon="chat" onClick={() => answer(run.id)}>{words.answer}</Button> : <IconButton size={size} icon="chat" tone="accent" label={words.answer} onClick={() => answer(run.id)} />)}
       {full && main && more ? <ButtonGroup label={words.controls} attached={false}>{main}{beside && <Button size={size} icon="keyboard" busy={act.busy === "take-over"} disabled={waiting && act.busy !== "take-over"} hint={words.actDetails["take-over"]} onClick={() => press("take-over")}>{words.acts["take-over"]}</Button>}{menu}</ButtonGroup> : <>{main}{menu}</>}
       {!acting && act.error && <Problem onClose={act.clear}>{act.error}</Problem>}

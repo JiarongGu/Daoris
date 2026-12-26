@@ -1,3 +1,5 @@
+import { useMergedRef } from "../../foundation/hooks.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { hostOf } from "../core/format.ts";
 import { CopyButton, cx, Icon, IconButton, isComposing, renderIcon, Spinner, useControlled, useElementSize, type IconSource } from "../core/foundation.ts";
@@ -23,7 +25,7 @@ export interface BrowserTab {
   pinned?: boolean;
 }
 
-export interface BrowserTabsProps {
+export interface BrowserTabsProps extends RootProps {
   tabs: readonly BrowserTab[];
   value: string;
   onChange: (id: string) => void;
@@ -33,7 +35,7 @@ export interface BrowserTabsProps {
 }
 
 /** 浏览器的标签条。助手在用的标签有一圈主色，等你确认的有一个点。 */
-export function BrowserTabs({ tabs, value, onChange, onClose, onAdd, menuFor }: BrowserTabsProps) {
+export function BrowserTabs({ tabs, value, onChange, onClose, onAdd, menuFor, className, style, ref }: BrowserTabsProps) {
   const t = useArtifactWords();
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => { revealWithin(row.current, row.current?.querySelector("[aria-selected=true]")); }, [value, tabs.length]);
@@ -48,7 +50,7 @@ export function BrowserTabs({ tabs, value, onChange, onClose, onAdd, menuFor }: 
     row.current?.querySelectorAll<HTMLElement>("[role=tab]")[at]?.focus();
   };
   return (
-    <div className="du-artifacts-browser-tabs">
+    <div style={style} ref={ref} className={cx("du-artifacts-browser-tabs", className)}>
       <div ref={row} role="tablist" aria-label={t.browser.tabs}>
         {tabs.map((tab, index) => <TabItem key={tab.id} tab={tab} on={tab.id === value} onSelect={() => onChange(tab.id)} onClose={onClose && (() => onClose(tab.id))} entries={menuFor?.(tab) ?? []} onKeyDown={(event) => step(event, index)} />)}
       </div>
@@ -83,7 +85,7 @@ export interface AddressSuggestion {
   icon?: IconSource;
 }
 
-export interface AddressBarProps {
+export interface AddressBarProps extends RootProps {
   address: string;
   onNavigate: (address: string) => void;
   loading?: boolean | undefined;
@@ -111,7 +113,7 @@ export interface AddressBarProps {
 const securityIcons = { local: "monitor", secure: "lock", insecure: "unlock", blocked: "ban" } as const;
 
 /** 前进后退、刷新、地址。平时只显示主要部分，点进去是完整地址。 */
-export function AddressBar({ address, onNavigate, loading, progress, canGoBack, canGoForward, onBack, onForward, onReload, onStop, onHome, security, suggestions = [], onQueryChange, onOpenExternal, tools, readOnlyReason }: AddressBarProps) {
+export function AddressBar({ address, onNavigate, loading, progress, canGoBack, canGoForward, onBack, onForward, onReload, onStop, onHome, security, suggestions = [], onQueryChange, onOpenExternal, tools, readOnlyReason, className, style, ref }: AddressBarProps) {
   const t = useArtifactWords();
   const id = useId();
   const [draft, setDraft] = useState<string>();
@@ -125,7 +127,7 @@ export function AddressBar({ address, onNavigate, loading, progress, canGoBack, 
   const from = address.indexOf(host);
 
   return (
-    <div className="du-artifacts-address">
+    <div style={style} ref={ref} className={cx("du-artifacts-address", className)}>
       <div>
         {onBack && <IconButton icon="arrowLeft" label={t.browser.back} size="sm" disabled={!canGoBack} onClick={onBack} />}
         {onForward && <IconButton icon="arrowRight" label={t.browser.forward} size="sm" disabled={!canGoForward} onClick={onForward} />}
@@ -190,7 +192,7 @@ export const commonDevices: readonly DevicePreset[] = [
   { id: "desktop", label: "1440 × 900", width: 1440, height: 900, icon: "monitor" },
 ];
 
-export interface DeviceBarProps {
+export interface DeviceBarProps extends RootProps {
   value: ViewportSize | undefined;
   onChange: (size: ViewportSize | undefined) => void;
   devices?: readonly DevicePreset[] | undefined;
@@ -201,13 +203,13 @@ export interface DeviceBarProps {
 }
 
 /** 选设备、改宽高、转方向、缩放。 */
-export function DeviceBar({ value, onChange, devices = commonDevices, zoom = "fit", onZoomChange, tools }: DeviceBarProps) {
+export function DeviceBar({ value, onChange, devices = commonDevices, zoom = "fit", onZoomChange, tools, className, style, ref }: DeviceBarProps) {
   const t = useArtifactWords();
   const names = t.browser.devices as Record<string, string>;
   const nameOf = (device: DevicePreset) => names[device.id] ?? device.label;
   const device = devices.find((item) => item.id === value?.device);
   return (
-    <div role="group" aria-label={t.browser.viewport} className="du-artifacts-device">
+    <div style={style} ref={ref} role="group" aria-label={t.browser.viewport} className={cx("du-artifacts-device", className)}>
       <Menu label={t.browser.device} trigger={<button type="button" className="du-artifacts-device-name"><Icon name={value ? "monitor" : "expand"} size="sm" />{device ? nameOf(device) : value ? t.browser.custom : t.browser.fill}<Icon name="chevronDown" size="sm" /></button>}
         entries={[
           { id: "fill", label: t.browser.fill, icon: "expand", checked: value === undefined, onSelect: () => onChange(undefined) },
@@ -246,7 +248,7 @@ function SizeInput({ label, value, onChange }: { label: string; value: number; o
   );
 }
 
-export interface ViewportFrameProps {
+export interface ViewportFrameProps extends RootProps {
   /** undefined 就铺满。 */
   size: ViewportSize | undefined;
   /** 给了它，边上会有把手，可以拖着改宽高。 */
@@ -258,11 +260,10 @@ export interface ViewportFrameProps {
   overlay?: ReactNode;
   /** 助手正在操作时，画面四周有一圈主色。 */
   controlled?: boolean | undefined;
-  className?: string | undefined;
 }
 
 /** 画面的容器：按设备大小摆放、缩放、拖边改尺寸。 */
-export function ViewportFrame({ size, onSizeChange, zoom = "fit", children, overlay, controlled, className }: ViewportFrameProps) {
+export function ViewportFrame({ size, onSizeChange, zoom = "fit", children, overlay, controlled, className, style, ref }: ViewportFrameProps) {
   const t = useArtifactWords();
   const box = useRef<HTMLDivElement>(null);
   const room = useElementSize(box);
@@ -294,7 +295,7 @@ export function ViewportFrame({ size, onSizeChange, zoom = "fit", children, over
   );
 
   return (
-    <div className={cx("du-artifacts-viewport", className)} data-framed={size ? "" : undefined} data-fit={(size && zoom === "fit") || undefined} data-controlled={controlled || undefined} data-dragging={dragging || undefined}>
+    <div style={style} ref={ref} className={cx("du-artifacts-viewport", className)} data-framed={size ? "" : undefined} data-fit={(size && zoom === "fit") || undefined} data-controlled={controlled || undefined} data-dragging={dragging || undefined}>
       <div ref={box}>
         <div className="du-artifacts-viewport-page" style={outer}>
           <div className="du-artifacts-viewport-inner" style={inner}>{children}</div>
@@ -319,7 +320,7 @@ export interface BrowserPanel {
   render: () => ReactNode;
 }
 
-export interface BrowserWorkbenchProps {
+export interface BrowserWorkbenchProps extends RootProps<HTMLElement> {
   label?: string | undefined;
   tabs?: ReactNode;
   address?: ReactNode;
@@ -332,18 +333,18 @@ export interface BrowserWorkbenchProps {
   onPanelChange?: ((panel: string | null) => void) | undefined;
   /** 右侧：批注、元素、助手的动作。 */
   side?: ReactNode;
-  className?: string | undefined;
 }
 
 /** 把标签、地址栏、画面、开发面板、侧栏装在一起。每一块都可以单独用，也可以换成自己的。 */
-export function BrowserWorkbench({ label, tabs, address, banner, children, panels = [], panel, onPanelChange, side, className }: BrowserWorkbenchProps) {
+export function BrowserWorkbench({ label, tabs, address, banner, children, panels = [], panel, onPanelChange, side, className, style, ref }: BrowserWorkbenchProps) {
   const t = useArtifactWords();
   const [open, setOpen] = useControlled<string | null>(panel, null, onPanelChange);
   const current = panels.find((item) => item.id === open);
   const root = useRef<HTMLElement>(null);
+  const outer = useMergedRef(root, ref);
   const size = useElementSize(root);
   return (
-    <section ref={root} aria-label={label ?? t.browser.title} data-narrow={(size && size.width < 640) || undefined} className={cx("du-artifacts-browser", className)}>
+    <section style={style} ref={outer} aria-label={label ?? t.browser.title} data-narrow={(size && size.width < 640) || undefined} className={cx("du-artifacts-browser", className)}>
       {tabs}
       {address}
       {banner}

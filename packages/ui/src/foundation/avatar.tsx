@@ -1,7 +1,7 @@
 import { Children, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
 import { Hint } from "./hint.tsx";
 import { renderIcon, type IconSource } from "./icon.tsx";
-import { cx, hueOf, initials } from "./utils.ts";
+import { cx, hueOf, initials, type RootProps } from "./utils.ts";
 import { useWords } from "./words.tsx";
 import "./avatar.css";
 
@@ -14,7 +14,7 @@ const inks = { ink: ["var(--du-bg)", "var(--du-ink)"], neutral: ["var(--du-subtl
 /** 人是圆的，智能体和小组是方的，不读名字也分得清。颜色按名字取；用软件的这个人自己用 hue="ink"。 */
 export type PersonKind = "person" | "agent" | "team";
 
-export interface AvatarProps extends HTMLAttributes<HTMLSpanElement> {
+export interface AvatarProps extends HTMLAttributes<HTMLSpanElement>, Pick<RootProps<HTMLSpanElement>, "ref"> {
   kind?: PersonKind | undefined;
   /** 是谁。没有图片时取其中的字，颜色也由它决定。 */
   name: string;
@@ -35,14 +35,14 @@ export interface AvatarProps extends HTMLAttributes<HTMLSpanElement> {
   decorative?: boolean;
 }
 
-export function Avatar({ name, src, icon, size = "md", kind, shape = kind === undefined || kind === "person" ? "circle" : "square", hue = kind === "team" ? "neutral" : undefined, presence, busy, badge, decorative, className, style, ...rest }: AvatarProps) {
+export function Avatar({ name, src, icon, size = "md", kind, shape = kind === undefined || kind === "person" ? "circle" : "square", hue = kind === "team" ? "neutral" : undefined, presence, busy, badge, decorative, className, style, ref, ...rest }: AvatarProps) {
   const words = useWords();
   const [broken, setBroken] = useState<string>();
   const tint = typeof hue === "string" ? inks[hue] : [`var(--du-hue-${hue ?? hueOf(name)})`, `var(--du-hue-${hue ?? hueOf(name)}-soft)`];
   const letters = initials(name, size === "lg" || size === "xl" ? 2 : 1);
   const spoken = presence ? `${name}，${words[presence]}` : name;
   return (
-    <span {...(decorative ? { "aria-hidden": true } : { role: "img", "aria-label": spoken })} {...rest}
+    <span ref={ref} {...(decorative ? { "aria-hidden": true } : { role: "img", "aria-label": spoken })} {...rest}
       data-size={size}
       className={cx("du-foundation-avatar", `du-foundation-avatar-${shape}`, className)}
       style={{ "--_tint": tint[0], "--_soft": tint[1], ...style } as CSSProperties}>
@@ -62,7 +62,7 @@ export function Avatar({ name, src, icon, size = "md", kind, shape = kind === un
   );
 }
 
-export interface AvatarGroupProps extends HTMLAttributes<HTMLSpanElement> {
+export interface AvatarGroupProps extends HTMLAttributes<HTMLSpanElement>, Pick<RootProps<HTMLSpanElement>, "ref"> {
   /** 这群人是谁，例如“参与者”。 */
   label: string;
   /** 最多画几个，其余合成一个 +N。 */
@@ -75,7 +75,7 @@ export interface AvatarGroupProps extends HTMLAttributes<HTMLSpanElement> {
   children: ReactNode;
 }
 
-export function AvatarGroup({ label, max = 4, size = "sm", hiddenNames, more: drawMore, className, style, children, ...rest }: AvatarGroupProps) {
+export function AvatarGroup({ label, max = 4, size = "sm", hiddenNames, more: drawMore, className, style, children, ref, ...rest }: AvatarGroupProps) {
   const { list: listed } = useWords();
   const words = useWords();
   const all = Children.toArray(children);
@@ -83,7 +83,7 @@ export function AvatarGroup({ label, max = 4, size = "sm", hiddenNames, more: dr
   const over = all.length - shown.length;
   const more = <span className="du-foundation-avatar-more" role="img" aria-label={words.others(over)}>+{over}</span>;
   return (
-    <span role="group" aria-label={label} {...rest} data-size={size} className={cx("du-foundation-avatars", className)} style={style}>
+    <span ref={ref} role="group" aria-label={label} {...rest} data-size={size} className={cx("du-foundation-avatars", className)} style={style}>
       {shown}
       {over > 0 && (drawMore ? drawMore(over) : hiddenNames?.length ? <Hint content={listed(hiddenNames)}>{more}</Hint> : more)}
     </span>

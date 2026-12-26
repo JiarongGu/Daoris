@@ -1,26 +1,26 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { Button, cx, InlineMessage, Spinner, Switch, Timestamp, useActing } from "../base.ts";
 import type { AppLink, Handled } from "../types.ts";
 import { AppMark } from "../window/AppMark.tsx";
 import { useCompanionWords } from "../words.tsx";
 import "./gather.css";
 
-export interface AppLinksProps {
+export interface AppLinksProps extends Pick<RootProps, "className" | "style"> {
   links: readonly AppLink[];
   onPausedChange?: (link: AppLink, paused: boolean) => Handled;
   /** 只改能不能写回，不影响继续读。 */
   onWritableChange?: (link: AppLink, writable: boolean) => Promise<unknown> | void;
   onRetry?: (link: AppLink) => Handled;
   onDetach?: (link: AppLink) => Handled;
-  className?: string;
 }
 
 /** 一直连着的应用：看得到什么、能不能写回去、随时可以断开。读和写是两件事，分开给。 */
-export function AppLinks({ links, onPausedChange, onWritableChange, onRetry, onDetach, className }: AppLinksProps) {
+export function AppLinks({ links, onPausedChange, onWritableChange, onRetry, onDetach, className, style }: AppLinksProps) {
   const words = useCompanionWords();
   const acting = useActing(words.failed);
-  if (links.length === 0) return <p className="du-companion-links-none">{words.links.none}</p>;
+  if (links.length === 0) return <p style={style} className="du-companion-links-none">{words.links.none}</p>;
   return (
-    <ul aria-label={words.links.list} className={cx("du-companion-links", className)}>
+    <ul style={style} aria-label={words.links.list} className={cx("du-companion-links", className)}>
       {links.map((link) => {
         const { app, state, scope, readAt, writable, error } = link;
         const run = (act: string, work: () => Handled) => { void acting.run(`${app.id}:${act}`, work); };
@@ -54,17 +54,16 @@ export function AppLinks({ links, onPausedChange, onWritableChange, onRetry, onD
   );
 }
 
-export interface SharingBarProps {
+export interface SharingBarProps extends RootProps {
   links: readonly AppLink[];
   /** 全部断开，一步到位。 */
   onStop: () => Handled;
   /** 按一下看详细，例如打开 AppLinks。 */
   onOpen?: () => void;
-  className?: string;
 }
 
 /** 小窗顶上的一条：现在正看着哪些应用。没有正在看的就不出现。 */
-export function SharingBar({ links, onStop, onOpen, className }: SharingBarProps) {
+export function SharingBar({ links, onStop, onOpen, className, style, ref }: SharingBarProps) {
   const words = useCompanionWords();
   const acting = useActing(words.failed);
   const live = links.filter((link) => link.state === "live");
@@ -72,7 +71,7 @@ export function SharingBar({ links, onStop, onOpen, className }: SharingBarProps
   const said = live.length === 1 ? words.window.about(live[0]!.app.title ?? live[0]!.app.name) : words.links.sharing(live.length);
   const body = <><span className="du-companion-sharing-marks">{live.slice(0, 3).map(({ app }) => <AppMark key={app.id} app={app} size="xs" />)}</span><span>{said}</span></>;
   return (
-    <div role="status" className={cx("du-companion-sharing", className)}>
+    <div style={style} ref={ref} role="status" className={cx("du-companion-sharing", className)}>
       {onOpen ? <button type="button" className="du-companion-sharing-say" onClick={onOpen}>{body}</button> : <span className="du-companion-sharing-say">{body}</span>}
       {acting.error && <InlineMessage tone="danger">{acting.error}</InlineMessage>}
       <Button size="xs" variant="ghost" busy={acting.busy === "stop"} onClick={() => { void acting.run("stop", onStop); }}>{live.length > 1 ? words.links.stopAll : words.links.detach}</Button>

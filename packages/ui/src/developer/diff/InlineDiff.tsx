@@ -1,12 +1,12 @@
 /** 一句话改了哪里：删掉的划线、新增的铺底，写在同一行。标题、配置值、提示词的小改动用它。 */
 import { useMemo } from "react";
-import { cx } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import { diffWords } from "../core/diff.ts";
 import { useWords } from "../words.ts";
 import "../styles/base.css";
 import "../styles/diff.css";
 
-export function InlineDiff({ before, after, className }: { before: string; after: string; className?: string }) {
+export function InlineDiff({ before, after, className, style, ref }: { before: string; after: string } & RootProps<HTMLSpanElement>) {
   const words = useWords();
   const parts = useMemo(() => {
     if (before === after) return [{ kind: "same", text: after }];
@@ -37,7 +37,7 @@ export function InlineDiff({ before, after, className }: { before: string; after
     return result;
   }, [before, after]);
   return (
-    <span className={cx("du-developer-inline-diff", className)}>
+    <span style={style} ref={ref} className={cx("du-developer-inline-diff", className)}>
       {parts.map((part, index) => part.kind === "del" ? <del key={index}><span className="du-foundation-hidden">{words.deletedLine}</span>{part.text}</del>
         : part.kind === "add" ? <ins key={index}><span className="du-foundation-hidden">{words.addedLine}</span>{part.text}</ins>
           : <span key={index}>{part.text}</span>)}

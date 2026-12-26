@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { Fragment, use, type HTMLAttributes, type ReactNode } from "react";
 import { mentionText, plainText, type Inline } from "@daoris/documents";
 import { ArticleContext, MarksContext, type ArticleValue, type LeafMark } from "./context.ts";
@@ -160,7 +161,7 @@ export function useHasMarks(id: string): boolean {
 }
 
 /** 一片叶子。自己画表格一类的内容时，用它放每一格的字，标注、查找和链接都照常。 */
-export interface LeafProps extends HTMLAttributes<HTMLElement> {
+export interface LeafProps extends HTMLAttributes<HTMLElement>, Pick<RootProps<HTMLTableDataCellElement>, "ref"> {
   as: "p" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "span" | "div" | "td" | "th" | "figcaption" | "caption" | "footer";
   leaf: string;
   inlines: readonly Inline[];
@@ -168,9 +169,9 @@ export interface LeafProps extends HTMLAttributes<HTMLElement> {
   after?: ReactNode;
 }
 
-export function Leaf({ as: Tag, leaf, inlines, before, after, ...rest }: LeafProps) {
+export function Leaf({ as: Tag, leaf, inlines, before, after, ref, ...rest }: LeafProps) {
   const nodes = useInlines(leaf, inlines);
-  return <Tag {...rest} data-du-text={leaf}>{before}{nodes}{after}</Tag>;
+  return <Tag ref={ref} {...rest} data-du-text={leaf}>{before}{nodes}{after}</Tag>;
 }
 
 const refused = new Set(["javascript", "vbscript", "data"]);

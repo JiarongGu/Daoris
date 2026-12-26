@@ -2,7 +2,7 @@ import type { HTMLAttributes, TimeHTMLAttributes } from "react";
 import { clockTime, dateFormat, daysBetween, nearTime, shortDate, toTime, type Moment } from "./format.ts";
 import { Hint } from "./hint.tsx";
 import { useNow } from "./hooks.ts";
-import { cx } from "./utils.ts";
+import { cx, type RootProps } from "./utils.ts";
 import { useWords, wordsIn } from "./words.tsx";
 
 /** 离现在多久：一天之内说多久前，再往前说昨天、星期几，然后是日期。 */
@@ -51,7 +51,7 @@ export function spokenDuration(ms: number, locale = "zh-Hans-CN"): string {
   return parts.filter(Boolean).join(" ");
 }
 
-export interface DurationProps extends Omit<HTMLAttributes<HTMLTimeElement>, "children"> {
+export interface DurationProps extends Omit<HTMLAttributes<HTMLTimeElement>, "children">, Pick<RootProps<HTMLTimeElement>, "ref"> {
   /** 从什么时候开始。 */
   since: Moment;
   /** 到什么时候结束；没有就一直走。 */
@@ -59,9 +59,9 @@ export interface DurationProps extends Omit<HTMLAttributes<HTMLTimeElement>, "ch
 }
 
 /** 用了多久。没结束时每秒走一次。 */
-export function Duration({ since, until, className, ...rest }: DurationProps) {
+export function Duration({ since, until, className, ref, ...rest }: DurationProps) {
   const words = useWords();
   const now = useNow(until === undefined ? 1000 : 0);
   const ms = (until === undefined ? now : toTime(until)) - toTime(since);
-  return <time {...rest} dateTime={`PT${Math.max(0, Math.floor(ms / 1000))}S`} className={cx("du-foundation-tabular", className)}>{spokenDuration(ms, words.locale)}</time>;
+  return <time ref={ref} {...rest} dateTime={`PT${Math.max(0, Math.floor(ms / 1000))}S`} className={cx("du-foundation-tabular", className)}>{spokenDuration(ms, words.locale)}</time>;
 }

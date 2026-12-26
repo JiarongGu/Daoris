@@ -1,3 +1,5 @@
+import { useMergedRef } from "../../foundation/hooks.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
 import { Button, CopyButton, cx, Icon, IconButton, useControlled } from "../core/foundation.ts";
@@ -24,7 +26,7 @@ export interface SourceRenderContext {
   selected: LineRange | undefined;
 }
 
-export interface SourcePaneProps {
+export interface SourcePaneProps extends RootProps {
   files: readonly SourceFile[];
   path?: string | undefined;
   defaultPath?: string | undefined;
@@ -40,11 +42,10 @@ export interface SourcePaneProps {
   onDirtyChange?: ((dirty: boolean) => void) | undefined;
   /** 选区旁边的动作，例如“请求修改这几行”。 */
   selectionActions?: ((file: SourceFile, range: LineRange) => ReactNode) | undefined;
-  className?: string | undefined;
 }
 
 /** 源代码。一个文件时没有文件栏；可以按行选、复制、换行显示，也可以直接改。 */
-export function SourcePane({ files, path, defaultPath, onPathChange, render, selection, onSelectedChange, onSave, onDirtyChange, selectionActions, className }: SourcePaneProps) {
+export function SourcePane({ files, path, defaultPath, onPathChange, render, selection, onSelectedChange, onSave, onDirtyChange, selectionActions, className, style, ref }: SourcePaneProps) {
   const t = useArtifactWords();
   const [current, setPath] = useControlled(path, defaultPath ?? files[0]?.path ?? "", onPathChange);
   const file = files.find((item) => item.path === current) ?? files[0];
@@ -61,14 +62,14 @@ export function SourcePane({ files, path, defaultPath, onPathChange, render, sel
   useEffect(() => { report.current = onDirtyChange; });
   useEffect(() => { report.current?.(dirtyAnywhere); }, [dirtyAnywhere]);
 
-  if (!file) return <Empty fill icon="code" title={t.source.empty} description={<p>{t.source.emptyText}</p>} />;
+  if (!file) return <Empty ref={ref} style={style} fill icon="code" title={t.source.empty} description={<p>{t.source.emptyText}</p>} />;
 
   const select = (range: LineRange | undefined) => { setOwn(range); onSelectedChange?.(file, range); };
   const drop = () => { setDrafts((old) => { const next = { ...old }; delete next[file.path]; return next; }); save.clear(); };
   const keep = async () => { if (draft !== undefined && await save.run(file, draft)) { drop(); setEditing(false); } };
 
   return (
-    <div className={cx("du-artifacts-source", className)}>
+    <div ref={ref} style={style} className={cx("du-artifacts-source", className)}>
       <header>
         {files.length > 1 ? (
           <nav aria-label={t.source.files}>
@@ -110,7 +111,7 @@ export function SourcePane({ files, path, defaultPath, onPathChange, render, sel
   );
 }
 
-export interface PlainSourceProps {
+export interface PlainSourceProps extends RootProps {
   text: string;
   label: string;
   wrap?: boolean | undefined;
@@ -119,11 +120,12 @@ export interface PlainSourceProps {
 }
 
 /** 带行号的纯文本。点行号选一行，拖动或按住 Shift 再点选一段；键盘用方向键与 Shift。 */
-export function PlainSource({ text, label, wrap, selected, onSelect }: PlainSourceProps) {
+export function PlainSource({ text, label, wrap, selected, onSelect, className, style, ref }: PlainSourceProps) {
   const t = useArtifactWords();
   const lines = useMemo(() => text.split("\n"), [text]);
   const anchor = useRef<number>(undefined);
   const box = useRef<HTMLDivElement>(null);
+  const outer = useMergedRef(box, ref);
   const [dragging, setDragging] = useState(false);
   const [at, setAt] = useState(1);
   const range = (from: number, to: number): LineRange => ({ start: Math.min(from, to), end: Math.max(from, to) });
@@ -160,7 +162,7 @@ export function PlainSource({ text, label, wrap, selected, onSelect }: PlainSour
   };
 
   return (
-    <div ref={box} role="group" aria-label={label} className="du-artifacts-plain" data-wrap={wrap || undefined} data-dragging={dragging || undefined} style={{ "--_digits": String(lines.length).length } as CSSProperties}
+    <div ref={outer} role="group" aria-label={label} className={cx("du-artifacts-plain", className)} data-wrap={wrap || undefined} data-dragging={dragging || undefined} style={{ "--_digits": String(lines.length).length, ...style } as CSSProperties}
       onKeyDown={keyed} onPointerOver={(event) => { const line = lineOf(event); if (dragging && line && anchor.current) onSelect?.(range(anchor.current, line)); }}>
       {lines.map((line, index) => {
         const number = index + 1;

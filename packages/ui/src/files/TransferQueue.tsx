@@ -1,3 +1,4 @@
+import type { RootProps } from "../foundation/utils.ts";
 import { useFileWords, type FileWords } from "./words.ts";
 import { Grip } from "../foundation/grip.tsx";
 import { useReorder } from "../foundation/reorder.ts";
@@ -51,7 +52,7 @@ export interface Transfer {
 
 export type TransferFilter = "all" | "active" | "done" | "trouble";
 
-export interface TransferQueueProps {
+export interface TransferQueueProps extends RootProps<HTMLElement> {
   transfers: readonly Transfer[];
   onPause?: (ids: readonly string[]) => void;
   onResume?: (ids: readonly string[]) => void;
@@ -75,7 +76,6 @@ export interface TransferQueueProps {
   notice?: ReactNode;
   onClose?: () => void;
   empty?: ReactNode;
-  className?: string;
 }
 
 const moving = (transfer: Transfer) => transfer.state === "running" || transfer.state === "checking";
@@ -194,7 +194,7 @@ export function TransferQueue(props: TransferQueueProps) {
 
   const tone: Tone = totals.troubled > 0 && totals.running === 0 ? "danger" : totals.progress === 1 ? "success" : "accent";
   return (
-    <section aria-label={w.transfers} className={cx("du-files-root du-files-queue", className)} data-collapsed={collapsed || undefined}>
+    <section style={props.style} ref={props.ref} aria-label={w.transfers} className={cx("du-files-root du-files-queue", className)} data-collapsed={collapsed || undefined}>
       <header className="du-files-queue-head">
         <ProgressRing className="du-files-transfer-ring" label={w.allProgress} value={percentOf(totals.progress ?? 0)} tone={tone} size={30} thickness={2.5}
           center={<Icon name={tone === "danger" ? "warning" : tone === "success" ? "check" : totals.running === 0 && totals.waiting > 0 ? "pause" : "arrowUp"} size="sm" />} />
@@ -341,15 +341,14 @@ function Spark({ values }: { values: readonly number[] }) {
   );
 }
 
-export interface TransferSummaryProps {
+export interface TransferSummaryProps extends RootProps<HTMLButtonElement> {
   transfers: readonly Transfer[];
   onClick?: () => void;
   open?: boolean;
-  className?: string;
 }
 
 /** 放在标题栏或角落的一小块：一圈进度加一句话。没有传输时不画。 */
-export function TransferSummary({ transfers, onClick, open, className }: TransferSummaryProps) {
+export function TransferSummary({ transfers, onClick, open, className, style, ref }: TransferSummaryProps) {
   const w = useFileWords();
   const totals = totalTransfers(transfers);
   const seen = useRef(false);
@@ -364,7 +363,7 @@ export function TransferSummary({ transfers, onClick, open, className }: Transfe
   if (transfers.length === 0) return null;
   const tone: Tone = totals.troubled > 0 ? "danger" : finished ? "success" : "accent";
   return (
-    <button type="button" aria-expanded={open} aria-label={w.transferOf(describeTransfers(w, totals))} className={cx("du-files-root du-files-summary", className)} data-fresh={fresh || undefined} onClick={onClick}>
+    <button style={style} ref={ref} type="button" aria-expanded={open} aria-label={w.transferOf(describeTransfers(w, totals))} className={cx("du-files-root du-files-summary", className)} data-fresh={fresh || undefined} onClick={onClick}>
       <ProgressRing className="du-files-transfer-ring" label={w.allProgress} value={percentOf(totals.progress ?? 0)} size={20} thickness={2.25} tone={tone}
         center={(finished || totals.troubled > 0) && <Icon name={totals.troubled > 0 ? "warning" : "check"} size="xs" strokeWidth={2.25} />} />
       <span className="du-files-num">{totals.running > 0 && totals.progress !== undefined ? `${Math.floor(totals.progress * 100)}%` : describeTransfers(w, totals)}</span>

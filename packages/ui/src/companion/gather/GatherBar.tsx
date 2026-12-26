@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { Button, cx, Icon, InlineMessage, Menu, useActing, useRoving, type IconName, type MenuEntry } from "../base.ts";
 import type { GatherSource, Handled, MaterialKind } from "../types.ts";
 import { useCompanionWords } from "../words.tsx";
@@ -7,7 +8,7 @@ export const materialIcon: Record<MaterialKind, IconName> = {
   selection: "quote", screenshot: "image", window: "monitor", app: "layers", files: "file", clipboard: "clipboard", link: "globe",
 };
 
-export interface GatherBarProps {
+export interface GatherBarProps extends RootProps {
   sources: readonly GatherSource[];
   /** 去取。返回 Promise 时这一项忙到它结束，失败的原因显示在下面。 */
   onGather: (source: GatherSource) => Handled;
@@ -17,11 +18,10 @@ export interface GatherBarProps {
   limit?: number;
   /** 只画图标，适合很窄的小窗。小窗自己变窄时也会这样。 */
   iconsOnly?: boolean;
-  className?: string;
 }
 
 /** 从桌面取材的一排按钮：选中内容、截屏、窗口、应用、剪贴板。不能用的也列着，说得出为什么。 */
-export function GatherBar({ sources, onGather, onGrant, limit = 4, iconsOnly, className }: GatherBarProps) {
+export function GatherBar({ sources, onGather, onGrant, limit = 4, iconsOnly, className, style, ref }: GatherBarProps) {
   const words = useCompanionWords();
   const acting = useActing(words.failed);
   const move = useRoving({ selector: "button" });
@@ -37,7 +37,7 @@ export function GatherBar({ sources, onGather, onGrant, limit = 4, iconsOnly, cl
     disabled: source.state === "unavailable" || source.state === "busy", onSelect: () => press(source),
   }));
   return (
-    <div className={cx("du-companion-gather", className)}>
+    <div style={style} ref={ref} className={cx("du-companion-gather", className)}>
       <div role="toolbar" aria-label={words.gather.title} data-icons={iconsOnly || undefined} className="du-companion-gather-bar" onKeyDown={move}>
         {shown.map((source) => {
           const locked = source.state === "permission";

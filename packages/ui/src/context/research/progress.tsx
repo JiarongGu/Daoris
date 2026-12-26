@@ -4,10 +4,10 @@ import { Button } from "../../foundation/button.tsx";
 import { useNow } from "../../foundation/hooks.ts";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
 import { Spinner } from "../../foundation/spinner.tsx";
-import { cx, isComposing } from "../../foundation/utils.ts";
+import { cx, isComposing, type RootProps } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
 import { duration, toTime } from "../core/time.ts";
-import type { Awaitable, RootProps, TimeInput } from "../core/types.ts";
+import type { Awaitable, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { Fold, Meta } from "../parts/basics.tsx";
 import { SourceMark } from "./sources.tsx";
@@ -20,7 +20,7 @@ import "./research.css";
 
 const stepIcon: Record<Exclude<StepState, "working">, IconName> = { waiting: "circleDashed", done: "success", skipped: "minus", failed: "failure" };
 
-export interface ResearchProgressProps extends RootProps {
+export interface ResearchProgressProps extends RootProps<HTMLElement> {
   question: string;
   phase: ResearchPhase;
   steps: readonly ResearchStep[];
@@ -41,7 +41,7 @@ export interface ResearchProgressProps extends RootProps {
 }
 
 /** 正在进行的研究：做到哪一步、查了什么、读了谁。随时能暂停、换方向、提前收尾；断了能接着来。 */
-export function ResearchProgress({ question, phase, steps, sources = [], startedAt, finishedAt, now, error, onPause, onResume, onStop, onFinish, onSteer, onOpenSource, className, id }: ResearchProgressProps) {
+export function ResearchProgress({ question, phase, steps, sources = [], startedAt, finishedAt, now, error, onPause, onResume, onStop, onFinish, onSteer, onOpenSource, className, style, ref }: ResearchProgressProps) {
   const { progress: w } = useContextWords();
   const running = ["planning", "searching", "reading", "checking", "writing"].includes(phase);
   const time = useNow(running ? 1000 : 0);
@@ -55,7 +55,7 @@ export function ResearchProgress({ question, phase, steps, sources = [], started
   const elapsed = startedAt === undefined ? undefined : (finishedAt === undefined ? time : toTime(finishedAt)) - toTime(startedAt);
   const send = () => { if (text.trim() && onSteer) void steer.run(() => onSteer(text.trim())).then((done) => { if (done) { setText(""); setSent(true); } }); };
   return (
-    <section id={id} aria-label={question} className={cx("du-context", "du-context-panel", "du-context-run", className)} data-phase={phase}>
+    <section style={style} ref={ref} aria-label={question} className={cx("du-context", "du-context-panel", "du-context-run", className)} data-phase={phase}>
       <header>
         <div className="du-context-row du-context-wrap">
           <span className="du-context-run-phase" role="status">{running ? <Spinner size="md" /> : <Icon name={phase === "done" ? "success" : phase === "failed" ? "failure" : "pause"} size="md" />}{w.phases[phase]}</span>

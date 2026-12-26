@@ -2,8 +2,8 @@ import { ResizeEdge } from "../../navigation/layout/ResizeEdge.tsx";
 import { createContext, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { IconButton } from "../../foundation/button.tsx";
 import { Icon } from "../../foundation/icon.tsx";
-import { useControlled, useElementSize } from "../../foundation/hooks.ts";
-import { cx, isComposing, scrollerOf } from "../../foundation/utils.ts";
+import { useControlled, useElementSize, useMergedRef } from "../../foundation/hooks.ts";
+import { cx, isComposing, scrollerOf, type RootProps } from "../../foundation/utils.ts";
 import { useDataWords } from "../core/words.tsx";
 import "../styles/base.css";
 import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
@@ -43,14 +43,14 @@ export function useDrillStage<State = unknown>(): Drill<State> {
   return drill as Drill<State>;
 }
 
-export interface DrillTrailProps<State = unknown> { drill: Drill<State>; /** 最多显示几层，中间的收进菜单。 */ limit?: number; children?: ReactNode; className?: string }
+export interface DrillTrailProps<State = unknown> extends RootProps<HTMLElement> { drill: Drill<State>; /** 最多显示几层，中间的收进菜单。 */ limit?: number; children?: ReactNode; }
 
 /** 当前位置。每一层都能点回去，太深时中间的收起来。 */
-export function DrillTrail<State>({ drill, limit = 4, children, className }: DrillTrailProps<State>) {
+export function DrillTrail<State>({ drill, limit = 4, children, className, style, ref }: DrillTrailProps<State>) {
   const w = useDataWords();
   const { trail } = drill, last = trail.length - 1;
   const folded = trail.length > limit ? trail.slice(1, trail.length - limit + 2) : [];
-  return <nav className={cx("du-data-trail", className)} aria-label={w.trail}>
+  return <nav style={style} ref={ref} className={cx("du-data-trail", className)} aria-label={w.trail}>
     {last > 0 && <IconButton size="xs" icon="chevronLeft" label={w.back} shortcut="alt+left" onClick={drill.back} />}
     <ol>{trail.map((step, index) => {
       if (folded.includes(step)) return index === 1 ? <li key=":folded"><Icon name="chevronRight" size="xs" /><MenuButton size="xs" label={w.others(folded.length)} entries={folded.map((one) => ({ id: one.key, label: one.label, onSelect: () => drill.to(trail.indexOf(one)) }))} /></li> : null;
@@ -96,7 +96,7 @@ export function DrillStage<State>({ drill, children, className }: DrillStageProp
   </div></DrillContext>;
 }
 
-export interface DetailPaneProps {
+export interface DetailPaneProps extends RootProps {
   /** 左边的列表或表格。 */
   children: ReactNode;
   /** 右边的详情。没有就不显示这一栏。 */
@@ -113,13 +113,13 @@ export interface DetailPaneProps {
   minWidth?: number;
   /** 总宽不够这么多时，详情盖在列表上面。 */
   overlayAt?: number;
-  className?: string;
 }
 
 /** 列表旁的详情。中间的边可以拖，也可以聚焦后用方向键；窄处变成盖上来的一层。 */
-export function DetailPane({ children, detail, title, onClose, onStep, position, actions, width: givenWidth, defaultWidth = 360, onWidthChange, minWidth = 280, overlayAt = 720, className }: DetailPaneProps) {
+export function DetailPane({ children, detail, title, onClose, onStep, position, actions, width: givenWidth, defaultWidth = 360, onWidthChange, minWidth = 280, overlayAt = 720, className, style, ref }: DetailPaneProps) {
   const w = useDataWords();
   const root = useRef<HTMLDivElement>(null), pane = useRef<HTMLElement>(null), opener = useRef<HTMLElement | null>(null);
+  const outer = useMergedRef(root, ref);
   const size = useElementSize(root);
   const [width, setWidth] = useControlled(givenWidth, defaultWidth, onWidthChange);
   const open = detail !== null && detail !== undefined, over = size !== undefined && size.width < overlayAt;
@@ -130,7 +130,7 @@ export function DetailPane({ children, detail, title, onClose, onStep, position,
     // 并排时焦点留在列表，可以接着用方向键往下看；盖上来时焦点要进去。
     if (over) pane.current?.focus({ preventScroll: true });
   }, [open, over]);
-  return <div ref={root} className={cx("du-data-split-view", className)} data-open={open || undefined} data-over={over || undefined}>
+  return <div style={style} ref={outer} className={cx("du-data-split-view", className)} data-open={open || undefined} data-over={over || undefined}>
     <div className="du-data-split-main" inert={open && over}>{children}</div>
     {open && !over && <ResizeEdge line upright way={-1} label={w.resizePane} value={now} min={minWidth} max={most} onChange={(next) => setWidth(Math.round(next))} onReset={() => setWidth(defaultWidth)} />}
     {open && <aside ref={pane} className="du-data-pane" tabIndex={-1} aria-label={typeof title === "string" ? title : undefined} style={over ? undefined : { width: now }}

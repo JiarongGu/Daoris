@@ -3,7 +3,7 @@ import { Area } from "../../foundation/input.tsx";
 import { use, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "../parts/icons.tsx";
 import { Button, IconButton } from "../../foundation/button.tsx";
-import { isComposing } from "../../foundation/utils.ts";
+import { isComposing, type RootProps, cx } from "../../foundation/utils.ts";
 import { useTask } from "../hooks/basics.ts";
 import { DraftContext } from "../hooks/drafts.ts";
 import { useWords } from "../words.ts";
@@ -13,7 +13,7 @@ import "../styles/base.css";
 import { Segments } from "../../foundation/segments.tsx";
 import "../styles/review.css";
 
-export interface ComposerProps {
+export interface ComposerProps extends RootProps {
   /** 说明这条评论写在哪里。 */
   place?: string;
   initial?: string;
@@ -34,7 +34,7 @@ export interface ComposerProps {
 }
 
 export function Composer({
-  place, initial = "", placeholder, original, language, submitLabel, draftLabel, onSubmit, onCancel, onChange, autoFocus = true, keep, limit = 20000,
+  place, initial = "", placeholder, original, language, submitLabel, draftLabel, onSubmit, onCancel, onChange, autoFocus = true, keep, limit = 20000, className, style, ref,
 }: ComposerProps) {
   const words = useWords();
   const id = useId();
@@ -108,7 +108,7 @@ export function Composer({
   };
 
   return (
-    <div className="du-foundation-field du-developer-composer" data-stack data-size="sm" onKeyDown={press} data-busy={busy || undefined}>
+    <div style={style} ref={ref} className={cx("du-foundation-field du-developer-composer", className)} data-stack data-size="sm" onKeyDown={press} data-busy={busy || undefined}>
       <div className="du-developer-composer-bar">
         {place && <span className="du-developer-composer-place" id={`${id}-place`}>{place}</span>}
         <span className="du-developer-tools">

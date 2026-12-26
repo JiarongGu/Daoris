@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { useState, type KeyboardEvent } from "react";
 import { Button, cx, firstFocusable, Floating, IconButton, InlineMessage, isComposing, isTyping, Menu, useActing, useRoving, type DismissReason, type MenuEntry } from "../base.ts";
 import { QuickReply } from "../notice/QuickReply.tsx";
@@ -5,7 +6,7 @@ import type { Handled, Rect, SelectionAction, SourceApp } from "../types.ts";
 import { useCompanionWords } from "../words.tsx";
 import "./selection.css";
 
-export interface SelectionToolbarProps {
+export interface SelectionToolbarProps extends RootProps {
   actions: readonly SelectionAction[];
   onAction: (action: SelectionAction) => Handled;
   /** 直接露出几个，其余收进“更多”。默认 4。 */
@@ -17,11 +18,10 @@ export interface SelectionToolbarProps {
   /** 以后在这个应用里不再出现。 */
   onMute?: (source: SourceApp) => void;
   onDismiss?: () => void;
-  className?: string;
 }
 
 /** 选中文字之后的一小条做法：翻译、改写、解释、问一句。焦点在上面时按数字键直接选。 */
-export function SelectionToolbar({ actions, onAction, limit = 4, onAsk, source, onMute, onDismiss, className }: SelectionToolbarProps) {
+export function SelectionToolbar({ actions, onAction, limit = 4, onAsk, source, onMute, onDismiss, className, style, ref }: SelectionToolbarProps) {
   const words = useCompanionWords();
   const acting = useActing(words.failed);
   const [asking, setAsking] = useState(false);
@@ -43,13 +43,13 @@ export function SelectionToolbar({ actions, onAction, limit = 4, onAsk, source, 
   };
   if (asking && onAsk) {
     return (
-      <div className={cx("du-companion-selection", "du-companion-selection-ask", className)}>
+      <div style={style} ref={ref} className={cx("du-companion-selection", "du-companion-selection-ask", className)}>
         <QuickReply autoFocus value={question} onChange={setQuestion} label={words.selection.ask} placeholder={words.selection.askHint} onSend={onAsk} onCancel={() => setAsking(false)} />
       </div>
     );
   }
   return (
-    <div className={cx("du-companion-selection", className)}>
+    <div style={style} ref={ref} className={cx("du-companion-selection", className)}>
       <div role="toolbar" aria-label={words.selection.toolbar} className="du-companion-selection-bar" onKeyDown={keys}>
         {shown.map((action, at) => (
           <Button key={action.id} size="sm" variant="ghost" icon={action.icon} busy={acting.busy === action.id} disabledReason={action.unavailable} hint={action.description} aria-keyshortcuts={String(at + 1)}

@@ -1,4 +1,6 @@
 // 人亲手接过去做一段，再交还。接手时对方停住不抢，交还时把做过什么说清楚。
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useEffect, useState, type ReactNode } from "react";
 import { useWords } from "../settings.tsx";
 import type { Handled, Moment, Participant } from "../types.ts";
@@ -8,7 +10,7 @@ import { Button, Checkbox, Dialog, DialogClose, Icon, ParticipantMark, RadioGrou
 import "../base.css";
 import "./manual.css";
 
-export interface TakeoverBarProps {
+export interface TakeoverBarProps extends RootProps {
   /** asked：对方请人来做一步；mine：人正在做；elsewhere：别的设备或别人正在做；returning：正在交还。 */
   state: "asked" | "mine" | "elsewhere" | "returning";
   agent: Participant;
@@ -28,11 +30,11 @@ export interface TakeoverBarProps {
 }
 
 /** 贴在画面或终端上方的一条，让人始终知道现在是谁在动手。 */
-export function TakeoverBar({ state, agent, task, holder, since, until, onTake, onGiveBack, onDecline, end }: TakeoverBarProps) {
+export function TakeoverBar({ state, agent, task, holder, since, until, onTake, onGiveBack, onDecline, end, className, style, ref }: TakeoverBarProps) {
   const words = useWords(), w = words.manual, act = useAct();
   const title = state === "asked" ? w.asked(agent.name) : state === "mine" ? w.mine : state === "elsewhere" ? w.elsewhere(holder ?? w.someone) : w.returning(agent.name);
   return (
-    <div className="du-operations du-operations-takeover" data-state={state} data-tone={state === "asked" ? "warning" : state === "elsewhere" ? "neutral" : "info"} role={state === "asked" ? "alert" : "status"}>
+    <div style={style} ref={ref} className={cx("du-operations du-operations-takeover", className)} data-state={state} data-tone={state === "asked" ? "warning" : state === "elsewhere" ? "neutral" : "info"} role={state === "asked" ? "alert" : "status"}>
       <span className="du-operations-takeover-mark"><ParticipantMark who={agent} size="sm" /><i><Icon name={state === "asked" ? "chat" : "keyboard"} size="xs" /></i></span>
       <div className="du-operations-takeover-words">
         <strong>{title}{state === "mine" && since !== undefined && <span className="du-operations-quiet"> <Elapsed from={since} live /></span>}</strong>

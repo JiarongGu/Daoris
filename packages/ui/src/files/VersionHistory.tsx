@@ -11,7 +11,7 @@ import { SkeletonRows } from "../foundation/loading.tsx";
 import { Person } from "../foundation/person.tsx";
 import { Badge } from "../foundation/status.tsx";
 import { Timestamp } from "../foundation/time.tsx";
-import { cx } from "../foundation/utils.ts";
+import { cx, type RootProps } from "../foundation/utils.ts";
 import { useWords } from "../foundation/words.tsx";
 import { InlineField } from "../forms/inputs/Inline.tsx";
 import { Menu, type MenuEntryList } from "../navigation/overlay/Menu.tsx";
@@ -49,7 +49,7 @@ export interface Version {
 
 export const versionNumber = (versions: readonly Version[], version: Version): number => version.number ?? versions.indexOf(version) + 1;
 
-export interface VersionHistoryProps<T extends Version = Version> {
+export interface VersionHistoryProps<T extends Version = Version> extends RootProps {
   /** 从旧到新，最后一个是现在的内容。 */
   versions: readonly T[];
   /** 正在看的版本。不给就是最新的。 */
@@ -72,13 +72,12 @@ export interface VersionHistoryProps<T extends Version = Version> {
   onRetry?: (() => unknown) | undefined;
   /** 还有更早的没取来。 */
   onLoadMore?: (() => unknown) | undefined;
-  className?: string | undefined;
 }
 
 const plain = (version: Version) => !version.name && !version.summary && !version.request && !version.pinned && !version.restoredFrom && !version.published && !version.error;
 
 /** 版本历史，新的在上，按天分段。方向键上下走，回车查看，F2 起名；每一版说清谁、何时、为什么改。 */
-export function VersionHistory<T extends Version>({ versions, value, onChange, onRestore, onCompare, onNameVersion, onPin, onDuplicate, onDownload, menuFor, foldAfter = 3, loading, error, onRetry, onLoadMore, className }: VersionHistoryProps<T>) {
+export function VersionHistory<T extends Version>({ versions, value, onChange, onRestore, onCompare, onNameVersion, onPin, onDuplicate, onDownload, menuFor, foldAfter = 3, loading, error, onRetry, onLoadMore, className, style, ref }: VersionHistoryProps<T>) {
   const w = useFileWords().version, { locale } = useWords();
   const list = useRef<HTMLDivElement>(null), act = useActing(w.actionFailed);
   const [naming, setNaming] = useState<string>(), [opened, setOpened] = useState<ReadonlySet<string>>(new Set()), [picked, setPicked] = useState<readonly string[]>();
@@ -100,8 +99,8 @@ export function VersionHistory<T extends Version>({ versions, value, onChange, o
     return out;
   }, [versions, latest, now, foldAfter, opened]);
 
-  if (error) return <ErrorState title={w.failed} description={error} onRetry={onRetry} />;
-  if (!versions.length) return loading ? <SkeletonRows /> : <Empty icon="history" title={w.none} description={w.noneText} />;
+  if (error) return <ErrorState style={style} ref={ref} title={w.failed} description={error} onRetry={onRetry} />;
+  if (!versions.length) return loading ? <SkeletonRows style={style} ref={ref} /> : <Empty style={style} ref={ref} icon="history" title={w.none} description={w.noneText} />;
 
   const titleOf = (version: T) => version.name ?? w.number(versionNumber(versions, version));
   const walk = (event: KeyboardEvent) => {
@@ -161,7 +160,7 @@ export function VersionHistory<T extends Version>({ versions, value, onChange, o
   };
 
   return (
-    <div className={cx("du-files-versions", className)} role="group" aria-label={w.title}>
+    <div style={style} ref={ref} className={cx("du-files-versions", className)} role="group" aria-label={w.title}>
       {onCompare && versions.length > 2 && (
         <div className="du-files-versions-bar">
           {picked ? <>
@@ -190,7 +189,7 @@ export function VersionHistory<T extends Version>({ versions, value, onChange, o
 const CancelButton = ({ onClick }: { onClick: () => void }) => <Button size="sm" variant="ghost" onClick={onClick}>{useWords().cancel}</Button>;
 
 /** 增减行数。颜色之外还有正负号。 */
-export function ChangeCount({ added, removed }: { added: number; removed: number }) {
+export function ChangeCount({ added, removed, className, style, ref }: { added: number; removed: number } & RootProps<HTMLSpanElement>) {
   const { version: w } = useFileWords();
-  return <span className="du-files-changes" role="img" aria-label={w.changes(added, removed)}><span>+{added}</span><span>−{removed}</span></span>;
+  return <span style={style} ref={ref} className={cx("du-files-changes", className)} role="img" aria-label={w.changes(added, removed)}><span>+{added}</span><span>−{removed}</span></span>;
 }

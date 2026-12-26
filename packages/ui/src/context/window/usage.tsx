@@ -1,9 +1,8 @@
 import { useId, useState, type CSSProperties, type ReactNode } from "react";
 import { Button } from "../../foundation/button.tsx";
 import { Icon } from "../../foundation/icon.tsx";
-import { cx } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import { compactNumber, percent } from "../core/text.ts";
-import type { RootProps } from "../core/types.ts";
 import { useContextWords, type ContextWords } from "../core/words.tsx";
 import { hueStyle, Section } from "../parts/basics.tsx";
 import { fitOf, fullnessOf, isRead, REST, sharesOf, usedTokens, type ContextShare, type ContextUsage } from "./types.ts";
@@ -49,7 +48,7 @@ export interface ContextMapProps extends RootProps {
 }
 
 /** 窗口里各类内容占多少。条形看比例，方格看体量；点一类看里面的每一项。 */
-export function ContextMap({ usage, view: initial = "bar", onOpenPart, actions, className, id }: ContextMapProps) {
+export function ContextMap({ usage, view: initial = "bar", onOpenPart, actions, className,  }: ContextMapProps) {
   const { contextWindow: w, common } = useContextWords();
   const [view, setView] = useState(initial);
   const [lit, setLit] = useState<string>();
@@ -75,7 +74,7 @@ export function ContextMap({ usage, view: initial = "bar", onOpenPart, actions, 
     ? (share.parts ?? []).map((part) => ({ id: part.id, label: part.label, note: part.description, tokens: part.tokens, tint: tintOf(share, shares.indexOf(share)), of: share.tokens, open: onOpenPart ? () => onOpenPart(share.id, part.id) : undefined })).sort((a, b) => b.tokens - a.tokens)
     : shares.map((each, at) => ({ id: each.id, label: each.label, note: each.id === REST ? restHint : each.description, tokens: each.tokens, tint: tintOf(each, at), of: limit, open: each.parts?.length ? () => setInside(each.id) : undefined }));
   return (
-    <Section id={id} className={className} title={w.mapTitle} description={w.mapHint} actions={<>{actions}<Segments label={w.view} iconOnly value={view} onChange={setView} options={[{ value: "bar", label: w.asBar, icon: "minus" }, { value: "grid", label: w.asGrid, icon: "grid" }]} /></>}>
+    <Section className={className} title={w.mapTitle} description={w.mapHint} actions={<>{actions}<Segments label={w.view} iconOnly value={view} onChange={setView} options={[{ value: "bar", label: w.asBar, icon: "minus" }, { value: "grid", label: w.asGrid, icon: "grid" }]} /></>}>
       <div className="du-context-row du-context-wrap du-context-map-total">
         <strong className="du-context-num">{read ? compactNumber(used) : "—"}</strong>
         <span className="du-context-note">{usage.limit ? `/ ${common.tokens(compactNumber(usage.limit))}${read ? `（${percent(used, usage.limit)}）` : ""}` : common.tokens("")}</span>

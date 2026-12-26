@@ -1,4 +1,6 @@
 /* 几个城市排在一起，拖动选框找一个大家都方便的时间。 */
+import { cx } from "../foundation/utils.ts";
+import type { RootProps } from "../foundation/utils.ts";
 import { useCalendarWords } from "./words.ts";
 import { useMemo, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { IconButton } from "../foundation/button.tsx";
@@ -38,7 +40,7 @@ export type ZonePlannerProps = {
   clock?: Clock;
   onRemove?: (zone: string) => void;
   label?: string;
-};
+} & Pick<RootProps, "className" | "style">;
 
 type Comfort = "good" | "early" | "night";
 
@@ -125,9 +127,9 @@ export function ZonePlanner(props: ZonePlannerProps) {
   });
   const nowAt = (now - dayStart) / 60_000;
 
-  if (!places.length) return <p className="du-calendar-empty">{w.addCityFirst}</p>;
+  if (!places.length) return <p style={props.style} className={cx("du-calendar-empty", props.className)}>{w.addCityFirst}</p>;
   return (
-    <div className="du-calendar-planner" role="group" aria-label={label}>
+    <div style={props.style} className={cx("du-calendar-planner", props.className)} role="group" aria-label={label}>
       <div className="du-calendar-planner-grid">
         <div className="du-calendar-planner-names">
           {rows.map(({ place, offset }, index) => {

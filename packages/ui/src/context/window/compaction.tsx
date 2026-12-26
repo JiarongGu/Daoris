@@ -4,10 +4,10 @@ import { Empty } from "../../foundation/empty.tsx";
 import { Badge } from "../../foundation/status.tsx";
 import { Button } from "../../foundation/button.tsx";
 import { Icon } from "../../foundation/icon.tsx";
-import { cx } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
 import { compactNumber, percent } from "../core/text.ts";
-import type { Awaitable, RootProps, TimeInput } from "../core/types.ts";
+import type { Awaitable, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { Fold, Meta, Section } from "../parts/basics.tsx";
 import "../parts/parts.css";
@@ -61,7 +61,7 @@ export interface CompactionPanelProps extends RootProps {
 const afterOf = (item: CompactionItem) => item.locked || item.fate === "keep" ? item.tokens : item.fate === "drop" ? 0 : item.summarized ?? item.tokens;
 
 /** 整理上下文：先看会留下什么，再整理，再核对要点，最后还能恢复。 */
-export function CompactionPanel({ items, limit, phase, onFateChange, focus, onFocusChange, onStart, onStop, onApply, onUndo, auto, onAutoChange, className, id }: CompactionPanelProps) {
+export function CompactionPanel({ items, limit, phase, onFateChange, focus, onFocusChange, onStart, onStop, onApply, onUndo, auto, onAutoChange, className,  }: CompactionPanelProps) {
   const { compaction: w, common } = useContextWords();
   const [own, setOwn] = useState("");
   const [edited, setEdited] = useState<{ from: string; text: string }>();
@@ -74,7 +74,7 @@ export function CompactionPanel({ items, limit, phase, onFateChange, focus, onFo
   const summary = phase.kind === "review" ? (edited?.from === phase.summary ? edited.text : phase.summary) : "";
   const start = () => task.run(() => onStart(wish.trim()));
   return (
-    <Section id={id} className={className} title={w.title} description={w.hint}>
+    <Section className={className} title={w.title} description={w.hint}>
       {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       {phase.kind === "done" && <Callout size="sm" tone="success" live title={w.doneTitle} actions={onUndo && <Button size="sm" icon="undo" action={() => task.run(onUndo)}>{w.undo}</Button>}>{w.doneText(common.tokens(compactNumber(phase.before)), common.tokens(compactNumber(phase.after)))}{phase.at !== undefined && <>，<Timestamp at={phase.at} /></>}</Callout>}
       {phase.kind === "running" && (
@@ -144,11 +144,11 @@ export interface CompactionMarkProps extends RootProps {
 }
 
 /** 对话里的一道分界：从这里往前，智能体看到的是要点。 */
-export function CompactionMark({ reason, before, after, at, summary, kept = [], onUndo, className, id }: CompactionMarkProps) {
+export function CompactionMark({ reason, before, after, at, summary, kept = [], onUndo, className, style, ref }: CompactionMarkProps) {
   const { compaction: w, common } = useContextWords();
   const task = useTask();
   return (
-    <div id={id} role="note" className={cx("du-context", "du-context-compacted", className)}>
+    <div style={style} ref={ref} role="note" className={cx("du-context", "du-context-compacted", className)}>
       <div className="du-context-compacted-line"><span><Icon name="layers" size="sm" />{w.mark[reason]}<span className="du-context-faint du-context-num">{compactNumber(before)} → {compactNumber(after)}</span>{at !== undefined && <Timestamp at={at} className="du-context-faint" />}</span></div>
       {(summary || kept.length > 0) && (
         <Fold summary={w.markSummary} className="du-context-compacted-fold">

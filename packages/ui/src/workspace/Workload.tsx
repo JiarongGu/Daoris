@@ -1,3 +1,5 @@
+import { cx } from "../foundation/utils.ts";
+import type { RootProps } from "../foundation/utils.ts";
 import { useWorkspaceWords } from "./words.ts";
 import { Badge } from "../foundation/status.tsx";
 import { LoadBar } from "../operations/crew/line.tsx";
@@ -20,7 +22,7 @@ export interface WorkloadEntry {
   note?: string;
 }
 
-export interface WorkloadProps {
+export interface WorkloadProps extends RootProps<HTMLElement> {
   entries: readonly WorkloadEntry[];
   title?: string;
   unit?: string;
@@ -37,7 +39,7 @@ const NONE: readonly string[] = [];
 
 /** 每个人手上有多少。满了、超了都写成文字，条形只是辅助。 */
 export function Workload({
-  entries, title: ownTitle, unit: ownUnit, selected, defaultSelected = NONE, onSelectedChange, selectable = false, sort = "given", loading = false,
+  entries, title: ownTitle, unit: ownUnit, selected, defaultSelected = NONE, onSelectedChange, selectable = false, sort = "given", loading = false, className, style, ref,
 }: WorkloadProps) {
   const w = useWorkspaceWords();
   const title = ownTitle ?? w.workInHand;
@@ -50,7 +52,7 @@ export function Workload({
     : entries;
 
   return (
-    <section className="du-workspace-root du-workspace-workload" aria-label={title}>
+    <section style={style} ref={ref} className={cx("du-workspace-root du-workspace-workload", className)} aria-label={title}>
       <header className="du-workspace-head"><h3>{title}</h3></header>
       {loading ? <SkeletonRows rows={3} label={w.loadingLoad} /> : rows.length === 0 ? <Empty art={<Icon name="person" size="lg" />} title={w.noWork} /> : (
         <ul className="du-workspace-list">

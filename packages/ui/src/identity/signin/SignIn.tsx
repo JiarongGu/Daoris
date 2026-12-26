@@ -1,4 +1,5 @@
 // 登录一家。选方法、开始、等、选工作区、成功或失败，都在这一块里走完。登录方法是数据，新的流程用 renderers 接进来。
+import type { RootProps } from "../../foundation/utils.ts";
 import { useMemo, useState, type ComponentType, type ReactNode } from "react";
 import type { FieldSpec, FieldValues, Provider, SignInAttempt, SignInChoice, SignInHandlers, SignInMethod } from "../core/types.ts";
 import { useAccessWords } from "../settings.tsx";
@@ -14,7 +15,7 @@ import "../styles/signin.css";
 
 const kindIcon: Readonly<Record<string, IconName>> = { browser: "globe", device: "monitor", secret: "key", form: "edit", command: "terminal", import: "download" };
 
-export interface MethodPickerProps {
+export interface MethodPickerProps extends RootProps {
   methods: readonly SignInMethod[];
   value: string | null;
   onChange: (method: string) => void;
@@ -24,9 +25,9 @@ export interface MethodPickerProps {
 }
 
 /** 挑一种登录方法。不能用的也列出来，写明为什么。 */
-export function MethodPicker({ methods, value, onChange, disabled, label }: MethodPickerProps) {
+export function MethodPicker({ methods, value, onChange, disabled, label, className, style, ref }: MethodPickerProps) {
   const words = useAccessWords().signIn;
-  return <RadioGroup layout="cards" aria-label={label ?? words.chooseMethod} value={value} onChange={onChange} disabled={disabled} options={methods.map((method) => ({
+  return <RadioGroup style={style} ref={ref} className={className} layout="cards" aria-label={label ?? words.chooseMethod} value={value} onChange={onChange} disabled={disabled} options={methods.map((method) => ({
     value: method.id, label: method.title, icon: method.icon ?? kindIcon[method.kind] ?? "key",
     description: method.description, note: method.note, disabledReason: method.unavailable,
   }))} />;
@@ -42,7 +43,7 @@ export interface MethodBodyProps {
   report: Reporting<SignInHandlers>;
 }
 
-export interface SignInProps extends SignInHandlers {
+export interface SignInProps extends SignInHandlers, Pick<RootProps, "className" | "style"> {
   provider: Provider;
   attempt?: SignInAttempt;
   /** 给已有的账号重新登录。写了它，说法会变，onStart 里也带上它。 */
@@ -57,10 +58,9 @@ export interface SignInProps extends SignInHandlers {
   /** 完成后按钮上的字。 */
   finishLabel?: string;
   hideHeader?: boolean;
-  className?: string;
 }
 
-export function SignIn({ provider, attempt: given, account, defaultMethod, reason, renderers, fieldRenderers, recognize, finishLabel, hideHeader, className, ...acts }: SignInProps) {
+export function SignIn({ provider, attempt: given, account, defaultMethod, reason, renderers, fieldRenderers, recognize, finishLabel, hideHeader, className, style, ...acts }: SignInProps) {
   const words = useAccessWords(), w = words.signIn, report = useReport<SignInHandlers>(acts);
   const attempt = given && given.provider === provider.id && given.phase !== "cancelled" ? given : undefined;
   const first = provider.methods.find((method) => method.id === (defaultMethod ?? account?.method) && !method.unavailable) ?? provider.methods.find((method) => !method.unavailable);
@@ -89,7 +89,7 @@ export function SignIn({ provider, attempt: given, account, defaultMethod, reaso
   };
   const running = !!attempt && (attempt.phase === "starting" || attempt.phase === "waiting" || attempt.phase === "checking" || attempt.phase === "choosing" || attempt.phase === "expired");
   return (
-    <div {...box} className={cx("du-identity du-identity-sign-in", className)} data-phase={phase}>
+    <div style={style} {...box} className={cx("du-identity du-identity-sign-in", className)} data-phase={phase}>
       {!hideHeader && (
         <header className="du-identity-sign-in-head">
           <Emblem name={provider.name} icon={provider.icon} hue={provider.hue} size="lg" />

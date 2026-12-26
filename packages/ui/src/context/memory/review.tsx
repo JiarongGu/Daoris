@@ -3,9 +3,9 @@ import { Empty } from "../../foundation/empty.tsx";
 import { Badge } from "../../foundation/status.tsx";
 import { Button } from "../../foundation/button.tsx";
 import { Icon } from "../../foundation/icon.tsx";
-import { cx, isComposing } from "../../foundation/utils.ts";
+import { cx, isComposing, type RootProps } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
-import type { Awaitable, Origin, RootProps, Scope } from "../core/types.ts";
+import type { Awaitable, Origin, Scope } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Meta, scopeIcon, Section } from "../parts/basics.tsx";
 import { TextDiff } from "../parts/history.tsx";
@@ -45,7 +45,7 @@ export interface MemoryReviewProps extends RootProps {
 const keyOf = (scope: Scope) => `${scope.kind}:${scope.id ?? ""}`;
 
 /** 逐条看智能体新学到的。每条一步答完，键盘 A、E、R 就够；答错了 Z 撤回。 */
-export function MemoryReview({ suggestions, scopes = [], onAnswer, onAcceptAll, onUndo, onOpenOrigin, className, id }: MemoryReviewProps) {
+export function MemoryReview({ suggestions, scopes = [], onAnswer, onAcceptAll, onUndo, onOpenOrigin, className,  }: MemoryReviewProps) {
   const { review: w, memory: m, common } = useContextWords();
   const [skipped, setSkipped] = useState<readonly string[]>([]);
   const [draft, setDraft] = useState<{ id: string; text?: string; scope?: string }>({ id: "" });
@@ -84,7 +84,7 @@ export function MemoryReview({ suggestions, scopes = [], onAnswer, onAcceptAll, 
     void task.run(onUndo).then((done) => { if (done) { setTally((old) => ({ ...old, [last]: old[last] - 1 })); setLast(undefined); } });
   };
   return (
-    <Section id={id} className={className} title={w.title} description={w.hint} actions={(
+    <Section className={className} title={w.title} description={w.hint} actions={(
       <>
         {onUndo && last && <Button size="sm" variant="ghost" icon="undo" onClick={undo}>{w.undo}</Button>}
         {onAcceptAll && suggestions.length > 1 && <Button size="sm" variant="ghost" icon="checkAll" action={() => task.run(() => onAcceptAll(queue)).then((done) => { if (done) { setTally((old) => ({ ...old, accepted: old.accepted + queue.length })); setLast(undefined); } })}>{w.acceptAll}</Button>}
@@ -147,11 +147,11 @@ export interface MemoryNoticeProps extends RootProps {
 }
 
 /** 对话里的一行：刚记住了什么。不打断人，当场就能撤销。 */
-export function MemoryNotice({ kind, text, scope, onView, onUndo, className, id }: MemoryNoticeProps) {
+export function MemoryNotice({ kind, text, scope, onView, onUndo, className, style, ref }: MemoryNoticeProps) {
   const { review: w, common } = useContextWords();
   const task = useTask();
   return (
-    <div id={id} role="status" className={cx("du-context", "du-context-noted", className)}>
+    <div style={style} ref={ref} role="status" className={cx("du-context", "du-context-noted", className)}>
       <Icon name={kind === "withdrawn" ? "ban" : "bookmark"} size="sm" />
       <span className="du-context-strong">{w.noted[kind]}</span>
       <span className="du-context-grow du-context-clip" title={text}>{task.error ?? text}</span>

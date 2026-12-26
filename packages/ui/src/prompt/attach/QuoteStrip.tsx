@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../../foundation/icon.tsx";
-import { isComposing } from "../../foundation/utils.ts";
+import { isComposing, type RootProps, cx } from "../../foundation/utils.ts";
 import type { PromptQuote } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import "../styles/attach.css";
 
-export interface QuoteStripProps {
+export interface QuoteStripProps extends RootProps<HTMLUListElement> {
   quotes: readonly PromptQuote[];
   onRemove?: (id: string) => void;
   /** 回到引用的原文。 */
@@ -33,11 +33,11 @@ function Note({ quote, onNote }: { quote: PromptQuote; onNote: (id: string, note
 }
 
 /** 从消息、文档或代码里引过来的几段。 */
-export function QuoteStrip({ quotes, onRemove, onNavigate, onNote }: QuoteStripProps) {
+export function QuoteStrip({ quotes, onRemove, onNavigate, onNote, className, style, ref }: QuoteStripProps) {
   const words = usePromptWords();
   if (quotes.length === 0) return null;
   return (
-    <ul className="du-prompt-quotes" aria-label={words.quote.plain}>
+    <ul style={style} ref={ref} className={cx("du-prompt-quotes", className)} aria-label={words.quote.plain}>
       {quotes.map(quote => {
         const from = quote.from ? words.quote.from(quote.from) : words.quote.plain;
         return (

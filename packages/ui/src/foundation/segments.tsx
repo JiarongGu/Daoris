@@ -2,7 +2,7 @@ import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
 import { Hint } from "./hint.tsx";
 import { useRoving } from "./hooks.ts";
 import { renderIcon, type IconSource } from "./icon.tsx";
-import { cx, type Size } from "./utils.ts";
+import { cx, type Size, type RootProps } from "./utils.ts";
 import "./segments.css";
 
 export interface SegmentOption<T extends string = string> {
@@ -21,7 +21,7 @@ export interface SegmentOption<T extends string = string> {
   disabledReason?: string | undefined;
 }
 
-export interface SegmentsProps<T extends string = string> extends Omit<HTMLAttributes<HTMLDivElement>, "onChange" | "role" | "children" | "style"> {
+export interface SegmentsProps<T extends string = string> extends Omit<HTMLAttributes<HTMLDivElement>, "onChange" | "role" | "children" | "style">, Pick<RootProps, "style" | "ref"> {
   /** 这一组选的是什么。放在带标签的字段里时由字段说。 */
   label?: string | undefined;
   /** 现在的值。不在选项里时一项也不选中，仍能用 Tab 走进来。 */
@@ -43,7 +43,7 @@ export interface SegmentsProps<T extends string = string> extends Omit<HTMLAttri
 }
 
 /** 并排放得下的几个里选一个。整组只占一个 Tab 位，方向键走到哪就选到哪。 */
-export function Segments<T extends string>({ label, value, options, onChange, iconOnly, as = "radio", panelId, disabled, size = "md", block, wrap, className, ...rest }: SegmentsProps<T>) {
+export function Segments<T extends string>({ label, value, options, onChange, iconOnly, as = "radio", panelId, disabled, size = "md", block, wrap, className, style, ref, ...rest }: SegmentsProps<T>) {
   const role = as === "tabs" ? "tab" : "radio";
   const walk = useRoving({ selector: `[role=${role}]`, orientation: "both", onMove: (element) => element.click() });
   const free = (option: SegmentOption<T>) => !option.disabled && !option.disabledReason;
@@ -51,8 +51,8 @@ export function Segments<T extends string>({ label, value, options, onChange, ic
   const longest = wrap ? Math.max(...options.map((option) => option.label.length)) : 0;
   const columns = wrap ? Math.min(options.length, longest > 11 ? 2 : longest > 7 || options.length === 5 || options.length === 6 ? 3 : 4) : undefined;
   return (
-    <div role={as === "tabs" ? "tablist" : "radiogroup"} aria-label={label} {...rest} className={cx("du-foundation-segments", className)} data-size={size} data-block={block || undefined}
-      data-columns={columns} style={columns ? { "--_columns": columns } as CSSProperties : undefined}
+    <div ref={ref} role={as === "tabs" ? "tablist" : "radiogroup"} aria-label={label} {...rest} className={cx("du-foundation-segments", className)} data-size={size} data-block={block || undefined}
+      data-columns={columns} style={{ ...(columns ? { "--_columns": columns } as CSSProperties : undefined), ...style }}
       // 用掉的方向键不再传出去：外面可能拿它翻页、快进。
       onKeyDown={(event) => { walk(event); if (event.defaultPrevented) event.stopPropagation(); }}>
       {options.map((option) => {

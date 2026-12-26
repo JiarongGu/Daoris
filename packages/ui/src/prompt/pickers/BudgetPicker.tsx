@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { NumberField } from "../../forms/inputs/Number.tsx";
 import { MeterTrack } from "../../foundation/meter.tsx";
-import { cx } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import { PickerChip } from "../parts/chip.tsx";
 import type { BudgetUnit, BudgetValue } from "../types.ts";
 import { usePromptWords, type PromptWords } from "../words.tsx";
@@ -24,7 +24,7 @@ export interface BudgetControlProps {
 }
 
 /** 这一次最多做到哪里：按轮数、时间或令牌，应用给哪几种就有哪几种。 */
-export function BudgetControl({ units, value, onChange, used }: BudgetControlProps) {
+export function BudgetControl({ units, value, onChange, used, className, style, ref }: BudgetControlProps & RootProps) {
   const words = usePromptWords();
   const [picked, setPicked] = useState(value?.unit ?? units[0]?.id);
   const unit = units.find(item => item.id === (value?.unit ?? picked)) ?? units[0];
@@ -32,7 +32,7 @@ export function BudgetControl({ units, value, onChange, used }: BudgetControlPro
   const write = (limit: number) => budgetText({ unit: unit.id, limit }, units, words);
   const own = value !== null && !unit.presets.includes(value.limit);
   return (
-    <div className="du-prompt-budget">
+    <div style={style} ref={ref} className={cx("du-prompt-budget", className)}>
       {units.length > 1 && <Segments block size="sm" label={words.budget.title} value={unit.id} options={units.map(item => ({ value: item.id, label: item.name }))}
         onChange={id => { setPicked(id); const next = units.find(item => item.id === id); if (value && next?.presets[0] !== undefined) onChange({ unit: id, limit: next.presets[0] }); }} />}
       <div className="du-prompt-budget-presets" role="group" aria-label={unit.name}>
@@ -53,13 +53,13 @@ export function BudgetControl({ units, value, onChange, used }: BudgetControlPro
   );
 }
 
-export function BudgetPicker({ disabled, folds, ...control }: BudgetControlProps & { disabled?: boolean; folds?: boolean }) {
+export function BudgetPicker({ disabled, folds, className, style, ref, ...control }: BudgetControlProps & { disabled?: boolean; folds?: boolean } & RootProps<HTMLButtonElement>) {
   const words = usePromptWords();
   const { value, units, used } = control;
   const text = budgetText(value, units, words);
   const share = value && used !== undefined ? used / Math.max(value.limit, 1e-9) : 0;
   return (
-    <PickerChip icon="target" folds={folds ?? true} title={words.budget.title} width={310} disabled={disabled} tone={share >= 1 ? "danger" : share >= 0.8 ? "warning" : "neutral"} hint={words.budget.current(text)} aria-label={words.budget.current(text)}
+    <PickerChip className={className} style={style} ref={ref} icon="target" folds={folds ?? true} title={words.budget.title} width={310} disabled={disabled} tone={share >= 1 ? "danger" : share >= 0.8 ? "warning" : "neutral"} hint={words.budget.current(text)} aria-label={words.budget.current(text)}
       panel={() => <div className="du-prompt-panel du-prompt-panel-section"><h3 className="du-prompt-panel-title">{words.budget.title}</h3><BudgetControl {...control} /></div>}>
       {value ? text : words.unset}
     </PickerChip>

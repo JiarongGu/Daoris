@@ -1,11 +1,11 @@
 import { use, useMemo, type HTMLAttributes } from "react";
-import { cx } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import { parseInline, type Inline } from "@daoris/documents";
 import { ArticleContext, type ArticleParts } from "./context.ts";
 import { useInlines } from "./inline.tsx";
 import "./article.css";
 
-export interface InlineMarkdownProps extends HTMLAttributes<HTMLSpanElement> {
+export interface InlineMarkdownProps extends HTMLAttributes<HTMLSpanElement>, Pick<RootProps<HTMLSpanElement>, "ref"> {
   text: string;
   /** 话里的“@名字”认成提到的人。 */
   people?: readonly { id: string; name: string }[] | undefined;
@@ -33,9 +33,9 @@ function withMentions(inlines: readonly Inline[], people: readonly { id: string;
 const Line = ({ inlines }: { inlines: readonly Inline[] }) => <>{useInlines(undefined, inlines)}</>;
 
 /** 一小段话：认加粗、代码和链接，不认标题和列表。批注、摘要、单元格里用。 */
-export function InlineMarkdown({ text, breaks = true, basic = false, people, parts, className, ...rest }: InlineMarkdownProps) {
+export function InlineMarkdown({ text, breaks = true, basic = false, people, parts, className, ref, ...rest }: InlineMarkdownProps) {
   const inlines = useMemo(() => { const parsed = parseInline(text, { breaks, basic }); return people?.length ? withMentions(parsed, people) : parsed; }, [text, breaks, basic, people]);
   const around = use(ArticleContext);
   const value = useMemo(() => (parts ? { ...around, parts } : around), [around, parts]);
-  return <span {...rest} className={cx("du-documents-prose", "du-documents-inline", className)}><ArticleContext value={value}><Line inlines={inlines} /></ArticleContext></span>;
+  return <span ref={ref} {...rest} className={cx("du-documents-prose", "du-documents-inline", className)}><ArticleContext value={value}><Line inlines={inlines} /></ArticleContext></span>;
 }

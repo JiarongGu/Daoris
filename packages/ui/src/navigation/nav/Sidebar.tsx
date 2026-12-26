@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { InlineField, type InlineFieldProps } from "../../forms/inputs/Inline.tsx";
 import {
   createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState,
@@ -66,7 +67,7 @@ export function Sidebar({ label, header, footer, railed: told, size, className, 
   </Within>;
 }
 
-export interface SidebarSectionProps {
+export interface SidebarSectionProps extends RootProps<HTMLElement> {
   label: string;
   /** Shows a figure after the name. */
   count?: number;
@@ -79,10 +80,10 @@ export interface SidebarSectionProps {
   children: ReactNode;
 }
 
-export function SidebarSection({ label, count, collapsible, open: held, defaultOpen = true, onOpenChange, actions, children }: SidebarSectionProps) {
+export function SidebarSection({ label, count, collapsible, open: held, defaultOpen = true, onOpenChange, actions, children, className, style, ref }: SidebarSectionProps) {
   const { railed, stop, setStop } = useContext(Within), id = useId(), [open, setOpen] = useControlled(held, defaultOpen, onOpenChange);
   const words = <><span className="du-navigation-sidebar-label-words">{label}</span>{count !== undefined && <span className="du-navigation-sidebar-count">{count}</span>}</>;
-  return <section className="du-navigation-sidebar-section" aria-labelledby={id}>
+  return <section style={style} ref={ref} className={cx("du-navigation-sidebar-section", className)} aria-labelledby={id}>
     <div className="du-navigation-sidebar-label" id={id}>
       {railed ? <span className="du-foundation-hidden">{label}</span> : collapsible
         ? <button type="button" className="du-navigation-sidebar-fold" data-du-nav-side={id} tabIndex={stop === id ? 0 : -1} aria-expanded={open} onFocus={() => setStop(id)} onClick={() => setOpen(!open)}
@@ -96,7 +97,7 @@ export function SidebarSection({ label, count, collapsible, open: held, defaultO
   </section>;
 }
 
-export interface SidebarItemProps {
+export interface SidebarItemProps extends RootProps<HTMLLIElement> {
   label: string;
   icon?: IconLike;
   /** A second, quieter line. */
@@ -132,7 +133,7 @@ const Status = ({ state, label }: { state: NonNullable<SidebarItemProps["state"]
   {state === "busy" ? <Spinner size="xs" /> : null}{label && <span className="du-foundation-hidden">{label}</span>}</span>;
 
 export function SidebarItem({
-  label, icon, description, meta, state, stateLabel, current = false, disabled, href, onSelect, menu, actions, renaming, onRenameStart, onRename, onRenameEnd, checkName, open: held, defaultOpen = false, onOpenChange, children,
+  label, icon, description, meta, state, stateLabel, current = false, disabled, href, onSelect, menu, actions, renaming, onRenameStart, onRename, onRenameEnd, checkName, open: held, defaultOpen = false, onOpenChange, children, className, style, ref,
 }: SidebarItemProps) {
   const labels = useLabels(), { railed, stop, setStop, size, leave } = useContext(Within), depth = useContext(Depth), id = useId(), node = useRef<HTMLElement>(null);
   const [open, setOpen] = useControlled(held, defaultOpen, onOpenChange), [asked, setAsked] = useState<{ at: Box | Element; keyed: boolean } | null>(null), again = useRef(false);
@@ -172,13 +173,13 @@ export function SidebarItem({
     ? <a {...shared} {...extra} ref={node as RefObject<HTMLAnchorElement | null>} href={disabled ? undefined : href}>{body}</a>
     : <button type="button" {...shared} {...extra} ref={node as RefObject<HTMLButtonElement | null>}>{body}</button>;
 
-  if (railed) return <li className="du-navigation-sidebar-row" data-active={current ? "" : undefined}>
+  if (railed) return <li style={style} ref={ref} className={cx("du-navigation-sidebar-row", className)} data-active={current ? "" : undefined}>
     {branch ? <Popover side="right" align="start" label={label} flush className="du-navigation-sidebar-flyout" trigger={<Hint content={label} side="right">{make({ onClick: undefined })}</Hint>}>
       {close => <Within value={{ railed: false, stop, setStop, size, leave: () => { close(); leave(); } }}><div className="du-navigation-sidebar-label">{label}</div><ul className="du-navigation-sidebar-items">{children}</ul></Within>}
     </Popover> : <Hint content={label} side="right">{make()}</Hint>}
   </li>;
 
-  return <li className="du-navigation-sidebar-row">
+  return <li style={style} ref={ref} className={cx("du-navigation-sidebar-row", className)}>
     <div className="du-navigation-sidebar-line" data-active={current ? "" : undefined} data-asked={asked ? "" : undefined} style={{ "--depth": depth } as CSSProperties}
       onContextMenu={event => {
         if (!menu || !event.currentTarget.contains(event.target as Node) || renaming) return;

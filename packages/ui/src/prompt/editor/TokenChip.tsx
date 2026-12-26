@@ -1,3 +1,5 @@
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
 import type { PromptToken } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
@@ -11,11 +13,11 @@ const icons: Record<string, IconName> = {
 export const tokenIcon = (token: Pick<PromptToken, "kind" | "icon">): IconName | undefined => token.icon ?? icons[token.kind];
 
 /** 一枚标记。编辑器里、已发出的消息里、队列里长得一样。 */
-export function TokenChip({ token, plain }: { token: PromptToken; plain?: boolean }) {
+export function TokenChip({ token, plain, className, style, ref }: { token: PromptToken; plain?: boolean } & RootProps<HTMLSpanElement>) {
   const words = usePromptWords();
   const icon = tokenIcon(token);
   return (
-    <span className="du-prompt-token" data-kind={token.kind} data-missing={token.missing ? "" : undefined} data-plain={plain || undefined}
+    <span style={style} ref={ref} className={cx("du-prompt-token", className)} data-kind={token.kind} data-missing={token.missing ? "" : undefined} data-plain={plain || undefined}
       title={token.missing ?? token.description ?? token.text}>
       {token.missing ? <Icon name="alert" size="sm" /> : icon ? <Icon name={icon} size="sm" /> : null}
       <span className="du-prompt-token-label">{token.label}</span>

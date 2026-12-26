@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { useMemo, type ReactNode } from "react";
 import { Button, Counter, cx, Empty, InlineMessage, ProgressBar, renderIcon, Shortcut, StateMark, Timestamp, useActing, useRoving, type IconSource } from "../base.ts";
 import { groupTray, trayStatus } from "../core/tray.ts";
@@ -23,7 +24,7 @@ export interface TrayShortcut {
   state?: "ready" | "taken" | "off";
 }
 
-export interface TrayPanelProps {
+export interface TrayPanelProps extends RootProps<HTMLElement> {
   items: readonly TrayItem[];
   /** 不写就由 items、paused、offline 推出来。 */
   status?: CompanionStatus;
@@ -41,11 +42,10 @@ export interface TrayPanelProps {
   past?: number;
   /** 列表上面的内容，例如取材按钮、额度。 */
   children?: ReactNode;
-  className?: string;
 }
 
 /** 点托盘图标弹出来的一小块：先列等人的，再列在做的，然后是最近做完的。 */
-export function TrayPanel({ items, status, paused, offline, onPausedChange, onOpen, onAction, shortcuts, commands, onCommand, past = 3, children, className }: TrayPanelProps) {
+export function TrayPanel({ items, status, paused, offline, onPausedChange, onOpen, onAction, shortcuts, commands, onCommand, past = 3, children, className, style, ref }: TrayPanelProps) {
   const words = useCompanionWords();
   const groups = useMemo(() => groupTray(items), [items]);
   const acting = useActing(words.failed);
@@ -56,7 +56,7 @@ export function TrayPanel({ items, status, paused, offline, onPausedChange, onOp
   const rows = [["waiting", groups.waiting], ["going", groups.going], ["past", groups.past.slice(0, past)]] as const;
   const first = groups.waiting[0] ?? groups.going[0] ?? groups.past[0];
   return (
-    <section aria-label={words.tray.panel} className={cx("du-companion-tray", className)}>
+    <section style={style} ref={ref} aria-label={words.tray.panel} className={cx("du-companion-tray", className)}>
       <header className="du-companion-tray-head" data-status={state}>
         <TrayIcon status={state} size={22} decorative />
         <div className="du-companion-tray-say" role="status">

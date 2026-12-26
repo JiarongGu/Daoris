@@ -9,7 +9,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type Keyboard
 import { Icon } from "../foundation/icon.tsx";
 import { Button, IconButton, TextButton } from "../foundation/button.tsx";
 import { useModal } from "../foundation/modal.ts";
-import { reasonOf } from "../foundation/utils.ts";
+import { reasonOf, type RootProps, cx } from "../foundation/utils.ts";
 import {
   addDays, addMonths, DAY_MINUTES, dateOf, dayNumber, eachDate, firstOfMonth, formatDate, formatMonth, formatRange, isoWeek, lastOfMonth, monthOf, monthWeeks,
   startOfWeek, wallMinutes, weekdayName, weekdayOf, type Clock, type DateRange, type DateText, type Weekday,
@@ -362,9 +362,9 @@ export function Scheduler(props: SchedulerProps) {
 
 /* ---------- 周期日程改哪些 ---------- */
 
-export type ScopeDialogProps = { change: ScheduleChange; onSelect: (scope: ChangeScope) => void; onCancel: () => void };
+export type ScopeDialogProps = { change: ScheduleChange; onSelect: (scope: ChangeScope) => void; onCancel: () => void } & Pick<RootProps, "className" | "style">;
 
-export function ScopeDialog({ change, onSelect, onCancel }: ScopeDialogProps) {
+export function ScopeDialog({ change, onSelect, onCancel, className, style }: ScopeDialogProps) {
   const w = useCalendarWords();
   const id = useId();
   const [scope, setScope] = useState<ChangeScope>("one");
@@ -381,7 +381,7 @@ export function ScopeDialog({ change, onSelect, onCancel }: ScopeDialogProps) {
   const usable = ruleChanged ? options.slice(1) : options;
   const chosen = usable.some((option) => option.value === scope) ? scope : usable[0].value;
   return (
-    <dialog {...modal} className="du-calendar-scope" aria-labelledby={id}>
+    <dialog style={style} {...modal} className={cx("du-calendar-scope", className)} aria-labelledby={id}>
       <form onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); onSelect(chosen); }}>
         <h3 id={id}>{removing ? w.delete : w.edit}{w.repeating(eventTitle(w, change.before))}</h3>
         <div role="radiogroup" aria-labelledby={id}>

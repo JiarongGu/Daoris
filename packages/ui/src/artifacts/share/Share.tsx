@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { Tag } from "../../foundation/status.tsx";
 import { useEffect, useState, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
@@ -198,7 +199,7 @@ function DomainList({ domains, busy, onChange }: { domains: readonly string[]; b
   );
 }
 
-export interface PublishedFrameProps {
+export interface PublishedFrameProps extends RootProps<HTMLElement> {
   title: string;
   by?: Actor | undefined;
   at?: When | undefined;
@@ -210,17 +211,16 @@ export interface PublishedFrameProps {
   /** 外面来的内容，提醒没有核实过。 */
   unverified?: boolean | undefined;
   children: ReactNode;
-  className?: string | undefined;
 }
 
 /** 别人打开分享链接时看到的外壳：谁做的、能不能拿去改、不对劲往哪里说。 */
-export function PublishedFrame({ title, by, at, about, onRemix, onReport, onOpenHome, unverified = true, children, className }: PublishedFrameProps) {
+export function PublishedFrame({ title, by, at, about, onRemix, onReport, onOpenHome, unverified = true, children, className, style, ref }: PublishedFrameProps) {
   const t = useArtifactWords();
   const remix = useAct(onRemix);
   const [noted, setNoted] = useState(false);
   useEffect(() => setNoted(false), [title]);
   return (
-    <section aria-label={title} className={cx("du-artifacts-published", className)}>
+    <section style={style} ref={ref} aria-label={title} className={cx("du-artifacts-published", className)}>
       <header>
         {onOpenHome && <IconButton icon="home" label={t.published.home} size="sm" onClick={onOpenHome} />}
         <div><h2>{title}</h2><p>{by && <Byline actor={by} size="xs" />}{at !== undefined && <Timestamp at={at} />}{about && <span>{about}</span>}</p></div>

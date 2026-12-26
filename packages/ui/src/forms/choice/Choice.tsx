@@ -1,3 +1,5 @@
+import { useMergedRef } from "../../foundation/hooks.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { Badge } from "../../foundation/status.tsx";
 import { renderIcon } from "../../foundation/icon.tsx";
 import type { IconSource } from "../../foundation/icon.tsx";
@@ -14,7 +16,7 @@ import type { ControlProps } from "../field/Field.tsx";
 import "../styles/base.css";
 import "../styles/choice.css";
 
-export interface CheckboxProps extends ControlProps {
+export interface CheckboxProps extends ControlProps, Pick<RootProps, "className" | "style"> {
   checked?: boolean;
   defaultChecked?: boolean;
   /** shift 是按住 Shift 点的，列表据此连选一段 */
@@ -27,7 +29,6 @@ export interface CheckboxProps extends ControlProps {
   description?: ReactNode;
   name?: string;
   value?: string;
-  className?: string;
   ref?: Ref<HTMLInputElement>;
 }
 
@@ -39,7 +40,7 @@ export function Checkbox(props: CheckboxProps) {
   });
   const [now, set] = useControlled<boolean, [{ shift: boolean }]>(checked, defaultChecked, onChange);
   return (
-    <label className={cx("du-forms-option-line", control.disabled && "is-disabled", className)} data-size={control.size} data-tone={control.tone}>
+    <label style={props.style} className={cx("du-forms-option-line", control.disabled && "is-disabled", className)} data-size={control.size} data-tone={control.tone}>
       <CheckInput
         {...control.native}
         ref={ref}
@@ -66,7 +67,7 @@ export function Checkbox(props: CheckboxProps) {
   );
 }
 
-export interface SwitchProps extends ControlProps {
+export interface SwitchProps extends ControlProps, RootProps<HTMLLabelElement> {
   checked?: boolean;
   defaultChecked?: boolean;
   /** 返回 Promise 时开关先拨过去并显示进行中；失败自己拨回来 */
@@ -78,7 +79,6 @@ export interface SwitchProps extends ControlProps {
   disabledReason?: ReactNode;
   /** 开关放在文字右边（设置页的一行） */
   side?: boolean;
-  className?: string;
 }
 
 /** 拨一下就生效的开关。要一起提交的用 Checkbox。 */
@@ -106,7 +106,7 @@ export function Switch(props: SwitchProps) {
     }
   });
   return (
-    <label
+    <label style={props.style} ref={props.ref}
       className={cx("du-forms-option-line is-switch", side && "is-trailing", control.disabled && "is-disabled", className)}
       data-size={control.size}
     >
@@ -152,7 +152,7 @@ interface GroupLook {
   className?: string;
 }
 
-export interface CheckboxGroupProps<V extends string> extends ControlProps, GroupLook {
+export interface CheckboxGroupProps<V extends string> extends ControlProps, GroupLook, Pick<RootProps, "style" | "ref"> {
   options: readonly Choice<V>[];
   value?: readonly V[];
   defaultValue?: readonly V[];
@@ -183,7 +183,7 @@ export function CheckboxGroup<V extends string>(props: CheckboxGroupProps<V>) {
     set(order(picked), { reason: "pick" });
   };
   return (
-    <div {...control.region} role="group" data-layout={layout} data-tone={control.tone} className={cx("du-forms-choices", className)}>
+    <div style={props.style} ref={props.ref} {...control.region} role="group" data-layout={layout} data-tone={control.tone} className={cx("du-forms-choices", className)}>
       <FieldInside>
         {selectAll ? (
           <Checkbox
@@ -240,7 +240,7 @@ function ChoiceWords({ option }: { option: Choice }) {
   );
 }
 
-export interface RadioGroupProps<V extends string> extends ControlProps, GroupLook {
+export interface RadioGroupProps<V extends string> extends ControlProps, GroupLook, Pick<RootProps, "style" | "ref"> {
   options: readonly Choice<V>[];
   value?: V | null;
   defaultValue?: V | null;
@@ -257,7 +257,7 @@ export function RadioGroup<V extends string>(props: RadioGroupProps<V>) {
     value, defaultValue, onValueChange as ((next: V | null, meta: ChangeMeta) => void) | undefined,
   );
   return (
-    <div
+    <div style={props.style} ref={props.ref}
       {...control.region}
       role="radiogroup"
       aria-required={control.required || undefined}
@@ -299,7 +299,7 @@ export function RadioGroup<V extends string>(props: RadioGroupProps<V>) {
   );
 }
 
-export interface SegmentedProps<V extends string> extends ControlProps {
+export interface SegmentedProps<V extends string> extends ControlProps, RootProps {
   options: readonly SegmentOption<V>[];
   value?: V;
   defaultValue?: V;
@@ -308,18 +308,17 @@ export interface SegmentedProps<V extends string> extends ControlProps {
   block?: boolean;
   /** 只显示图标，名字留给读屏和悬停提示 */
   iconOnly?: boolean;
-  className?: string;
 }
 
 /** 三五个互斥的选择并排放，用在表单里。别处直接用 Segments。 */
-export function Segmented<V extends string>({ options, value, defaultValue, onChange, block, iconOnly, className, ...rest }: SegmentedProps<V>) {
+export function Segmented<V extends string>({ options, value, defaultValue, onChange, block, iconOnly, className, style, ref, ...rest }: SegmentedProps<V>) {
   const control = useControl(rest);
   const [now, set] = useControlled<V, [ChangeMeta]>(value, defaultValue ?? (options[0]?.value as V), onChange);
-  return <Segments {...control.region} value={now} options={options} size={control.size} block={block} iconOnly={iconOnly} disabled={control.disabled} className={className}
+  return <Segments style={style} ref={ref} {...control.region} value={now} options={options} size={control.size} block={block} iconOnly={iconOnly} disabled={control.disabled} className={className}
     onChange={(next) => { if (!control.readOnly) set(next, { reason: "pick" }); }} />;
 }
 
-export interface ChipsProps<V extends string> extends ControlProps {
+export interface ChipsProps<V extends string> extends ControlProps, RootProps {
   options: readonly Choice<V>[];
   value?: readonly V[];
   defaultValue?: readonly V[];
@@ -327,7 +326,6 @@ export interface ChipsProps<V extends string> extends ControlProps {
   /** 只能选一个；再点一次取消 */
   single?: boolean;
   max?: number;
-  className?: string;
 }
 
 /** 一排可以点亮的小块，用来筛选和打标签。整排只占一个 Tab 位，方向键在里面走。 */
@@ -339,11 +337,12 @@ export function Chips<V extends string>(props: ChipsProps<V>) {
   );
   const [here, setHere] = useState(0);
   const box = useRef<HTMLDivElement>(null);
+  const outer = useMergedRef(box, props.ref);
   const stop = clamp(here, 0, options.length - 1);
   return (
-    <div
+    <div style={props.style}
       {...control.region}
-      ref={box}
+      ref={outer}
       role="group"
       data-size={control.size}
       className={cx("du-forms-chips", className)}

@@ -1,9 +1,10 @@
+import { useMergedRef } from "../../foundation/hooks.ts";
 import { Input } from "../../foundation/input.tsx";
 import { MenuAt } from "../../navigation/overlay/Menu.tsx";
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { Icon, renderIcon, type IconSource } from "../../foundation/icon.tsx";
-import { cx, isComposing } from "../../foundation/utils.ts";
+import { cx, isComposing, type RootProps } from "../../foundation/utils.ts";
 import { Float } from "../core/float.tsx";
 import { useDataWords } from "../core/words.tsx";
 import { describeRule, newRule, type FacetValue, type FilterField, type FilterKind, type FilterRule } from "./model.ts";
@@ -12,7 +13,7 @@ import "../styles/base.css";
 import { SearchField } from "../../forms/inputs/Text.tsx";
 import "../styles/filter.css";
 
-export interface FilterBarProps<Row> {
+export interface FilterBarProps<Row> extends RootProps {
   fields: readonly FilterField<Row>[];
   rules: readonly FilterRule[];
   onRulesChange: (rules: FilterRule[]) => void;
@@ -25,16 +26,16 @@ export interface FilterBarProps<Row> {
   count?: number;
   total?: number;
   children?: ReactNode;
-  className?: string;
 }
 
 const kindIcons: Record<FilterKind, IconSource> = { text: "text", number: "hash", choice: "checklist", date: "calendar", flag: "flag" };
 const noFacet = () => [];
 
 /** 一排筛选：搜索、已有的条件、添加、清除、剩多少条。每个条件点开就能改，Delete 移除。 */
-export function FilterBar<Row>({ fields, rules, onRulesChange, query, onQueryChange, placeholder, facet = noFacet, count, total, children, className }: FilterBarProps<Row>) {
+export function FilterBar<Row>({ fields, rules, onRulesChange, query, onQueryChange, placeholder, facet = noFacet, count, total, children, className, style, ref }: FilterBarProps<Row>) {
   const w = useDataWords();
   const bar = useRef<HTMLDivElement>(null);
+  const outer = useMergedRef(bar, ref);
   const adder = useRef<HTMLSpanElement>(null);
   const [adding, setAdding] = useState<Element | null>(null);
   const [open, setOpen] = useState<{ id: string; anchor: Element } | null>(null);
@@ -73,7 +74,7 @@ export function FilterBar<Row>({ fields, rules, onRulesChange, query, onQueryCha
     stops[stops.indexOf(event.currentTarget) + step]?.focus();
   };
 
-  return <div ref={bar} className={cx("du-data-filter", className)} role="search" aria-label={w.filters}>
+  return <div style={style} ref={outer} className={cx("du-data-filter", className)} role="search" aria-label={w.filters}>
     {onQueryChange && <SearchField size="sm" value={query ?? ""} onChange={onQueryChange} label={placeholder} onKeyDown={(event) => {
       if (event.key === "Backspace" && !event.currentTarget.value && rules.length && !isComposing(event)) { event.preventDefault(); bar.current?.querySelectorAll<HTMLElement>(".du-data-chip-main")[rules.length - 1]?.focus(); }
     }} />}
@@ -105,7 +106,7 @@ export function FilterBar<Row>({ fields, rules, onRulesChange, query, onQueryCha
 
 export interface SavedView<State> { id: string; name: string; state: State; icon?: IconSource; /** 自带的视图不能改名和删除。 */ fixed?: boolean; count?: number }
 
-export interface ViewTabsProps<State> {
+export interface ViewTabsProps<State> extends RootProps {
   views: readonly SavedView<State>[];
   current: string;
   onSelect: (view: SavedView<State>) => void;
@@ -115,11 +116,10 @@ export interface ViewTabsProps<State> {
   onUpdate?: (id: string) => void;
   onRename?: (id: string, name: string) => void;
   onDelete?: (id: string) => void;
-  className?: string;
 }
 
 /** 具名视图：把一组筛选、排序、列存下来，一点就回来。 */
-export function ViewTabs<State>({ views, current, onSelect, changed, onSave, onUpdate, onRename, onDelete, className }: ViewTabsProps<State>) {
+export function ViewTabs<State>({ views, current, onSelect, changed, onSave, onUpdate, onRename, onDelete, className, style, ref }: ViewTabsProps<State>) {
   const w = useDataWords();
   const [menu, setMenu] = useState<Element | null>(null);
   const [naming, setNaming] = useState<{ anchor: Element; id?: string } | null>(null);
@@ -127,7 +127,7 @@ export function ViewTabs<State>({ views, current, onSelect, changed, onSave, onU
   const now = views.find((view) => view.id === current);
   const ask = (anchor: Element, id?: string) => { setName(id ? now?.name ?? "" : ""); setNaming({ anchor, ...(id !== undefined && { id }) }); };
   const save = () => { const text = name.trim(); if (!text) return; if (naming?.id) onRename?.(naming.id, text); else onSave?.(text); setNaming(null); };
-  return <div className={cx("du-data-views", className)}>
+  return <div style={style} ref={ref} className={cx("du-data-views", className)}>
     <div className="du-data-views-list" role="group" aria-label={w.views}>{views.map((view) => <button key={view.id} type="button" aria-pressed={view.id === current} onClick={() => onSelect(view)}
       onKeyDown={(event) => { const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0; const to = step && (step > 0 ? event.currentTarget.nextElementSibling : event.currentTarget.previousElementSibling); if (to) (to as HTMLElement).focus(); }}>
       {renderIcon(view.icon, "sm")}{view.name}{view.count !== undefined && <small>{view.count}</small>}{view.id === current && changed && <i className="du-data-changed" title={w.changed} />}

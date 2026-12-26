@@ -1,10 +1,11 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { useState, type KeyboardEvent } from "react";
 import { cx, IconButton, InlineMessage, isComposing, TextArea, useActing, useControlled } from "../base.ts";
 import type { Handled } from "../types.ts";
 import { useCompanionWords } from "../words.tsx";
 import "./reply.css";
 
-export interface QuickReplyProps {
+export interface QuickReplyProps extends RootProps {
   /** 读屏用的名字，说清楚在回谁。 */
   label: string;
   placeholder?: string;
@@ -21,11 +22,10 @@ export interface QuickReplyProps {
   onCancel?: () => void;
   autoFocus?: boolean;
   disabled?: boolean;
-  className?: string;
 }
 
 /** 就地回一句。要换模型、带附件、写长文字时，用槽位放完整的输入栏。 */
-export function QuickReply({ label, placeholder, suggestions, suggest = "send", value, defaultValue = "", onChange, onSend, onCancel, autoFocus, disabled, className }: QuickReplyProps) {
+export function QuickReply({ label, placeholder, suggestions, suggest = "send", value, defaultValue = "", onChange, onSend, onCancel, autoFocus, disabled, className, style, ref }: QuickReplyProps) {
   const words = useCompanionWords();
   const acting = useActing(words.failed);
   const [text, setText] = useControlled(value, defaultValue, onChange);
@@ -48,7 +48,7 @@ export function QuickReply({ label, placeholder, suggestions, suggest = "send", 
   };
   const busy = acting.busy !== undefined;
   return (
-    <div className={cx("du-companion-reply", className)}>
+    <div style={style} ref={ref} className={cx("du-companion-reply", className)}>
       {!!suggestions?.length && (
         <div role="group" aria-label={label} className="du-companion-reply-ready">
           {suggestions.map((item) => (

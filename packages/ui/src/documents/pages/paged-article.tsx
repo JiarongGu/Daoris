@@ -2,14 +2,14 @@ import { RangeInput } from "../../foundation/input.tsx";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type PointerEvent, type ReactNode, type WheelEvent } from "react";
 import { IconButton } from "../../foundation/button.tsx";
 import { useControlled, useLatest } from "../../foundation/hooks.ts";
-import { clamp, cx, prefersStill } from "../../foundation/utils.ts";
+import { clamp, cx, prefersStill, type RootProps } from "../../foundation/utils.ts";
 import { leafElements } from "../core/anchor.ts";
 import { SEEK_EVENT, type SeekDetail } from "../core/dom.ts";
 import { PAGED } from "../locate/follow.ts";
 import { useDocumentWords } from "../words.tsx";
 import "./paged-article.css";
 
-export interface PagedArticleProps extends Omit<HTMLAttributes<HTMLDivElement>, "onChange"> {
+export interface PagedArticleProps extends Omit<HTMLAttributes<HTMLDivElement>, "onChange">, Pick<RootProps, "ref"> {
   /** 一篇文章。滚动阅读用的那个 Article 原样放进来。 */
   children: ReactNode;
   /** 从 1 起。 */
@@ -30,7 +30,7 @@ export interface PagedArticleProps extends Omit<HTMLAttributes<HTMLDivElement>, 
  * 用浏览器的分栏来断页，段落、列表都能从中间断开；选字、标注、查找照常能用，跳过去时会自己翻页。
  * 改变大小或字号之后，仍停在刚才读的那一段。
  */
-export function PagedArticle({ children, page: given, defaultPage = 1, onPageChange, onTotalChange, spread = "auto", version, footer = true, className, onKeyDown, ...rest }: PagedArticleProps) {
+export function PagedArticle({ children, page: given, defaultPage = 1, onPageChange, onTotalChange, spread = "auto", version, footer = true, className, onKeyDown, ref, ...rest }: PagedArticleProps) {
   const words = useDocumentWords();
   const view = useRef<HTMLDivElement>(null);
   const flow = useRef<HTMLDivElement>(null);
@@ -185,7 +185,7 @@ export function PagedArticle({ children, page: given, defaultPage = 1, onPageCha
   };
 
   return (
-    <div role="group" aria-roledescription={words.modePaged} aria-label={words.pages} {...rest} className={cx("du-documents-book", className)} onKeyDown={onKey}>
+    <div ref={ref} role="group" aria-roledescription={words.modePaged} aria-label={words.pages} {...rest} className={cx("du-documents-book", className)} onKeyDown={onKey}>
       <IconButton className="du-documents-book-side" icon="chevronLeft" round label={words.previousPage} hint={false} disabled={shown <= 1} onClick={() => turn(shown - 1)} />
       <div ref={view} {...{ [PAGED]: "" }} className="du-documents-book-view" tabIndex={0} onWheel={onWheel}
         onPointerDown={(event) => { swipe.current = event.pointerType === "touch" ? { x: event.clientX, y: event.clientY } : undefined; }} onPointerUp={onUp} onPointerCancel={() => { swipe.current = undefined; }}

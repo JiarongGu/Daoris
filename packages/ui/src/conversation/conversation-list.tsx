@@ -6,7 +6,7 @@ import { announce } from "../foundation/announce.ts";
 import { Icon } from "../foundation/icon.tsx";
 import { Button, IconButton } from "../foundation/button.tsx";
 import { Spinner } from "../foundation/spinner.tsx";
-import { newId, prefersStill } from "../foundation/utils.ts";
+import { newId, prefersStill, type RootProps, cx } from "../foundation/utils.ts";
 import { Ghost } from "../navigation/core/ghost.tsx";
 import type { Box } from "../navigation/core/position.ts";
 import { MenuAt, menuPlace, type MenuEntry, type MenuEntryList } from "../navigation/overlay/Menu.tsx";
@@ -64,7 +64,7 @@ export interface ConversationListHandle {
   nextWaiting: () => boolean;
 }
 
-export interface ConversationListProps {
+export interface ConversationListProps extends Pick<RootProps, "className" | "style"> {
   items: ConversationListItem[];
   current?: string;
   /** 打开一个对话。`aside` 为真表示用鼠标中键点的，应当在旁边打开；`entry` 是要停在的那一条。 */
@@ -146,7 +146,7 @@ type Asked = { at: Box | Element; keyed: boolean } & ({ of: "row"; id: string } 
 
 export function ConversationList({
   items, current, onOpen, onCreate, showCreateButton = true, onRename, onPin, onUnread, onArchive, onDelete, sections = nowhere, projects = unlisted, onOpenProject, onCreateRoom, onRemoveRoom, onArrange, ordered = true, menu, end, groupBy = "time", groupings = plainGroupings, view: givenView, defaultView, onViewChange, preview = false,
-  loading, error, onRetry, query: held, onQueryChange, search = true, searched, hits, searching, hasMore, onLoadMore, most: given, closed: folded, onClosedChange, footer, size, label, words: changes, ref,
+  loading, error, onRetry, query: held, onQueryChange, search = true, searched, hits, searching, hasMore, onLoadMore, most: given, closed: folded, onClosedChange, footer, size, label, words: changes, ref, className, style,
 }: ConversationListProps) {
   const status = error !== undefined ? "failed" : loading ? "loading" : "ready";
   const words = useWords(), own = useListWords(changes), { locale } = useConversationSettings(), scale = useSize(size), say = words.conversations, now = useNow(true, "minute");
@@ -504,7 +504,7 @@ export function ConversationList({
         {rooms.map(drawn)}</Fold></section>;
   };
 
-  return <nav className="du-conversation du-conversation-list" data-size={scale} data-picking={picking || undefined} data-carrying={carrying ? true : undefined} aria-label={label ?? say.label}>
+  return <nav style={style} className={cx("du-conversation du-conversation-list", className)} data-size={scale} data-picking={picking || undefined} data-carrying={carrying ? true : undefined} aria-label={label ?? say.label}>
     {(fielded || leads || findable || arranging || creating) && <div ref={top} className="du-conversation-list-top">
       {!fielded && <><h3>{leads ? own.projects : say.label}</h3>{leads && opener}{findable && <IconButton size="xs" icon="search" label={finds} data-tool="search" onClick={toField} onKeyDown={event => { if (event.key === "ArrowDown") { event.preventDefault(); (all()[0] ?? stops()[0])?.focus(); } }} />}</>}
       {fielded && <div className="du-conversation-list-search" onBlur={event => { if (!query && document.activeElement !== field.current && !event.currentTarget.contains(event.relatedTarget)) setSeeking(false); }}><Icon name="search" size="md" /><input ref={field} autoFocus={seeking} onFocus={() => setSeeking(true)} type="text" role="searchbox" value={query} placeholder={finds} aria-label={finds} onChange={event => setQuery(event.target.value)} onKeyDown={event => {

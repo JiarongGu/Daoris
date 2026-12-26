@@ -1,3 +1,4 @@
+import type { RootProps } from "../foundation/utils.ts";
 import { useFileWords, type FileWords } from "./words.ts";
 import { useId, useState } from "react";
 import type { ClipboardEvent, ReactNode } from "react";
@@ -69,7 +70,7 @@ export function sortIntake(w: FileWords, files: readonly File[], folders: readon
   return intake;
 }
 
-export interface DropZoneProps extends FileRules {
+export interface DropZoneProps extends FileRules, RootProps {
   /** panel 是一整块，strip 是一条，cover 包住内容、只在拖着文件时出现。 */
   variant?: "panel" | "strip" | "cover";
   onFiles: (intake: FileIntake) => void;
@@ -85,7 +86,6 @@ export interface DropZoneProps extends FileRules {
   /** 在自己画拒收说明时关掉内置的。 */
   hideRejections?: boolean;
   children?: ReactNode;
-  className?: string;
 }
 
 /** 收文件的地方：拖、贴、点都行。途中就说收不收，不收的逐个说明原因。 */
@@ -158,7 +158,7 @@ export function DropZone(props: DropZoneProps) {
 
   if (variant === "cover") {
     return (
-      <div className={cx("du-files-root du-files-drop", className)} data-variant="cover" {...dropProps}>
+      <div style={props.style} ref={props.ref} className={cx("du-files-root du-files-drop", className)} data-variant="cover" {...dropProps}>
         {children}
         {over && (
           <div className="du-files-drop-cover" data-tone={over.ok ? "accent" : "danger"}>
@@ -181,7 +181,7 @@ export function DropZone(props: DropZoneProps) {
   };
 
   return (
-    <div className={cx("du-files-root du-files-drop", className)} data-variant={variant} data-over={over ? (over.ok ? "yes" : "no") : undefined} {...dropProps}>
+    <div style={props.style} ref={props.ref} className={cx("du-files-root du-files-drop", className)} data-variant={variant} data-over={over ? (over.ok ? "yes" : "no") : undefined} {...dropProps}>
       <button type="button" aria-disabled={closed || undefined} aria-busy={busy || undefined} aria-describedby={hint ? id : undefined} className="du-files-drop-area" onClick={browse}>
         <span className="du-files-drop-mark" aria-hidden="true">
           {busy ? <Spinner size="sm" /> : <Icon name={over && !over.ok ? "warning" : over ? "download" : "upload"} size={variant === "strip" ? "md" : "lg"} />}

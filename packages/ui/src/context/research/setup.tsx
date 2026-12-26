@@ -5,9 +5,9 @@ import { announce } from "../../foundation/announce.ts";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { useControlled } from "../../foundation/hooks.ts";
 import { Icon, renderIcon, type IconSource } from "../../foundation/icon.tsx";
-import { cx, isComposing, moveItem } from "../../foundation/utils.ts";
+import { cx, isComposing, moveItem, type RootProps } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
-import type { Awaitable, RootProps } from "../core/types.ts";
+import type { Awaitable } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { Fold, Section } from "../parts/basics.tsx";
 import type { ResearchDepth } from "./types.ts";
@@ -32,7 +32,7 @@ export interface ResearchRequest {
   avoid: string[];
 }
 
-export interface ResearchSetupProps extends RootProps {
+export interface ResearchSetupProps extends RootProps<HTMLFormElement> {
   /** 能去哪里找：网上、项目知识、已接的连接器。 */
   places: readonly ResearchPlace[];
   value?: ResearchRequest;
@@ -47,7 +47,7 @@ const sites = (text: string) => text.split(/[\s,，;；、]+/u).map((each) => ea
 const badSite = (list: readonly string[]) => list.find((each) => !/^(?:[\p{L}\p{N}-]+\.)+[\p{L}\p{N}-]{2,}$/u.test(each));
 
 /** 开始一次研究：问题、查多深、去哪里找，以及只看或不看哪些网站。 */
-export function ResearchSetup({ places, value, defaultValue, onChange, onStart, estimates = {}, className, id }: ResearchSetupProps) {
+export function ResearchSetup({ places, value, defaultValue, onChange, onStart, estimates = {}, className, style, ref }: ResearchSetupProps) {
   const { research: w, common } = useContextWords();
   const [request, setRequest] = useControlled<ResearchRequest>(value, { question: "", depth: "standard", places: places.filter((place) => !place.blocked).map((place) => place.id), since: "any", only: [], avoid: [], ...defaultValue }, onChange);
   const [text, setText] = useState({ only: request.only.join(" "), avoid: request.avoid.join(" ") });
@@ -60,7 +60,7 @@ export function ResearchSetup({ places, value, defaultValue, onChange, onStart, 
     if (request.question.trim() && request.places.length > 0 && !wrong) void task.run(() => onStart({ ...request, question: request.question.trim() }));
   };
   return (
-    <form id={id} noValidate className={cx("du-context", "du-context-section", "du-context-stack-loose", className)} onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); start(); }}
+    <form style={style} ref={ref} noValidate className={cx("du-context", "du-context-section", "du-context-stack-loose", className)} onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); start(); }}
       onKeyDown={(event) => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !isComposing(event)) { event.preventDefault(); start(); } }}>
       <Field label={w.ask} error={tried && !request.question.trim() && common.required}>{(field) => <Area {...field} minRows={3} maxRows={10} value={request.question} placeholder={w.askPlaceholder} onChange={(next) => set({ question: next })} />}</Field>
       <div className="du-context-field"><div className="du-context-field-top"><span>{w.depth}</span></div>
@@ -95,7 +95,7 @@ export interface ResearchQuestionsProps extends RootProps {
 }
 
 /** 开始之前问清楚。每题点一下就能答，也可以自己写，或者全部跳过。 */
-export function ResearchQuestions({ questions: list, onAnswer, onSkip, className, id }: ResearchQuestionsProps) {
+export function ResearchQuestions({ questions: list, onAnswer, onSkip, className,  }: ResearchQuestionsProps) {
   const { questions: w } = useContextWords();
   const [answers, setAnswers] = useState<Record<string, string[]>>({});
   const [own, setOwn] = useState<Record<string, string>>({});
@@ -107,7 +107,7 @@ export function ResearchQuestions({ questions: list, onAnswer, onSkip, className
   }));
   const done = Object.keys(all).length;
   return (
-    <Section id={id} className={className} title={w.title} description={w.hint}>
+    <Section className={className} title={w.title} description={w.hint}>
       <ol className="du-context-questions">
         {list.map((question) => {
           const picked = answers[question.id] ?? [];
@@ -142,7 +142,7 @@ export interface ResearchPlanEditorProps extends RootProps {
 }
 
 /** 研究计划。直接改字，回车加一步，空行退格删掉；拖动或在把手上按方向键换顺序。 */
-export function ResearchPlanEditor({ steps, onChange, onStart, createId = () => crypto.randomUUID(), className, id }: ResearchPlanEditorProps) {
+export function ResearchPlanEditor({ steps, onChange, onStart, createId = () => crypto.randomUUID(), className,  }: ResearchPlanEditorProps) {
   const { plan: w } = useContextWords();
   const order = useReorder<HTMLOListElement>({ count: steps.length, name: (at) => steps[at]?.text || String(at + 1), onMove: (from, to) => onChange(moveItem(steps, from, to)) });
   const task = useTask();
@@ -160,7 +160,7 @@ export function ResearchPlanEditor({ steps, onChange, onStart, createId = () => 
   const insert = (at: number) => { const next = [...steps]; next.splice(at, 0, { id: createId(), text: "" }); onChange(next); focus(at, "input"); };
   const remove = (at: number) => { onChange(steps.filter((_, index) => index !== at)); focus(Math.max(0, at - 1), "input"); };
   return (
-    <Section id={id} className={className} title={w.title} description={w.hint}>
+    <Section className={className} title={w.title} description={w.hint}>
       <ol {...order.box} className="du-context-plan">
         {steps.map((step, at) => (
           <li key={step.id} {...order.item(at)}>

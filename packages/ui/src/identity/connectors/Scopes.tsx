@@ -1,4 +1,6 @@
 // 授权范围。选什么、为什么、比上次多了什么，都写成人看得懂的话。
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useId } from "react";
 import { groupBy } from "../core/group.ts";
 import { addScopes, compareScopes, dropScopes, neededBy, presetOf, settleScopes } from "../core/scopes.ts";
@@ -14,7 +16,7 @@ export const riskLook: Record<ScopeRisk, { icon: IconName; tone: "neutral" | "wa
   read: { icon: "eye", tone: "neutral" }, write: { icon: "edit", tone: "warning" }, admin: { icon: "alert", tone: "danger" },
 };
 
-export interface ScopePickerProps {
+export interface ScopePickerProps extends RootProps {
   scopes: readonly AccessScope[];
   value: readonly string[];
   onChange?: (value: string[]) => void;
@@ -26,13 +28,13 @@ export interface ScopePickerProps {
 }
 
 /** 选授权范围。选一项会带上它依赖的，去掉一项会带走依赖它的；必需的锁着。 */
-export function ScopePicker({ scopes, value, onChange, granted, presets, disabled, label }: ScopePickerProps) {
+export function ScopePicker({ scopes, value, onChange, granted, presets, disabled, label, className, style, ref }: ScopePickerProps) {
   const w = useAccessWords().scopes, base = useId(), now = settleScopes(scopes, value), fixed = disabled || !onChange;
   const change = granted && compareScopes(granted, now), preset = presets && presetOf(presets, scopes, now);
   const groups = groupBy(scopes, (scope) => scope.group ?? "");
   const name = (id: string) => scopes.find((scope) => scope.id === id)?.title ?? id;
   return (
-    <div className="du-identity-scopes" role="group" aria-label={label ?? w.title}>
+    <div style={style} ref={ref} className={cx("du-identity-scopes", className)} role="group" aria-label={label ?? w.title}>
       {presets && !fixed && <Segmented size="sm" aria-label={w.presets} value={preset?.id ?? "own"} options={[...presets.map((one) => ({ value: one.id, label: one.title })), { value: "own", label: w.own, disabled: !!preset }]}
         onChange={(id: string) => { const next = presets.find((one) => one.id === id); if (next) onChange(settleScopes(scopes, addScopes(scopes, [], next.scopes))); }} />}
       {groups.map(([group, list]) => {
@@ -71,10 +73,10 @@ export function ScopePicker({ scopes, value, onChange, granted, presets, disable
 }
 
 /** 一行话说清给了什么，用在收起的卡片里。 */
-export function ScopeSummary({ scopes, value }: { scopes: readonly AccessScope[]; value: readonly string[] }) {
+export function ScopeSummary({ scopes, value, className, style, ref }: { scopes: readonly AccessScope[]; value: readonly string[] } & RootProps<HTMLSpanElement>) {
   const w = useAccessWords().scopes, picked = scopes.filter((scope) => value.includes(scope.id));
   return (
-    <span className="du-identity-scope-summary">
+    <span style={style} ref={ref} className={cx("du-identity-scope-summary", className)}>
       {(["read", "write", "admin"] as const).map((risk) => {
         const count = picked.filter((scope) => (scope.risk ?? "read") === risk).length;
         return count > 0 && <span key={risk} data-risk={risk}><Icon name={riskLook[risk].icon} size="sm" />{w.counts[risk](count)}</span>;

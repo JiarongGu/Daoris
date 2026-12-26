@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { useState } from "react";
 import { Button } from "../../foundation/button.tsx";
 import { AttachmentTray } from "../attach/AttachmentTray.tsx";
@@ -8,7 +9,7 @@ import { Composer, ComposerBar, ComposerBox, ComposerEditor, ComposerFoot, Compo
 import { useComposer } from "./context.ts";
 import "../styles/composer.css";
 
-export interface EditComposerProps {
+export interface EditComposerProps extends Pick<RootProps, "className"> {
   /** 原来的内容。 */
   draft: string | PromptDraft;
   /** 上次改到一半的内容，接着改。不给就从原来的内容开始。 */
@@ -34,14 +35,14 @@ function Acts({ unchanged, onCancel, label }: { unchanged: boolean; onCancel: ()
 }
 
 /** 就地修改已经说过的一句。没有改动不能保存。取消放弃改动；Esc 只收起，应用给了 onPutAway 就能留住改动。 */
-export function EditComposer({ draft: original, defaultDraft = original, onDraftChange, attachments = [], onAttachmentRemove, onSave, onCancel, onPutAway, sources = [], saveLabel, hint }: EditComposerProps) {
+export function EditComposer({ draft: original, defaultDraft = original, onDraftChange, attachments = [], onAttachmentRemove, onSave, onCancel, onPutAway, sources = [], saveLabel, hint, className }: EditComposerProps) {
   const words = usePromptWords();
   const [start] = useState(() => draftOf(original));
   const [draft, setDraft] = useState(() => draftOf(defaultDraft));
   const [count] = useState(attachments.length);
   const unchanged = sameDraft(draft, start) && attachments.length === count;
   return (
-    <Composer variant="inline" draft={draft} onDraftChange={(next, meta) => { setDraft(next); onDraftChange?.(next, meta); }} attachments={attachments} label={words.editing.title}
+    <Composer className={className} variant="inline" draft={draft} onDraftChange={(next, meta) => { setDraft(next); onDraftChange?.(next, meta); }} attachments={attachments} label={words.editing.title}
       onSubmit={submission => {
         // 保存以后这一块会被收走；清空只在它还留着时看得见，所以原样放回。
         const result = unchanged ? false : onSave(submission);

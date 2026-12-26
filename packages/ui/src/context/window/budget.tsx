@@ -1,10 +1,11 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { RangeInput } from "../../foundation/input.tsx";
 import { type CSSProperties } from "react";
 import { Button } from "../../foundation/button.tsx";
 import { useControlled } from "../../foundation/hooks.ts";
 import { useTask } from "../core/hooks.ts";
 import { compactNumber } from "../core/text.ts";
-import type { Awaitable, Hue, RootProps } from "../core/types.ts";
+import type { Awaitable, Hue } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { hueStyle, Section } from "../parts/basics.tsx";
 import "../parts/parts.css";
@@ -47,7 +48,7 @@ const same = (a: BudgetPlan, b: BudgetPlan) => {
 };
 
 /** 上下文空间的分配。拖动就是指定，其余自动让位；哪一项会不够用，当场说出来。 */
-export function ContextBudget({ total, shares, value, draft, onDraftChange, onSave, presets = [], className, id }: ContextBudgetProps) {
+export function ContextBudget({ total, shares, value, draft, onDraftChange, onSave, presets = [], className,  }: ContextBudgetProps) {
   const { budget: w, common } = useContextWords();
   const [plan, setPlan] = useControlled(draft, value, onDraftChange);
   const task = useTask();
@@ -62,7 +63,7 @@ export function ContextBudget({ total, shares, value, draft, onDraftChange, onSa
     setPlan(next);
   };
   return (
-    <Section id={id} className={className} title={w.title} description={w.hint} actions={presets.length > 0 && <MenuButton label={w.presets} variant="ghost" entries={[...presets.map((each) => ({ id: each.id, label: each.label, hint: each.hint, checked: same(each.plan, plan), onSelect: () => setPlan(each.plan) })), { type: "separator" }, { id: "auto", label: w.reset, onSelect: () => setPlan({}) }]}>{w.presets}</MenuButton>}>
+    <Section className={className} title={w.title} description={w.hint} actions={presets.length > 0 && <MenuButton label={w.presets} variant="ghost" entries={[...presets.map((each) => ({ id: each.id, label: each.label, hint: each.hint, checked: same(each.plan, plan), onSelect: () => setPlan(each.plan) })), { type: "separator" }, { id: "auto", label: w.reset, onSelect: () => setPlan({}) }]}>{w.presets}</MenuButton>}>
       <div className="du-context-usage-bar du-context-budget-bar" aria-hidden="true">
         {shares.map((share, at) => <span key={share.id} style={{ ...hueStyle(share.hue ?? (at % 8) + 1), width: `${((given.get(share.id) ?? 0) / Math.max(total, sum)) * 100}%` }} data-auto={plan[share.id] === undefined || undefined}>{(given.get(share.id) ?? 0) / total > 0.09 && share.label}</span>)}
       </div>

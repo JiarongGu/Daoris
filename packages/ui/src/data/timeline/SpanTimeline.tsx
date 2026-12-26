@@ -3,7 +3,7 @@ import { IconButton } from "../../foundation/button.tsx";
 import { toTime, type Moment } from "../../foundation/format.ts";
 import { Icon } from "../../foundation/icon.tsx";
 import { useControlled, useLatest } from "../../foundation/hooks.ts";
-import { cx, isComposing, type Tone } from "../../foundation/utils.ts";
+import { cx, isComposing, type Tone, type RootProps } from "../../foundation/utils.ts";
 import { useChartWidth, ChartTip } from "../chart/frame.tsx";
 import { Say } from "../core/controls.tsx";
 import { beginDrag } from "../../foundation/drag.ts";
@@ -33,7 +33,7 @@ export interface Span {
   marks?: readonly { at: Moment; label: string; tone?: Tone }[];
 }
 
-export interface SpanTimelineProps {
+export interface SpanTimelineProps extends Pick<RootProps, "className" | "style"> {
   label: string;
   spans: readonly Span[];
   now?: Moment;
@@ -46,7 +46,6 @@ export interface SpanTimelineProps {
   window?: readonly [number, number] | null;
   onWindowChange?: (window: readonly [number, number] | null) => void;
   defaultClosed?: ReadonlySet<string>;
-  className?: string;
 }
 
 interface Row { span: Span; depth: number; start: number; end: number; live: boolean; kids: number; color: string }
@@ -56,7 +55,7 @@ const line = 30;
  * 一段段持续的事并排看：谁先谁后，哪里在等，哪里最久。
  * Ctrl 加滚轮或加减键缩放，拖动平移，下方总览里拖动选窗；上下键换行，左右键收起展开。
  */
-export function SpanTimeline({ label, spans, now = Date.now(), height = 320, nameWidth = 200, current, onSpanOpen, window: givenWindow, onWindowChange, defaultClosed, className }: SpanTimelineProps) {
+export function SpanTimeline({ label, spans, now = Date.now(), height = 320, nameWidth = 200, current, onSpanOpen, window: givenWindow, onWindowChange, defaultClosed, className, style }: SpanTimelineProps) {
   const w = useDataWords(), uid = useId();
   const [width, measure] = useChartWidth();
   const scroller = useRef<HTMLDivElement>(null);
@@ -161,13 +160,13 @@ export function SpanTimeline({ label, spans, now = Date.now(), height = 320, nam
     }
   };
 
-  if (blank) return <DataNotice kind="empty" small />;
+  if (blank) return <DataNotice style={style} kind="empty" small />;
   const { ticks, step } = timeTicks(seen[0], seen[1], Math.max(2, Math.floor(room / 88)));
   const relative = seen[1] - seen[0] < 5000;
   const tickText = (tick: number) => relative ? formatDuration(tick - whole[0], w.locale) : step < 60_000 ? formatDate(tick, "second", w.locale) : step < 86_400_000 ? formatDate(tick, "time", w.locale) : formatDate(tick, "day", w.locale);
   const mini = linear(whole, [0, 100]);
   const inView = (row: Row) => row.end >= seen[0] && row.start <= seen[1];
-  return <div ref={measure} className={cx("du-data-spans", className)}>
+  return <div style={style} ref={measure} className={cx("du-data-spans", className)}>
     <div className="du-data-spans-head"><span style={{ width: names }}>{formatDuration(seen[1] - seen[0], w.locale)}</span>
       <svg width={room} height={26} aria-hidden="true">{ticks.map((tick) => { const x = xs.to(tick), text = tickText(tick); return x + textWidth(text, 11) > room - 76 ? null : <text key={tick} x={x + 4} y={17}>{text}</text>; })}</svg>
       <span className="du-data-spans-zoom"><IconButton size="xs" icon="minus" label={w.zoomOut} shortcut="-" disabled={!view} onClick={() => zoom(1 / 0.6)} /><IconButton size="xs" icon="plus" label={w.zoomIn} shortcut="+" onClick={() => zoom(0.6)} /><IconButton size="xs" icon="expand" label={w.zoomFit} shortcut="0" disabled={!view} onClick={() => setView(null)} /></span>

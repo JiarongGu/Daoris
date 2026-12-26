@@ -9,7 +9,7 @@ import { Icon } from "../foundation/icon.tsx";
 import { IconButton } from "../foundation/button.tsx";
 import "./base.css";
 import "./assets.css";
-import { prefersStill, scrollerOf } from "../foundation/utils.ts";
+import { prefersStill, scrollerOf, type RootProps } from "../foundation/utils.ts";
 import { extent } from "./columns.tsx";
 import { isOutsideDrag, readOutsideFiles } from "./drag.ts";
 import { useDropRegion } from "./drop.ts";
@@ -20,7 +20,7 @@ import { useFileSelection } from "./selection.ts";
 import { CheckMark } from "../foundation/check.tsx";
 import type { FileEntry, FileReorderEvent, OutsideFiles } from "./types.ts";
 
-export interface AssetBoardProps {
+export interface AssetBoardProps extends RootProps {
   /** 数组的先后就是画面的先后。 */
   entries: readonly FileEntry[];
   label: string;
@@ -51,7 +51,6 @@ export interface AssetBoardProps {
 
   disabled?: boolean;
   empty?: ReactNode;
-  className?: string;
 }
 
 interface Lift {
@@ -333,7 +332,7 @@ export function AssetBoard(props: AssetBoardProps) {
 
   const lead = lift ? byId.get(lift.lead) : undefined;
   return (
-    <div className={cx("du-files-root du-files-board", className)} data-lifting={lift?.by} data-disabled={disabled || undefined} data-receiving={slot !== undefined || undefined} {...outside.props}>
+    <div style={props.style} ref={props.ref} className={cx("du-files-root du-files-board", className)} data-lifting={lift?.by} data-disabled={disabled || undefined} data-receiving={slot !== undefined || undefined} {...outside.props}>
       <p id={help} className="du-foundation-hidden">
         {w.liftHelp}
       </p>

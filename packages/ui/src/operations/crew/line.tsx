@@ -1,4 +1,6 @@
 // 一位成员一行：它是谁、此刻怎样、手上有几件。整行可以按；展开的内容由使用方接在下面。
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { Fragment, type ReactNode } from "react";
 import type { CrewLoad, CrewTurn } from "../core/crew.ts";
 import { useClock, useWords } from "../settings.tsx";
@@ -14,19 +16,19 @@ const parts = ["you", "busy", "held", "waiting"] as const;
 const most = 12;
 
 /** 手上各有几件，一件一格。没有的不说；一件也没有就什么都不画。 */
-export function LoadBar({ load }: { load: CrewLoad }) {
+export function LoadBar({ load, className, style, ref }: { load: CrewLoad } & RootProps<HTMLSpanElement>) {
   const { loads } = useWords().crew, said = ([...parts, "done"] as const).filter((part) => load[part]);
   const cells = parts.flatMap((part) => Array.from({ length: load[part] ?? 0 }, () => part)).slice(0, most);
   if (!said.length) return null;
   return (
-    <span className="du-operations-load">
+    <span style={style} ref={ref} className={cx("du-operations-load", className)}>
       {cells.length > 0 && <span aria-hidden="true">{cells.map((part, at) => <i key={at} data-part={part} data-tone={part === "waiting" ? "neutral" : tones[part]} />)}</span>}
       <span>{said.map((part) => loads[part](load[part]!)).join(" · ")}</span>
     </span>
   );
 }
 
-export interface CrewLineProps {
+export interface CrewLineProps extends RootProps {
   who: Participant;
   turn: CrewTurn;
   /** 名字后面的小牌子，例如“负责”“复核”。 */
@@ -46,7 +48,7 @@ export interface CrewLineProps {
   actions?: ReactNode;
 }
 
-export function CrewLine({ who, turn, tag, said, at, lines = [], load, open, hint, onClick, actions }: CrewLineProps) {
+export function CrewLine({ who, turn, tag, said, at, lines = [], load, open, hint, onClick, actions, className, style, ref }: CrewLineProps) {
   const { turns } = useWords().crew, now = useClock(), runs = [who.maker, who.model].filter((part) => part && part !== who.name).join(" ");
   const body = (
     <>
@@ -61,7 +63,7 @@ export function CrewLine({ who, turn, tag, said, at, lines = [], load, open, hin
     </>
   );
   return (
-    <div className="du-operations du-operations-member" data-turn={turn} data-tone={tones[turn]}>
+    <div style={style} ref={ref} className={cx("du-operations du-operations-member", className)} data-turn={turn} data-tone={tones[turn]}>
       {onClick ? <button type="button" className="du-operations-member-line" title={hint} aria-expanded={open} onClick={onClick}>{body}</button> : <div className="du-operations-member-line">{body}</div>}
       {actions && <span className="du-operations-member-acts">{actions}</span>}
     </div>

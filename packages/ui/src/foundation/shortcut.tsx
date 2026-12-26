@@ -1,5 +1,5 @@
 import { Fragment, type HTMLAttributes, type ReactNode } from "react";
-import { cx, isApple } from "./utils.ts";
+import { cx, isApple, type RootProps } from "./utils.ts";
 import { useWords } from "./words.tsx";
 import "./shortcut.css";
 
@@ -63,19 +63,19 @@ export function ariaShortcut(keys: string | undefined, onApple = isApple()): str
   return keysOf(stroke, onApple).map((key) => spokenKey[key] ?? (key.length === 1 ? key.toUpperCase() : key)).join("+");
 }
 
-export interface ShortcutProps extends Omit<HTMLAttributes<HTMLSpanElement>, "children"> {
+export interface ShortcutProps extends Omit<HTMLAttributes<HTMLSpanElement>, "children">, Pick<RootProps<HTMLSpanElement>, "ref"> {
   /** 用加号连接，mod 在苹果系统上是 Command，其余是 Ctrl。连续按键用空格隔开，如 "g i"。 */
   keys: string;
   /** 只写字，不画按键的框，用在提示和菜单行尾。 */
   plain?: boolean;
 }
 
-export function Shortcut({ keys, plain, className, ...rest }: ShortcutProps) {
+export function Shortcut({ keys, plain, className, ref, ...rest }: ShortcutProps) {
   const words = useWords();
   const strokes = keys.trim().split(/\s+/u).map((stroke) => describeShortcut(stroke, words.keys));
   const spoken = strokes.map((stroke) => stroke.map((key) => key.spoken).join(" ")).join("，");
   return (
-    <span {...rest} className={cx("du-foundation-shortcut", plain && "du-foundation-shortcut-plain", className)}>
+    <span ref={ref} {...rest} className={cx("du-foundation-shortcut", plain && "du-foundation-shortcut-plain", className)}>
       <span className="du-foundation-hidden">{spoken}</span>
       <span aria-hidden="true" className="du-foundation-shortcut-keys">
         {strokes.map((stroke, at) => (

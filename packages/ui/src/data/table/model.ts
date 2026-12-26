@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { useMemo, useState, type ReactNode, type Ref } from "react";
 import { useControlled } from "../../foundation/hooks.ts";
 import type { Tone } from "../../foundation/utils.ts";
@@ -7,7 +8,7 @@ import { emptyView } from "./layout.ts";
 import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import type { DataColumn, DataTableHandle, DataTableView, MoreRows } from "./types.ts";
 
-export interface DataTableProps<Row> {
+export interface DataTableProps<Row> extends Pick<RootProps, "className" | "style"> {
   /** 这张表是什么，读给朗读软件，也作导出文件名。 */
   label: string;
   /** 放在模块里或用 useMemo 保持同一引用，换引用会重新排序和排版。 */

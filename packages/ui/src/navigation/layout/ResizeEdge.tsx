@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { useLabels } from "../core/labels";
 import { clamp, cx, useEvent } from "../core/react";
@@ -7,7 +8,7 @@ import "./split.css";
 
 export type EdgePhase = "start" | "move" | "end" | "cancel";
 
-export interface ResizeEdgeProps {
+export interface ResizeEdgeProps extends RootProps {
   label: string;
   /** The line stands upright and moves sideways. */
   upright: boolean;
@@ -17,7 +18,6 @@ export interface ResizeEdgeProps {
   /** -1 when moving on makes the thing smaller: the edge of a pane on the right. */
   way?: 1 | -1;
   controls?: string;
-  className?: string;
   /** Shows the line between two things that meet, and takes no room of its own. */
   line?: boolean;
   disabled?: boolean;
@@ -30,7 +30,7 @@ export interface ResizeEdgeProps {
 }
 
 /** A line that can be moved, by the pointer or by the arrows. */
-export function ResizeEdge({ label, upright, value, min, max, way = 1, controls, className, line, disabled, onChange, onMove, onReset, onToggle }: ResizeEdgeProps) {
+export function ResizeEdge({ label, upright, value, min, max, way = 1, controls, className, line, disabled, onChange, onMove, onReset, onToggle, style, ref }: ResizeEdgeProps) {
   const labels = useLabels(), [dragging, setDragging] = useState(false), start = useRef(value);
   const move = useEvent((phase: EdgePhase, delta: number) => {
     if (phase === "start") start.current = value;
@@ -50,7 +50,7 @@ export function ResizeEdge({ label, upright, value, min, max, way = 1, controls,
     event.preventDefault();
     event.stopPropagation();
   };
-  return <div role="separator" tabIndex={disabled ? -1 : 0} aria-label={label} aria-orientation={upright ? "vertical" : "horizontal"} aria-controls={controls} aria-disabled={disabled || undefined}
+  return <div style={style} ref={ref} role="separator" tabIndex={disabled ? -1 : 0} aria-label={label} aria-orientation={upright ? "vertical" : "horizontal"} aria-controls={controls} aria-disabled={disabled || undefined}
     aria-valuenow={Math.round(value)} aria-valuemin={Math.round(min)} aria-valuemax={Math.round(Math.max(max, min))} title={dragging ? undefined : labels.resizeHint}
     className={cx("du-navigation-edge", className)} data-upright={upright ? "" : undefined} data-line={line ? "" : undefined} data-dragging={dragging ? "" : undefined}
     onKeyDown={press} onDoubleClick={onReset}

@@ -2,9 +2,9 @@ import { useMemo, useState } from "react";
 import { Button } from "../../foundation/button.tsx";
 import { useControlled } from "../../foundation/hooks.ts";
 import type { IconSource } from "../../foundation/icon.tsx";
-import { cx, isComposing } from "../../foundation/utils.ts";
+import { cx, isComposing, type RootProps } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
-import type { Actor, Awaitable, RootProps, TimeInput } from "../core/types.ts";
+import type { Actor, Awaitable, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Meta } from "../parts/basics.tsx";
 import { TextDiff } from "../parts/history.tsx";
@@ -34,7 +34,7 @@ export interface GuidanceReach {
 
 export interface GuidanceDraft { text: string; reason: string; reach: string }
 
-export interface GuidanceComposerProps extends RootProps {
+export interface GuidanceComposerProps extends RootProps<HTMLFormElement> {
   /** 能管到的范围，从窄到宽。由宿主按当前的会话与任务给出。 */
   reaches: readonly GuidanceReach[];
   defaultReach?: string;
@@ -50,7 +50,7 @@ export interface GuidanceComposerProps extends RootProps {
 }
 
 /** 说一句话，选它管到哪里：这个智能体、这件任务、这个项目或这个角色。补充与改正用同一张表。 */
-export function GuidanceComposer({ reaches, defaultReach, replaces, draft, onDraftChange, similar = [], onUseSimilar, onSubmit, onCancel, className, id }: GuidanceComposerProps) {
+export function GuidanceComposer({ reaches, defaultReach, replaces, draft, onDraftChange, similar = [], onUseSimilar, onSubmit, onCancel, className, style, ref }: GuidanceComposerProps) {
   const { guidance: w, common } = useContextWords();
   const blank = useMemo<GuidanceDraft>(() => ({ text: replaces?.text ?? "", reason: "", reach: defaultReach ?? reaches.find((each) => !each.blocked)?.id ?? "" }), [replaces, defaultReach, reaches]);
   const [value, setValue] = useControlled(draft, blank, onDraftChange);
@@ -66,7 +66,7 @@ export function GuidanceComposer({ reaches, defaultReach, replaces, draft, onDra
     void task.run(() => onSubmit({ ...value, text, reason: value.reason.trim() })).then((done) => { if (done) { setTried(false); setValue(replaces ? { ...value, text } : blank); } });
   };
   return (
-    <form id={id} className={cx("du-context", "du-context-stack", "du-context-section", className)} noValidate onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); submit(); }}
+    <form style={style} ref={ref} className={cx("du-context", "du-context-stack", "du-context-section", className)} noValidate onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); submit(); }}
       onKeyDown={(event) => {
         if (isComposing(event)) return;
         if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); event.stopPropagation(); submit(); }

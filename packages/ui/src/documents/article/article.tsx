@@ -1,6 +1,6 @@
 import { useDeferredValue, useId, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type Ref } from "react";
 import { useLatest } from "../../foundation/hooks.ts";
-import { cx, mergeRefs } from "../../foundation/utils.ts";
+import { cx, mergeRefs, type RootProps } from "../../foundation/utils.ts";
 import { indexContent, indexElement, leafElement, rangeOf, resolveAnchor } from "../core/anchor.ts";
 import type { ResolvedAnchor, TextAnchor } from "../core/anchor.ts";
 import { reveal, type RevealOptions } from "../core/dom.ts";
@@ -46,14 +46,14 @@ export function lookProps({ scale, measure = "normal", typeface = "sans", leadin
   };
 }
 
-export interface ProseProps extends HTMLAttributes<HTMLDivElement>, ArticleLook {
+export interface ProseProps extends HTMLAttributes<HTMLDivElement>, ArticleLook, Pick<RootProps, "ref"> {
   children: ReactNode;
 }
 
 /** 只要排版、内容自己写成标签时用它。 */
-export function Prose({ scale, measure = "full", typeface, leading, indent, justify, titles, className, style, children, ...rest }: ProseProps) {
+export function Prose({ scale, measure = "full", typeface, leading, indent, justify, titles, className, style, children, ref, ...rest }: ProseProps) {
   const look = lookProps({ scale, measure, typeface, leading, indent, justify, titles });
-  return <div {...rest} {...look} style={{ ...look.style, ...style }} className={cx("du-documents-prose", className)}>{children}</div>;
+  return <div ref={ref} {...rest} {...look} style={{ ...look.style, ...style }} className={cx("du-documents-prose", className)}>{children}</div>;
 }
 
 /* ---------- 标注落在哪里 ---------- */

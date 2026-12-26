@@ -3,7 +3,7 @@ import { useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEven
 import { Icon } from "../../foundation/icon.tsx";
 import { Spinner } from "../../foundation/spinner.tsx";
 import { Button, IconButton, CopyButton } from "../../foundation/button.tsx";
-import { cx } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import { highlightLines } from "../core/highlight.ts";
 import { languageOf, normalLanguage } from "../core/language.ts";
 import type { LineRange } from "../core/ranges.ts";
@@ -15,7 +15,7 @@ import { CodeView } from "./CodeView.tsx";
 import "../styles/base.css";
 import "../styles/code.css";
 
-export interface CodeBlockProps {
+export interface CodeBlockProps extends RootProps<HTMLElement> {
   value: string;
   language?: string;
   path?: string;
@@ -35,14 +35,13 @@ export interface CodeBlockProps {
   /** 给了就有「在旁边打开」。 */
   onOpen?: () => void;
   actions?: ReactNode;
-  className?: string;
 }
 
 const READER = 600;
 
 export function CodeBlock({
   value, language: given, path, title, size = "md", lineNumbers = false, firstLine = 1, highlights, collapseAfter = 24,
-  defaultOpen = false, streaming, defaultWrap = false, onOpen, actions, className,
+  defaultOpen = false, streaming, defaultWrap = false, onOpen, actions, className, style, ref,
 }: CodeBlockProps) {
   const words = useWords();
   const languageName = useLanguageName();
@@ -57,7 +56,7 @@ export function CodeBlock({
   const reader = expanded && lines.length > READER;
   const last = shown.length - 1;
   return (
-    <figure className={cx("du-developer-block", className)} data-size={size} data-wrap={wrap || undefined}>
+    <figure style={style} ref={ref} className={cx("du-developer-block", className)} data-size={size} data-wrap={wrap || undefined}>
       <figcaption>
         <span className="du-developer-block-title">
           {title ?? (path ? <span className="du-developer-path" title={path}><span>{splitPath(path).folder}</span><strong>{splitPath(path).name}</strong></span> : languageName(given ?? language))}
@@ -106,17 +105,17 @@ export function CodeBlock({
 }
 
 /** 一行之内的高亮文字，用在列表、标题与搜索结果里。 */
-export function CodeText({ value, language, className }: { value: string; language?: string; className?: string }) {
+export function CodeText({ value, language, className, style, ref }: { value: string; language?: string } & RootProps<HTMLElement>) {
   const tokens = useMemo(() => highlightLines([value], normalLanguage(language))[0], [value, language]);
-  return <code className={cx("du-developer-code-text", className)}><LineText text={value} tokens={tokens} /></code>;
+  return <code style={style} ref={ref} className={cx("du-developer-code-text", className)}><LineText text={value} tokens={tokens} /></code>;
 }
 
 export interface CodeGroupItem extends Omit<CodeBlockProps, "className" | "size"> { id: string; label: string }
 
 /** 同一件事的几种写法，用标签切换。 */
-export function CodeGroup({ items, value, onChange, label, size }: {
+export function CodeGroup({ items, value, onChange, label, size, className, style, ref }: {
   items: readonly CodeGroupItem[]; value?: string; onChange?: (id: string) => void; label?: string; size?: DeveloperSize;
-}) {
+} & RootProps) {
   const words = useWords();
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -140,7 +139,7 @@ export function CodeGroup({ items, value, onChange, label, size }: {
   };
   const { id: _, label: name, title: __, ...block } = current;
   return (
-    <div className="du-developer-group">
+    <div style={style} ref={ref} className={cx("du-developer-group", className)}>
       <div role="tabpanel" id={`${id}-panel`} aria-label={name}>
         <CodeBlock
           key={current.id} {...block} size={size}
@@ -161,7 +160,7 @@ export function CodeGroup({ items, value, onChange, label, size }: {
 }
 
 /** 文件类型的小图标配路径，变更清单与标签共用。 */
-export function PathLabel({ path, icon = false }: { path: string; icon?: boolean }) {
+export function PathLabel({ path, icon = false, className, style, ref }: { path: string; icon?: boolean } & RootProps<HTMLSpanElement>) {
   const { folder, name } = splitPath(path);
-  return <span className="du-developer-path" title={path}>{icon && <Icon name="fileCode" size="sm" />}<span>{folder}</span><strong>{name}</strong></span>;
+  return <span style={style} ref={ref} className={cx("du-developer-path", className)} title={path}>{icon && <Icon name="fileCode" size="sm" />}<span>{folder}</span><strong>{name}</strong></span>;
 }

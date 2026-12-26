@@ -1,4 +1,5 @@
 /* 日期、日期区间、日期加时刻的输入。直接敲数字，也可以打开月历点选，粘贴“下周三”也认得。 */
+import type { RootProps } from "../foundation/utils.ts";
 import { useCalendarWords, type CalendarWords } from "./words.ts";
 import { useRef, useState, type ReactNode } from "react";
 import { TextButton } from "../foundation/button.tsx";
@@ -79,7 +80,7 @@ export type DateFieldProps = FieldProps & CalendarLook & {
   presets?: readonly DatePreset[];
   /** 日期后面写上周几，默认写 */
   showWeekday?: boolean;
-};
+} & Pick<RootProps, "style" | "ref">;
 
 export function DateField(props: DateFieldProps) {
   const w = useCalendarWords();
@@ -96,7 +97,7 @@ export function DateField(props: DateFieldProps) {
   const problem = dateProblem(w, draft, left, limits);
   const written = draftDate(draft);
   return (
-    <div {...watch}>
+    <div style={props.style} ref={props.ref} {...watch}>
       <Shell {...props} label={label} hideLabel={props.hideLabel ?? !props.label} ids={ids} boxRef={box} icon="calendar" found={problem} filled={!isBlank(draft)}
         onClear={() => change(dateDraft(null))} formValue={value}
         trigger={{ label: w.openCalendar(label), open, onToggle: () => setOpen(!open) }}
@@ -172,7 +173,7 @@ export type DateRangeFieldProps = FieldProps & CalendarLook & {
   acrossDisabled?: boolean;
   /** 并排几个月，默认 2 */
   months?: 1 | 2 | 3;
-};
+} & Pick<RootProps, "style" | "ref">;
 
 type DateRangeDraft = { start: DateDraft; end: DateDraft };
 
@@ -208,7 +209,7 @@ export function DateRangeField(props: DateRangeFieldProps) {
       <>{w.endBeforeStart}{!disabled && !readOnly && <TextButton onClick={() => setRange({ start: end, end: start })}>{w.swap}</TextButton>}</>
     ) : start && end ? lengthProblem(start, end) : left && start && isBlank(draft.end) ? w.noEndYet : null);
   return (
-    <div {...watch}>
+    <div style={props.style} ref={props.ref} {...watch}>
       <Shell {...props} label={label} hideLabel={props.hideLabel ?? !props.label} ids={ids} boxRef={box} icon="calendar" found={problem}
         filled={!isBlank(draft.start) || !isBlank(draft.end)} onClear={() => change({ start: dateDraft(null), end: dateDraft(null) })}
         formValue={value ? `${value.start}/${value.end}` : null}
@@ -271,7 +272,7 @@ export type DateTimeFieldProps = FieldProps & Omit<CalendarLook, "min" | "max"> 
   onZoneChange?: (zone: string) => void;
   /** 只点了日期时补上的时刻，默认 09:00 */
   defaultTime?: TimeText;
-};
+} & Pick<RootProps, "style" | "ref">;
 
 type DateTimeDraft = { date: DateDraft; time: TimeDraft };
 
@@ -313,7 +314,7 @@ export function DateTimeField(props: DateTimeFieldProps) {
   const pickDate = (date: DateText) => change({ date: dateDraft(date), time: draftTime(draft.time) ? draft.time : timeDraft(defaultTime) });
   const date = draftDate(draft.date);
   return (
-    <div {...watch}>
+    <div style={props.style} ref={props.ref} {...watch}>
       <Shell {...props} label={label} hideLabel={props.hideLabel ?? !props.label} ids={ids} boxRef={box} icon="calendar" found={problem} notice={notice}
         filled={!isBlank(draft.date) || !isBlank(draft.time)} onClear={() => change({ date: dateDraft(null), time: timeDraft(null) })} formValue={value}
         trigger={{ label: w.openCalendar(label), open, onToggle: () => setOpen(!open) }}

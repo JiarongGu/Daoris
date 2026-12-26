@@ -1,6 +1,7 @@
+import { useMergedRef } from "../../foundation/hooks.ts";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { Icon } from "../../foundation/icon.tsx";
-import { prefersStill } from "../../foundation/utils.ts";
+import { prefersStill, type RootProps } from "../../foundation/utils.ts";
 import { drawIcon, type IconLike } from "../core/icon";
 import { composing, stride } from "../core/keys";
 import { useLabels, useSize } from "../core/labels";
@@ -21,11 +22,12 @@ export interface Crumb {
   /** Its neighbours on the same level, offered beside it. */
   siblings?: MenuEntryList;
 }
-export interface BreadcrumbsProps { items: readonly Crumb[]; size?: Size; className?: string }
+export interface BreadcrumbsProps extends RootProps<HTMLElement> { items: readonly Crumb[]; size?: Size; }
 
 /** Where this is, from the outside in. When the way is too long for its room the middle of it folds into a menu; the last place is never hidden. */
-export function Breadcrumbs({ items, size, className }: BreadcrumbsProps) {
+export function Breadcrumbs({ items, size, className, style, ref }: BreadcrumbsProps) {
   const labels = useLabels(), own = useSize(size), root = useRef<HTMLElement>(null), widths = useRef(new Map<string, number>());
+  const outer = useMergedRef(root, ref);
   const shape = items.map(item => item.id + item.label).join("\n") + own, [folded, setFolded] = useState({ shape, count: 0 });
   if (folded.shape !== shape) setFolded({ shape, count: 0 });
   useLayoutEffect(() => {
@@ -53,7 +55,7 @@ export function Breadcrumbs({ items, size, className }: BreadcrumbsProps) {
         : <button type="button" className="du-navigation-crumbs-place" onClick={item.onSelect} title={item.label}>{drawIcon(item.icon)}<span>{item.label}</span></button>}
     {item.siblings && <Menu size={own} label={item.label} entries={item.siblings} trigger={<button type="button" className="du-navigation-crumbs-more" aria-label={`${labels.more}：${item.label}`}><Icon name="chevronDown" /></button>} />}
   </li>;
-  return <nav ref={root} aria-label={labels.breadcrumbs} data-size={own} className={cx("du-navigation-scope du-navigation-crumbs", className)}><ol className="du-navigation-crumbs-list">
+  return <nav style={style} ref={outer} aria-label={labels.breadcrumbs} data-size={own} className={cx("du-navigation-scope du-navigation-crumbs", className)}><ol className="du-navigation-crumbs-list">
     {items.slice(0, 1).map(item => draw(item, 0, items.length === 1))}
     {hidden.length > 0 && <li className="du-navigation-crumbs-item">{gap}<Menu size={own} label={labels.hiddenPath}
       entries={hidden.map(item => ({ id: item.id, label: item.label, icon: item.icon || "folder", onSelect: () => {
@@ -65,7 +67,7 @@ export function Breadcrumbs({ items, size, className }: BreadcrumbsProps) {
   </ol></nav>;
 }
 
-export interface PaginationProps {
+export interface PaginationProps extends RootProps<HTMLElement> {
   /** From 1. */
   page: number;
   pageSize: number;
@@ -79,14 +81,13 @@ export interface PaginationProps {
   /** Only back, forward and where one is. */
   compact?: boolean;
   size?: Size;
-  className?: string;
 }
 
-export function Pagination({ page, pageSize, total, onPageChange, around = 1, jump, busy, compact, size, className }: PaginationProps) {
+export function Pagination({ page, pageSize, total, onPageChange, around = 1, jump, busy, compact, size, className, style, ref }: PaginationProps) {
   const labels = useLabels(), own = useSize(size), count = Math.max(Math.ceil(total / Math.max(pageSize, 1)), 1), at = clamp(page, 1, count), [text, setText] = useState("");
   const go = (next: number) => { const to = clamp(Math.round(next), 1, count); if (to !== at && !busy) onPageChange(to); };
   const from = total ? (at - 1) * pageSize + 1 : 0;
-  return <nav aria-label={labels.pagination} data-size={own} aria-busy={busy || undefined} className={cx("du-navigation-scope du-navigation-pages", className)}>
+  return <nav style={style} ref={ref} aria-label={labels.pagination} data-size={own} aria-busy={busy || undefined} className={cx("du-navigation-scope du-navigation-pages", className)}>
     <span className="du-navigation-pages-total" aria-live="polite">{busy && <Spinner size="sm" />}{labels.total(from, Math.min(at * pageSize, total), total)}</span>
     <div className="du-navigation-pages-list">
       <IconButton size="sm" icon="chevronLeft" label={labels.previous} aria-disabled={at <= 1 || busy || undefined} onClick={() => go(at - 1)} />
@@ -102,7 +103,7 @@ export function Pagination({ page, pageSize, total, onPageChange, around = 1, ju
 }
 
 export interface StepItem { id: string; label: string; description?: ReactNode; state?: "done" | "current" | "failed" | "next"; busy?: boolean; optional?: string }
-export interface StepsProps {
+export interface StepsProps extends RootProps<HTMLOListElement> {
   label: string;
   items: readonly StepItem[];
   /** The step in hand. The ones before it are done, unless they say otherwise. */
@@ -112,14 +113,13 @@ export interface StepsProps {
   free?: boolean;
   orientation?: "horizontal" | "vertical";
   size?: Size;
-  className?: string;
 }
 
 /** How far along a thing is that has a set order. */
-export function Steps({ label, items, current, onSelect, free, orientation = "horizontal", size, className }: StepsProps) {
+export function Steps({ label, items, current, onSelect, free, orientation = "horizontal", size, className, style, ref }: StepsProps) {
   const labels = useLabels(), own = useSize(size), now = items.findIndex(item => item.id === current);
   const told = { done: labels.stepDone, current: labels.stepCurrent, failed: labels.stepError, next: labels.stepNext };
-  return <ol aria-label={label} data-orientation={orientation} data-size={own} className={cx("du-navigation-scope du-navigation-steps", className)}>
+  return <ol style={style} ref={ref} aria-label={label} data-orientation={orientation} data-size={own} className={cx("du-navigation-scope du-navigation-steps", className)}>
     {items.map((item, at) => {
       const state = item.state ?? (at < now ? "done" : at === now ? "current" : "next"), opens = !!onSelect && at !== now && (free || at < now);
       const body = <><span className="du-navigation-steps-mark">{item.busy ? <Spinner size="sm" /> : state === "done" ? <Icon name="check" /> : state === "failed" ? <Icon name="warning" /> : at + 1}</span>
@@ -133,7 +133,7 @@ export function Steps({ label, items, current, onSelect, free, orientation = "ho
 }
 
 export interface OutlineItem { id: string; label: string; depth?: number }
-export interface OutlineProps {
+export interface OutlineProps extends RootProps<HTMLElement> {
   items: readonly OutlineItem[];
   /** What scrolls. Each item's `id` is the id of an element in it. */
   scroll?: RefObject<HTMLElement | null>;
@@ -145,12 +145,12 @@ export interface OutlineProps {
   /** Room left above a place that has been gone to: the height of a bar that covers the top. */
   inset?: number;
   size?: Size;
-  className?: string;
 }
 
 /** The parts of a long page. It follows the reading, and a press goes there. */
-export function Outline({ items, scroll, value: held, onChange: onValueChange, variant = "list", label, inset = 12, size, className }: OutlineProps) {
+export function Outline({ items, scroll, value: held, onChange: onValueChange, variant = "list", label, inset = 12, size, className, style, ref }: OutlineProps) {
   const labels = useLabels(), own = useSize(size), root = useRef<HTMLElement>(null), [value, setValue] = useControlled<string | null>(held, items[0]?.id ?? null, next => { if (next) onValueChange?.(next); });
+  const outer = useMergedRef(root, ref);
   const going = useRef(0), ids = items.map(item => item.id).join("\n");
   const find = (id: string) => (scroll?.current ?? document).querySelector<HTMLElement>("#" + CSS.escape(id));
   const read = useEvent(() => {
@@ -197,7 +197,7 @@ export function Outline({ items, scroll, value: held, onChange: onValueChange, v
     event.preventDefault();
     all[next]?.focus();
   };
-  return <nav ref={root} aria-label={label ?? labels.outline} data-variant={variant} data-size={own} className={cx("du-navigation-scope du-navigation-outline du-navigation-scroll", className)} onKeyDown={press}><ul className="du-navigation-outline-list">
+  return <nav style={style} ref={outer} aria-label={label ?? labels.outline} data-variant={variant} data-size={own} className={cx("du-navigation-scope du-navigation-outline du-navigation-scroll", className)} onKeyDown={press}><ul className="du-navigation-outline-list">
     {items.map(item => <li key={item.id}><button type="button" className="du-navigation-outline-item" data-depth={item.depth ?? 0} aria-current={item.id === value ? "true" : undefined}
       tabIndex={item.id === (value ?? items[0]?.id) ? 0 : -1} title={item.label} onClick={() => go(item.id)}><span className="du-navigation-outline-words">{item.label}</span></button></li>)}
   </ul></nav>;

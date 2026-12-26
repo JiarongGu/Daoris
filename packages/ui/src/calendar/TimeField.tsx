@@ -1,4 +1,6 @@
 /* 时刻、时段和时长的输入。 */
+import { cx } from "../foundation/utils.ts";
+import type { RootProps } from "../foundation/utils.ts";
 import { useCalendarWords, type CalendarWords } from "./words.ts";
 import { Chip } from "../foundation/chip.tsx";
 import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
@@ -80,12 +82,12 @@ export type TimeColumnsProps = {
   label?: string;
   /** 打开浮层时焦点先落在这里 */
   autoFocus?: boolean;
-};
+} & RootProps;
 
 type Option = { value: number; text: string; off?: boolean };
 
 /** 时、分两列。左右键换列，上下键换值，选中的一格总在中间。 */
-export function TimeColumns({ value, onChange, step = 5, min = "00:00", max = "23:59", clock: given, label: ownLabel, autoFocus }: TimeColumnsProps) {
+export function TimeColumns({ value, onChange, step = 5, min = "00:00", max = "23:59", clock: given, label: ownLabel, autoFocus, className, style, ref }: TimeColumnsProps) {
   const w = useCalendarWords();
   const label = ownLabel ?? w.timeOfDay;
   const settings = useCalendarSettings();
@@ -115,7 +117,7 @@ export function TimeColumns({ value, onChange, step = 5, min = "00:00", max = "2
     minuteOptions.sort((a, b) => a.value - b.value);
   }
   return (
-    <div className="du-calendar-columns" role="group" aria-label={label}
+    <div style={style} ref={ref} className={cx("du-calendar-columns", className)} role="group" aria-label={label}
       onKeyDown={(event) => {
         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
         const lists = [...event.currentTarget.querySelectorAll<HTMLElement>("[role=listbox]")];
@@ -184,7 +186,7 @@ export type TimeFieldProps = FieldProps & {
   /** 上下键和列里每格多少分钟，默认 5。直接敲数字不受它限制 */
   step?: number;
   clock?: Clock;
-};
+} & Pick<RootProps, "style" | "ref">;
 
 export function timeProblem(w: CalendarWords, draft: TimeDraft, left: boolean, min?: TimeText, max?: TimeText, clock: Clock = 24): string | null {
   const time = draftTime(draft);
@@ -219,7 +221,7 @@ export function TimeField(props: TimeFieldProps) {
   const [draft, change] = useDraft<TimeDraft, TimeText | null>(value, timeDraft, (next) => allowed(draftTime(next)), setValue);
   const problem = timeProblem(w, draft, left, min, max, clock);
   return (
-    <div {...watch}>
+    <div style={props.style} ref={props.ref} {...watch}>
       <Shell {...props} label={label} hideLabel={props.hideLabel ?? !props.label} ids={ids} boxRef={box} icon="clock" found={problem} filled={!isBlank(draft)}
         onClear={() => change({ hour: null, minute: null })} formValue={value}
         trigger={{ label: w.openList(label), open, onToggle: () => setOpen(!open) }}
@@ -255,7 +257,7 @@ export type TimeRangeFieldProps = FieldProps & {
   max?: TimeText;
   /** 显示时长，默认显示 */
   showLength?: boolean;
-};
+} & Pick<RootProps, "style" | "ref">;
 
 type TimeRangeDraft = { start: TimeDraft; end: TimeDraft };
 
@@ -290,7 +292,7 @@ export function TimeRangeField(props: TimeRangeFieldProps) {
       <>{w.endBeforeStart}{!disabled && !readOnly && <TextButton onClick={() => change({ start: draft.end, end: draft.start })}>{w.swap}</TextButton>}</>
     ) : max && end && end > max ? w.notAfter(formatTime(w, max, clock)) : null);
   return (
-    <div {...watch}>
+    <div style={props.style} ref={props.ref} {...watch}>
       <Shell {...props} label={label} hideLabel={props.hideLabel ?? !props.label} ids={ids} boxRef={box} icon="clock" found={problem}
         filled={!isBlank(draft.start) || !isBlank(draft.end)} onClear={() => change({ start: timeDraft(null), end: timeDraft(null) })}
         formValue={value ? `${value.start}/${value.end}` : null}

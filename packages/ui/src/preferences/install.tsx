@@ -1,3 +1,5 @@
+import { cx } from "../foundation/utils.ts";
+import type { RootProps } from "../foundation/utils.ts";
 import { NativeSelect } from "../foundation/input.tsx";
 import { useId, type ReactNode } from "react";
 import { Button } from "../foundation/button.tsx";
@@ -7,7 +9,7 @@ import { SettingsRows } from "./rows.tsx";
 import { usePreferenceWords } from "./words.ts";
 import "./preferences.css";
 
-export interface ExtensionVersionsProps {
+export interface ExtensionVersionsProps extends RootProps {
   /** 由宿主给出每一栏的实际内容，可以是版本名、停用状态或一组贡献。 */
   current: ReactNode;
   next: ReactNode;
@@ -15,9 +17,9 @@ export interface ExtensionVersionsProps {
   actions?: ReactNode;
 }
 
-export function ExtensionVersions({ current, next, description, actions }: ExtensionVersionsProps) {
+export function ExtensionVersions({ current, next, description, actions, className, style, ref }: ExtensionVersionsProps) {
   const words = usePreferenceWords();
-  return <div className="du-preferences-versions">
+  return <div style={style} ref={ref} className={cx("du-preferences-versions", className)}>
     <dl>
       <div><dt>{words.running}</dt><dd>{current}</dd></div>
       <div><dt>{words.next}</dt><dd>{next}</dd></div>
@@ -27,7 +29,7 @@ export function ExtensionVersions({ current, next, description, actions }: Exten
   </div>;
 }
 
-export interface ExtensionReviewProps {
+export interface ExtensionReviewProps extends RootProps<HTMLElement> {
   /** 检查、选择、安装等动作均由调用者决定。此处可以只有来源和检查状态。 */
   source: ReactNode;
   summary?: ReactNode;
@@ -41,9 +43,9 @@ export interface ExtensionReviewProps {
 }
 
 /** 文件夹、目录、连接器等来源都可共用一张预览。卡片的动作和结果来自宿主。 */
-export function ExtensionReview({ source, summary, programs, candidates, onAction, details, actions, onClose }: ExtensionReviewProps) {
+export function ExtensionReview({ source, summary, programs, candidates, onAction, details, actions, onClose, className, style, ref }: ExtensionReviewProps) {
   const id = useId(), words = usePreferenceWords();
-  return <section className="du-preferences du-preferences-review" aria-labelledby={id}>
+  return <section style={style} ref={ref} className={cx("du-preferences du-preferences-review", className)} aria-labelledby={id}>
     <div className="du-preferences-bar">
       <strong className="du-preferences-title" id={id}>{words.review}</strong>
       {onClose && <Button variant="ghost" size="sm" onClick={onClose}>{words.closeReview}</Button>}
@@ -75,14 +77,14 @@ export interface CapabilityRule<T extends string> {
   /** 现在不能改的原因。 */
   locked?: string;
 }
-export interface CapabilityRulesProps<T extends string> {
+export interface CapabilityRulesProps<T extends string> extends RootProps {
   rules: readonly CapabilityRule<T>[];
   /** undefined 撤回本层的选择。生效值由调用者重新提供。 */
   onChange: (id: string, value: T | undefined) => void;
 }
 
-export function CapabilityRules<T extends string>({ rules, onChange }: CapabilityRulesProps<T>) {
-  return <SettingsRows className="du-preferences">
+export function CapabilityRules<T extends string>({ rules, onChange, className, style, ref }: CapabilityRulesProps<T>) {
+  return <SettingsRows style={style} ref={ref} className={cx("du-preferences", className)}>
     {rules.map(rule => {
       const format = (value: T) => rule.options.find(choice => choice.value === value)?.label ?? value;
       return <div key={rule.id}>

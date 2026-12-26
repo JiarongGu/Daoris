@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type ComponentPropsWithRef } from "react";
 import { useMergedRef } from "./hooks.ts";
 import { Spinner } from "./spinner.tsx";
-import { cx } from "./utils.ts";
+import { cx, type RootProps } from "./utils.ts";
 import "./check.css";
 
 export interface CheckMarkProps {
@@ -35,7 +35,7 @@ export const SwitchMark = ({ checked, busy, children }: { checked: boolean; busy
   </span>
 );
 
-export interface PickMarkProps extends Pick<CheckInputProps, "checked" | "aria-label" | "disabled"> {
+export interface PickMarkProps extends Pick<CheckInputProps, "checked" | "aria-label" | "disabled">, RootProps<HTMLSpanElement> {
   /** 平时露着的：图标、头像。 */
   children: ComponentPropsWithRef<"span">["children"];
   /** shift 是按住 Shift 点的，列表据此连选一段。 */
@@ -43,10 +43,10 @@ export interface PickMarkProps extends Pick<CheckInputProps, "checked" | "aria-l
 }
 
 /** 平时是图标，指到这一行或已经在挑时换成勾选框。这一行写上 data-pick-row，整列里有挑中的写上 data-picking。 */
-export function PickMark({ children, onChange, ...rest }: PickMarkProps) {
+export function PickMark({ children, onChange, className, style, ref, ...rest }: PickMarkProps) {
   const shift = useRef(false);
   return (
-    <span className="du-foundation-pick">
+    <span style={style} ref={ref} className={cx("du-foundation-pick", className)}>
       <span>{children}</span>
       <CheckInput {...rest} onClick={(event) => { event.stopPropagation(); shift.current = event.shiftKey; }} onChange={(checked) => { onChange(checked, { shift: shift.current }); shift.current = false; }} />
     </span>

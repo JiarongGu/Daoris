@@ -1,3 +1,5 @@
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useMemo, useState } from "react";
 import { TextButton } from "../../foundation/button.tsx";
 import { Icon, renderIcon } from "../../foundation/icon.tsx";
@@ -8,7 +10,7 @@ import "../styles/pickers.css";
 import { Segments } from "../../foundation/segments.tsx";
 import "../styles/suggest.css";
 
-export interface StarterPromptsProps {
+export interface StarterPromptsProps extends RootProps<HTMLElement> {
   items: readonly StarterPrompt[];
   onSelect: (item: StarterPrompt, draft: string | PromptDraft) => void;
   /** cards 卡片，chips 一排小按钮，lines 一行一条。 */
@@ -19,7 +21,7 @@ export interface StarterPromptsProps {
 }
 
 /** 空对话里的开头建议。点了是填进输入框，不直接发出去。 */
-export function StarterPrompts({ items, onSelect, variant = "cards", count = 4, title }: StarterPromptsProps) {
+export function StarterPrompts({ items, onSelect, variant = "cards", count = 4, title, className, style, ref }: StarterPromptsProps) {
   const words = usePromptWords();
   const categories = useMemo(() => [...new Set(items.flatMap(item => item.category ? [item.category] : []))], [items]);
   const [category, setCategory] = useState("");
@@ -31,7 +33,7 @@ export function StarterPrompts({ items, onSelect, variant = "cards", count = 4, 
   const head = title === undefined ? words.starters.title : title;
   if (items.length === 0) return null;
   return (
-    <section className="du-prompt-starters" data-variant={variant} aria-label={head || words.starters.title}>
+    <section style={style} ref={ref} className={cx("du-prompt-starters", className)} data-variant={variant} aria-label={head || words.starters.title}>
       {(head || categories.length > 1 || pages > 1) && (
         <header>
           {categories.length > 1 ? <Segments size="sm" label={words.starters.title} value={category} options={[{ value: "", label: words.starters.all }, ...categories.map(id => ({ value: id, label: id }))]} onChange={id => { setCategory(id); setTurn(0); }} /> : <span>{head}</span>}
@@ -51,7 +53,7 @@ export function StarterPrompts({ items, onSelect, variant = "cards", count = 4, 
   );
 }
 
-export interface FollowUpsProps {
+export interface FollowUpsProps extends RootProps {
   items: readonly { id: string; text: string }[];
   /** 点一下填进去；按住主修饰键点是直接发送。 */
   onSelect: (text: string, send: boolean) => void;
@@ -60,12 +62,12 @@ export interface FollowUpsProps {
 }
 
 /** 回答之后接着问什么。一排只占一个 Tab 位。 */
-export function FollowUps({ items, onSelect, onDismiss, busy }: FollowUpsProps) {
+export function FollowUps({ items, onSelect, onDismiss, busy, className, style, ref }: FollowUpsProps) {
   const words = usePromptWords();
   const roving = useRoving({ selector: "[data-follow]", loop: false });
   if (!items.length && !busy) return null;
   return (
-    <div className="du-prompt-follow" role="group" aria-label={words.follow.title} aria-busy={busy || undefined} onKeyDown={roving}>
+    <div style={style} ref={ref} className={cx("du-prompt-follow", className)} role="group" aria-label={words.follow.title} aria-busy={busy || undefined} onKeyDown={roving}>
       {busy && !items.length ? <><i /><i /><i /></> : items.map((item, i) => <button key={item.id} type="button" data-follow="" tabIndex={i === 0 ? 0 : -1} onClick={event => onSelect(item.text, event.ctrlKey || event.metaKey)}><Icon name="arrowUpRight" size="sm" /><span>{item.text}</span></button>)}
       {onDismiss && items.length > 0 && <button type="button" data-follow="" tabIndex={-1} className="du-prompt-follow-close" aria-label={words.follow.dismiss} title={words.follow.dismiss} onClick={onDismiss}><Icon name="close" size="xs" /></button>}
     </div>

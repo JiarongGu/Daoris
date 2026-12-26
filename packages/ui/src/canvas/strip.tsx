@@ -1,10 +1,11 @@
+import type { RootProps } from "../foundation/utils.ts";
 import { useImperativeHandle, useLayoutEffect, useRef, type HTMLAttributes, type ReactNode, type Ref } from "react";
 import { type IconSource } from "../foundation/icon.tsx";
 import { IconButton } from "../foundation/button.tsx";
 import { cx, useRoving } from "./base.ts";
 import "./canvas.css";
 
-export interface ToolButtonProps {
+export interface ToolButtonProps extends RootProps<HTMLButtonElement> {
   icon: IconSource;
   label: string;
   shortcut?: string;
@@ -21,9 +22,9 @@ export interface ToolButtonProps {
 }
 
 /** 一枚只有图标的按钮，名字和快捷键在提示里。 */
-export function ToolButton({ icon, label, shortcut, pressed, open, disabled, danger, stays, onClick, onDoublePress }: ToolButtonProps) {
+export function ToolButton({ icon, label, shortcut, pressed, open, disabled, danger, stays, onClick, onDoublePress, className, style, ref }: ToolButtonProps) {
   return (
-    <IconButton className="du-canvas-button" icon={icon} label={label} shortcut={shortcut} pressed={pressed} tone={danger ? "danger" : pressed ? "accent" : undefined}
+    <IconButton style={style} ref={ref} className={cx("du-canvas-button", className)} icon={icon} label={label} shortcut={shortcut} pressed={pressed} tone={danger ? "danger" : pressed ? "accent" : undefined}
       aria-expanded={open} aria-disabled={disabled || undefined} data-stays={stays ? "" : undefined}
       onClick={onClick} onDoubleClick={disabled ? undefined : onDoublePress} />
   );

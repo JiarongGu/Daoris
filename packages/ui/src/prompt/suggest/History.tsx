@@ -1,3 +1,5 @@
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useMemo, useState } from "react";
 import { IconButton } from "../../foundation/button.tsx";
 import { useNow } from "../../foundation/hooks.ts";
@@ -8,7 +10,7 @@ import type { PromptDraft, PromptRecord } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import "../styles/suggest.css";
 
-export interface PromptHistoryProps {
+export interface PromptHistoryProps extends RootProps {
   records: readonly PromptRecord[];
   onSelect: (draft: PromptDraft, record: PromptRecord) => void;
   onPin?: (id: string, pinned: boolean) => void;
@@ -20,14 +22,14 @@ export interface PromptHistoryProps {
 }
 
 /** 说过的话。固定的在最前，其余新的在前。 */
-export function PromptHistory({ records, onSelect, onPin, onRemove, query, onQueryChange, busy }: PromptHistoryProps) {
+export function PromptHistory({ records, onSelect, onPin, onRemove, query, onQueryChange, busy, className, style, ref }: PromptHistoryProps) {
   const words = usePromptWords();
   const now = useNow(60_000);
   const [own, setOwn] = useState("");
   const text = query ?? own;
   const items = useMemo(() => [...records.filter(record => record.pinned), ...records.filter(record => !record.pinned)].map(record => ({ record, text: draftText(draftOf(record.draft)).replace(/\s+/g, " ").trim() })), [records]);
   return (
-    <OptionList className="du-prompt-history" label={words.history.title} search={words.history.search} query={text} onQueryChange={next => { setOwn(next); onQueryChange?.(next); }} filter={query === undefined} {...(busy ? { busy } : {})}
+    <OptionList style={style} ref={ref} className={cx("du-prompt-history", className)} label={words.history.title} search={words.history.search} query={text} onQueryChange={next => { setOwn(next); onQueryChange?.(next); }} filter={query === undefined} {...(busy ? { busy } : {})}
       empty={records.length ? words.history.nothing : words.history.empty}
       onSelect={id => { const found = records.find(record => record.id === id); if (found) onSelect(draftOf(found.draft), found); }}
       items={items.map(({ record, text: line }) => ({

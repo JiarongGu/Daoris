@@ -1,4 +1,6 @@
 // 收起之后留下的一小条，和对话顶上的入口按钮。
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { Pressable } from "../../foundation/pressable.tsx";
 import { StatusDot } from "../../foundation/status.tsx";
@@ -19,13 +21,13 @@ function Last({ item }: { item: OutputItem }) {
 }
 
 /** 收成一小条：还在看的那一项、用了多久、最新一行。按一下原样展开。 */
-export function OutputStrip() {
+export function OutputStrip({ className, style, ref }: RootProps) {
   const words = useWords();
   const { current, latest, made, unseen, toggle, place } = useOutputs();
   // 看着的做完了，条上换成正在进行的那一项；展开后仍是原来看的。
   const item = current ?? (latest && isLive(latest) ? latest : undefined) ?? latest;
   return (
-    <div className="du-outputs-strip" role="group" aria-label={words.panel}>
+    <div style={style} ref={ref} className={cx("du-outputs-strip", className)} role="group" aria-label={words.panel}>
       <Pressable className="du-outputs-strip-open" aria-label={`${words.restore}${item ? `，${item.title}` : ""}`} onPress={toggle}>
         {item ? <><OutputMark item={item} /><span className="du-outputs-strip-words"><span className="du-outputs-ellipsis">{item.title}</span><Last item={item} /></span>
           {isLive(item) && item.startedAt !== undefined && <Duration since={item.startedAt} />}</> : <span className="du-outputs-strip-words">{words.outputsCount(made.length, unseen.size)}</span>}
@@ -36,13 +38,13 @@ export function OutputStrip() {
 }
 
 /** 对话顶上的入口：交出了几样，有没有正在进行的，有没有做好了还没看的。 */
-export function OutputButton({ size = "sm" }: { size?: "sm" | "md" }) {
+export function OutputButton({ size = "sm", className, style, ref }: { size?: "sm" | "md" } & RootProps<HTMLButtonElement>) {
   const words = useWords();
   const { items, made, unseen, shown, toggle } = useOutputs();
   const live = items.some((item) => isLive(item));
   const dot = unseen.size > 0 ? <StatusDot tone="accent" size="sm" /> : live ? <StatusDot tone="accent" size="sm" live /> : undefined;
   return (
-    <Button size={size} variant="ghost" icon="layers" className="du-outputs-button" end={dot} aria-expanded={shown} aria-label={words.outputsCount(made.length, unseen.size)} onClick={toggle}>
+    <Button style={style} ref={ref} size={size} variant="ghost" icon="layers" className={cx("du-outputs-button", className)} end={dot} aria-expanded={shown} aria-label={words.outputsCount(made.length, unseen.size)} onClick={toggle}>
       {words.outputs}{made.length > 0 && <span className="du-outputs-tally">{made.length}</span>}
     </Button>
   );

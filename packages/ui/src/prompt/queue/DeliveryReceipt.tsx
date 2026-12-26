@@ -2,6 +2,8 @@
   送到哪一步了。四步各有所指：已发出是离开这里，已送达是对方那边收到，已读到是进了它的上下文，已收下是它回了话。
   只画确认过的，后面的步骤不猜。
 */
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { ParticipantMark } from "../../conversation/parts/person.tsx";
 import { Button } from "../../foundation/button.tsx";
 import { useNow } from "../../foundation/hooks.ts";
@@ -32,7 +34,7 @@ function Ticks({ stage, failed }: { stage: Delivery["stage"]; failed?: boolean }
   );
 }
 
-export interface DeliveryTrailProps {
+export interface DeliveryTrailProps extends RootProps {
   delivery: Delivery;
   onRetry?: ((id: string) => Handled) | undefined;
   onWithdraw?: ((id: string) => Handled) | undefined;
@@ -40,13 +42,13 @@ export interface DeliveryTrailProps {
 }
 
 /** 一位收件人的四步。 */
-export function DeliveryTrail({ delivery, onRetry, onWithdraw, onNudge }: DeliveryTrailProps) {
+export function DeliveryTrail({ delivery, onRetry, onWithdraw, onNudge, className, style, ref }: DeliveryTrailProps) {
   const words = usePromptWords();
   const now = useNow(0);
   const { id, to, stage, at = {}, error, reply } = delivery;
   const reached = rank(stage);
   return (
-    <div className="du-prompt-trail">
+    <div style={style} ref={ref} className={cx("du-prompt-trail", className)}>
       <div className="du-prompt-trail-who"><ParticipantMark who={to} size="xs" /><b>{to.name}</b></div>
       <ol>
         {deliveryStages.map((step, i) => {
@@ -72,10 +74,10 @@ export function DeliveryTrail({ delivery, onRetry, onWithdraw, onNudge }: Delive
   );
 }
 
-export interface DeliveryReceiptProps extends Omit<DeliveryTrailProps, "delivery"> { deliveries: readonly Delivery[] }
+export interface DeliveryReceiptProps extends Omit<DeliveryTrailProps, "delivery" | "ref">, RootProps<HTMLButtonElement> { deliveries: readonly Delivery[] }
 
 /** 消息下面的一小枚，按开看每一位走到哪。 */
-export function DeliveryReceipt({ deliveries, ...acts }: DeliveryReceiptProps) {
+export function DeliveryReceipt({ deliveries, className, style, ref, ...acts }: DeliveryReceiptProps) {
   const words = usePromptWords();
   if (deliveries.length === 0) return null;
   const failed = deliveries.filter(item => item.error).length;
@@ -85,7 +87,7 @@ export function DeliveryReceipt({ deliveries, ...acts }: DeliveryReceiptProps) {
   const count = deliveries.filter(item => item.stage === far).length;
   const text = failed ? deliveries.length > 1 ? words.delivery.trouble(failed) : deliveries[0]!.error! : far === "none" ? words.delivery.none : words.delivery.summary(words.delivery.stages[far], count, deliveries.length);
   return (
-    <PickerChip className="du-prompt-receipt" icon={<Ticks stage={failed ? stage : far} failed={failed > 0} />} tone={failed ? "danger" : "neutral"} arrow={false} title={words.delivery.trail} width={300} align="end" aria-label={`${words.delivery.trail}：${text}`}
+    <PickerChip style={style} ref={ref} className={cx("du-prompt-receipt", className)} icon={<Ticks stage={failed ? stage : far} failed={failed > 0} />} tone={failed ? "danger" : "neutral"} arrow={false} title={words.delivery.trail} width={300} align="end" aria-label={`${words.delivery.trail}：${text}`}
       panel={() => <div className="du-prompt-panel">{deliveries.map(item => <div key={item.id} className="du-prompt-panel-section"><DeliveryTrail delivery={item} {...acts} /></div>)}</div>}>
       {text}
     </PickerChip>

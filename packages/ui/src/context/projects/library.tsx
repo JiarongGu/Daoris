@@ -7,12 +7,12 @@ import { Badge } from "../../foundation/status.tsx";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { useControlled } from "../../foundation/hooks.ts";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
-import { cx, hueOf } from "../../foundation/utils.ts";
+import { cx, hueOf, type RootProps } from "../../foundation/utils.ts";
 import { useWords } from "../../foundation/words.tsx";
 import { useTask } from "../core/hooks.ts";
 import { matches } from "../core/text.ts";
 import { toTime } from "../core/time.ts";
-import type { Awaitable, RootProps } from "../core/types.ts";
+import type { Awaitable } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorMark, Load, Meta } from "../parts/basics.tsx";
 import type { Project } from "./types.ts";
@@ -56,11 +56,11 @@ function useProjectMenu(project: Project, actions: ProjectActions, run: (action:
   ];
 }
 
-export function ProjectMark({ project, size = "md" }: { project: Pick<Project, "id" | "name" | "hue">; size?: AvatarSize }) {
-  return <Avatar decorative shape="square" name={project.name} hue={project.hue ?? hueOf(project.id)} size={size} />;
+export function ProjectMark({ project, size = "md", className, style, ref }: { project: Pick<Project, "id" | "name" | "hue">; size?: AvatarSize } & RootProps<HTMLSpanElement>) {
+  return <Avatar ref={ref} className={className} style={style} decorative shape="square" name={project.name} hue={project.hue ?? hueOf(project.id)} size={size} />;
 }
 
-export interface ProjectCardProps extends RootProps, ProjectActions {
+export interface ProjectCardProps extends ProjectActions, RootProps<HTMLElement> {
   project: Project;
   view?: ProjectView;
   /** 命中的字会标出来。 */
@@ -69,7 +69,7 @@ export interface ProjectCardProps extends RootProps, ProjectActions {
 }
 
 /** 一个项目。整张卡可点；菜单只列出宿主接了回调的操作。 */
-export function ProjectCard({ project, view = "grid", query, current, className, id, ...actions }: ProjectCardProps) {
+export function ProjectCard({ project, view = "grid", query, current, className, style, ref, ...actions }: ProjectCardProps) {
   const { list: listed } = useWords();
   const { project: w, common } = useContextWords();
   const [asking, setAsking] = useState(false);
@@ -80,7 +80,7 @@ export function ProjectCard({ project, view = "grid", query, current, className,
     ["chats", counts.conversations, w.conversations], ["book", counts.knowledge, w.knowledge], ["bookmark", counts.memories, w.memories], ["branch", counts.repositories, w.repositories],
   ];
   return (
-    <article id={id} className={cx("du-context", "du-context-project", "du-context-hit", className)} data-view={view} data-current={current || undefined}>
+    <article style={style} ref={ref} className={cx("du-context", "du-context-project", "du-context-hit", className)} data-view={view} data-current={current || undefined}>
       <ProjectMark project={project} />
       <div className="du-context-project-main">
         <h3>
@@ -112,7 +112,7 @@ export function ProjectCard({ project, view = "grid", query, current, className,
   );
 }
 
-export interface ProjectLibraryProps extends RootProps, ProjectActions {
+export interface ProjectLibraryProps extends ProjectActions, RootProps<HTMLElement> {
   projects: readonly Project[];
   loading?: boolean;
   error?: string;
@@ -131,7 +131,7 @@ export interface ProjectLibraryProps extends RootProps, ProjectActions {
 
 /** 项目库：搜索、范围、排序、卡片与列表两种摆法。置顶的总在前面。 */
 export function ProjectLibrary({
-  projects, loading, error, onRetry, onCreate, currentId, view, defaultView = "grid", onViewChange, sort, defaultSort = "recent", onSortChange, actions, className, id, ...handlers
+  projects, loading, error, onRetry, onCreate, currentId, view, defaultView = "grid", onViewChange, sort, defaultSort = "recent", onSortChange, actions, className, style, ref, ...handlers
 }: ProjectLibraryProps) {
   const { project: w, common } = useContextWords();
   const { locale } = useWords();
@@ -152,7 +152,7 @@ export function ProjectLibrary({
 
   const none = { active: w.empty, pinned: w.emptyPinned, shared: w.emptyShared, archived: w.emptyArchived }[tab];
   return (
-    <section id={id} aria-label={w.library} className={cx("du-context", "du-context-section", className)}>
+    <section style={style} ref={ref} aria-label={w.library} className={cx("du-context", "du-context-section", className)}>
       <header className="du-context-section-head">
         <div className="du-context-grow"><h2>{w.library}</h2><p>{w.libraryHint}</p></div>
         <div className="du-context-actions">{actions}{onCreate && <Button variant="solid" icon="plus" onClick={onCreate}>{w.create}</Button>}</div>
@@ -176,7 +176,7 @@ export function ProjectLibrary({
   );
 }
 
-export interface ProjectHeaderProps extends RootProps, Omit<ProjectActions, "onOpen" | "onEdit"> {
+export interface ProjectHeaderProps extends Omit<ProjectActions, "onOpen" | "onEdit">, RootProps<HTMLElement> {
   project: Project;
   onBack?: () => void;
   /** 就地改名或改目标。 */
@@ -186,14 +186,14 @@ export interface ProjectHeaderProps extends RootProps, Omit<ProjectActions, "onO
 }
 
 /** 项目页的开头。名字和目标点一下就能改，回车保存，Esc 放弃。 */
-export function ProjectHeader({ project, onBack, onChange, onManageAccess, children, className, id, ...actions }: ProjectHeaderProps) {
+export function ProjectHeader({ project, onBack, onChange, onManageAccess, children, className, style, ref, ...actions }: ProjectHeaderProps) {
   const { project: w, common } = useContextWords();
   const [asking, setAsking] = useState(false);
   const task = useTask();
   const canEdit = Boolean(onChange) && project.role !== "viewer";
   const menu = useProjectMenu(project, actions, (action) => void task.run(action), () => setAsking(true));
   return (
-    <header id={id} className={cx("du-context", "du-context-project-header", className)}>
+    <header style={style} ref={ref} className={cx("du-context", "du-context-project-header", className)}>
       {onBack && <Button size="sm" variant="ghost" icon="arrowLeft" onClick={onBack} className="du-context-project-back">{w.back}</Button>}
       <div className="du-context-project-title">
         <ProjectMark project={project} size="lg" />

@@ -1,4 +1,5 @@
 // 各家的账号放在一起管。谁能用、谁要人处理、先用哪个，都在一屏里看清。
+import type { RootProps } from "../../foundation/utils.ts";
 import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import type { ReactNode } from "react";
 import { nextStep, needsPerson, usable, type NextStep } from "../core/state.ts";
@@ -48,7 +49,7 @@ function useAccountActs(report: Reporting<AccountHandlers>, onOpen?: (account: s
   return { menu, question };
 }
 
-export interface AccountListProps extends AccountHandlers {
+export interface AccountListProps extends AccountHandlers, RootProps<HTMLElement> {
   providers: readonly Provider[];
   /** 同一家里的次序就是先后：排在前面的先用。 */
   accounts: readonly Account[];
@@ -60,7 +61,7 @@ export interface AccountListProps extends AccountHandlers {
   description?: ReactNode;
 }
 
-export function AccountList({ providers, accounts, onOpen, children, title, description, ...acts }: AccountListProps) {
+export function AccountList({ providers, accounts, onOpen, children, title, description, className, style, ref, ...acts }: AccountListProps) {
   const words = useAccessWords(), w = words.accounts, report = useReport<AccountHandlers>(acts), { menu, question } = useAccountActs(report, onOpen);
   // 厂家的扩展被移走了，它的账号还在，仍要看得见、删得掉。
   const used: Provider[] = [...new Set([...providers.map((one) => one.id), ...accounts.map((one) => one.provider)])].filter((id) => accounts.some((account) => account.provider === id))
@@ -68,7 +69,7 @@ export function AccountList({ providers, accounts, onOpen, children, title, desc
   const ready = accounts.filter((account) => account.enabled !== false && usable(account.state)).length;
   const waiting = accounts.filter((account) => account.enabled !== false && needsPerson(account.state)).length;
   return (
-    <Panel title={title ?? w.title} description={description ?? (accounts.length ? w.summary(accounts.length, ready, waiting) : undefined)}
+    <Panel className={className} style={style} ref={ref} title={title ?? w.title} description={description ?? (accounts.length ? w.summary(accounts.length, ready, waiting) : undefined)}
       actions={accounts.length > 0 && report.takes("onAdd") && <Button size="sm" icon="plus" busy={report.busy("add")} onClick={() => report.send("onAdd", [], "add")}>{w.add}</Button>}>
       <Trouble of={report} at="add" />
       {accounts.length === 0 && <Empty art="plug" title={w.empty} description={w.emptyDetail} actions={report.takes("onAdd") && <Button variant="solid" icon="plus" busy={report.busy("add")} onClick={() => report.send("onAdd", [], "add")}>{w.addFirst}</Button>} />}
@@ -127,7 +128,7 @@ function AccountNote({ account }: { account: Account }) {
   );
 }
 
-export interface AccountDetailProps extends AccountHandlers {
+export interface AccountDetailProps extends AccountHandlers, RootProps<HTMLElement> {
   provider: Provider;
   account: Account;
   /** 用量、可用范围、凭据之类，放在资料下面。 */
@@ -135,11 +136,11 @@ export interface AccountDetailProps extends AccountHandlers {
 }
 
 /** 单个账号的全部：处境、资料、能做的事。 */
-export function AccountDetail({ provider, account, children, ...acts }: AccountDetailProps) {
+export function AccountDetail({ provider, account, children, className, style, ref, ...acts }: AccountDetailProps) {
   const words = useAccessWords(), w = words.accounts, report = useReport<AccountHandlers>(acts), { menu, question } = useAccountActs(report);
   const { id } = account, state = shownState(account), step = nextStep(state), act = step && actOf(step), entries = menu(account, 0, 1);
   return (
-    <Panel aria-label={account.name}>
+    <Panel className={className} style={style} ref={ref} aria-label={account.name}>
       <div className="du-identity-hero">
         <Emblem name={provider.name} icon={provider.icon} hue={provider.hue} size="xl" />
         <div>

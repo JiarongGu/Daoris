@@ -1,3 +1,4 @@
+import type { RootProps } from "../foundation/utils.ts";
 import { Badge } from "../foundation/status.tsx";
 import { useMemo, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Icon, kindIcons } from "./core/icons.tsx";
@@ -17,7 +18,7 @@ import "./styles/base.css";
 import { Empty } from "../foundation/empty.tsx";
 import "./styles/asset.css";
 
-export interface AssetCardProps {
+export interface AssetCardProps extends RootProps {
   asset: MediaAsset;
   /** tile：缩略图在上，用于网格；row：一行，用于列表和附件。 */
   layout?: "tile" | "row";
@@ -25,8 +26,6 @@ export interface AssetCardProps {
   onOpen?: (asset: MediaAsset) => void;
   onRetry?: (asset: MediaAsset) => void;
   onRemove?: (asset: MediaAsset) => void;
-  className?: string;
-  style?: CSSProperties;
 }
 
 /** 名字太长时截中间，扩展名始终看得见。 */
@@ -79,7 +78,7 @@ function Thumb({ asset, small }: { asset: MediaAsset; small: boolean }) {
 }
 
 /** 一份素材的卡片。传输中、失败和丢失都有样子，也都有出路。 */
-export function AssetCard({ asset, layout = "tile", selected, onOpen, onRetry, onRemove, className, style }: AssetCardProps) {
+export function AssetCard({ asset, layout = "tile", selected, onOpen, onRetry, onRemove, className, style, ref }: AssetCardProps) {
   const words = useMediaWords();
   const summary = useSummary(asset);
   const { status = "ready", progress = 0 } = asset;
@@ -100,7 +99,7 @@ export function AssetCard({ asset, layout = "tile", selected, onOpen, onRetry, o
     }
   };
   return (
-    <div className={cx("du-media-asset", className)} style={style} data-layout={layout} data-bad={bad ? "" : undefined} data-selected={selected ? "" : undefined} onKeyDown={keys}>
+    <div ref={ref} className={cx("du-media-asset", className)} style={style} data-layout={layout} data-bad={bad ? "" : undefined} data-selected={selected ? "" : undefined} onKeyDown={keys}>
       {onOpen && !bad
         ? <button type="button" className="du-media-asset-main" aria-pressed={selected} disabled={status === "loading"} onClick={() => onOpen(asset)}>{face}</button>
         : <div className="du-media-asset-main">{face}</div>}

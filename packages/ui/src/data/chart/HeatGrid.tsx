@@ -1,6 +1,6 @@
 import { use, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { startOfDay } from "../../foundation/format.ts";
-import { cx } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import { addDays, dayKey, formatDate, formatNumber } from "../core/format.ts";
 import { shade } from "../core/palette.ts";
 import { Say } from "../core/controls.tsx";
@@ -11,7 +11,7 @@ import "../styles/chart.css";
 
 export type HeatValue = number | null | "none";
 
-export interface HeatGridProps {
+export interface HeatGridProps extends Pick<RootProps, "className" | "style"> {
   label: string;
   rows: readonly string[];
   columns: readonly string[];
@@ -31,11 +31,10 @@ export interface HeatGridProps {
   onCellOpen?: (row: number, column: number) => void;
   selected?: { row: number; column: number } | null;
   scale?: boolean;
-  className?: string;
 }
 
 /** 两个维度交叉的深浅，比如星期与钟点。方向键逐格走，读出每格的值。 */
-export function HeatGrid({ label, rows, columns, value, format, name, levels = 5, max, color, cell = 34, columnLabel, onCellOpen, selected, scale = true, className }: HeatGridProps) {
+export function HeatGrid({ label, rows, columns, value, format, name, levels = 5, max, color, cell = 34, columnLabel, onCellOpen, selected, scale = true, className, style }: HeatGridProps) {
   const w = useDataWords();
   const view = use(ChartViewContext);
   const grid = useRef<HTMLDivElement>(null);
@@ -51,7 +50,7 @@ export function HeatGrid({ label, rows, columns, value, format, name, levels = 5
   const nameOf = (row: number, column: number) => name?.(row, column) ?? `${rows[row]} ${columns[column]}`;
   const levelOf = (amount: number) => amount <= 0 || most <= 0 ? 0 : Math.min(levels, Math.ceil((amount / most) * levels));
   const paint = (level: number) => level === 0 ? "var(--du-muted)" : shade((level - 0.5) / levels, color);
-  if (view === "table") return <ChartTable label={label} data={{ head: ["", ...columns], rows: rows.map((row, at) => [row, ...columns.map((_, column) => say(value(at, column)))]) }} />;
+  if (view === "table") return <ChartTable style={style} label={label} data={{ head: ["", ...columns], rows: rows.map((row, at) => [row, ...columns.map((_, column) => say(value(at, column)))]) }} />;
 
   const focus = (row: number, column: number, announce = false) => {
     const node = grid.current?.querySelector<HTMLElement>(`[data-at="${row}-${column}"]`);
@@ -75,7 +74,7 @@ export function HeatGrid({ label, rows, columns, value, format, name, levels = 5
     if (value(row, column) !== undefined) focus(row, column, true);
   };
   const each = Math.max(1, Math.ceil(columns.length / 12));
-  return <figure className={cx("du-data-heat", className)}>
+  return <figure style={style} className={cx("du-data-heat", className)}>
     <div ref={grid} className="du-data-heat-grid" role="group" aria-roledescription={w.chart} aria-label={label} tabIndex={0} data-pressable={onCellOpen ? "" : undefined} onKeyDown={keyed} onBlur={() => setActive(null)} onPointerLeave={() => setActive(null)}
       style={{ gridTemplateColumns: `auto repeat(${columns.length}, minmax(0, ${cell}px))` }}
       onPointerOver={(event) => { const at = (event.target as HTMLElement).dataset.at?.split("-").map(Number); if (at) focus(at[0]!, at[1]!); }}
@@ -95,7 +94,7 @@ export function HeatGrid({ label, rows, columns, value, format, name, levels = 5
   </figure>;
 }
 
-export interface CalendarHeatProps extends Pick<HeatGridProps, "label" | "format" | "color" | "levels" | "cell" | "className"> {
+export interface CalendarHeatProps extends Pick<HeatGridProps, "label" | "format" | "color" | "levels" | "cell" | "className">, Pick<RootProps, "style"> {
   /** 键是 2026-12-22 这样的日子，按它自己的写法认，不换时区。没有的日子是“没有记录”，null 是那天有事却没有报告，0 是真的零。 */
   values: ReadonlyMap<string, number | null>;
   /** 到哪一天为止，默认今天。 */
@@ -107,7 +106,7 @@ export interface CalendarHeatProps extends Pick<HeatGridProps, "label" | "format
 }
 
 /** 每天一格的活动日历，一列一周，周一在上。 */
-export function CalendarHeat({ values, until = Date.now(), weeks: most = 26, cell = 16, selected, onDayOpen, ...rest }: CalendarHeatProps) {
+export function CalendarHeat({ values, until = Date.now(), weeks: most = 26, cell = 16, selected, onDayOpen, style, ...rest }: CalendarHeatProps) {
   const w = useDataWords();
   const [width, ref] = useChartWidth();
   // 格子窄过 9px 就按不准了。
@@ -123,7 +122,7 @@ export function CalendarHeat({ values, until = Date.now(), weeks: most = 26, cel
   const names = Array.from({ length: 7 }, (_, index) => new Intl.DateTimeFormat(w.locale, { weekday: "short" }).format(at(index, 0)));
   const start = dayKey(first), hidden = [...values.keys()].filter((day) => day < start).length;
   const chosen = selected ? days.findIndex((day) => dayKey(day) === selected) : -1;
-  return <div ref={ref} className="du-data-calendar-room"><HeatGrid {...rest} rows={names} columns={Array.from({ length: weeks }, (_, index) => dayKey(at(0, index)))} cell={cell} className={cx("du-data-calendar", rest.className)}
+  return <div style={style} ref={ref} className="du-data-calendar-room"><HeatGrid {...rest} rows={names} columns={Array.from({ length: weeks }, (_, index) => dayKey(at(0, index)))} cell={cell} className={cx("du-data-calendar", rest.className)}
     value={(row, column) => at(row, column) > last ? undefined : values.has(dayKey(at(row, column))) ? values.get(dayKey(at(row, column)))! : "none"} selected={chosen < 0 ? null : { row: chosen % 7, column: Math.floor(chosen / 7) }} name={(row, column) => formatDate(at(row, column), "weekday", w.locale)}
     columnLabel={(column) => monthStart(column) ? new Intl.DateTimeFormat(w.locale, { month: "short" }).format(at(0, column)) : null}
     onCellOpen={onDayOpen && ((row, column) => onDayOpen(dayKey(at(row, column))))} />{hidden > 0 && <p className="du-data-calendar-note">{w.earlierDays(hidden)}</p>}</div>;

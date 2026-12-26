@@ -4,7 +4,7 @@ import { Icon, type IconName } from "../../foundation/icon.tsx";
 import { Spinner } from "../../foundation/spinner.tsx";
 import { Button, IconButton, CopyButton } from "../../foundation/button.tsx";
 import { Duration } from "../../foundation/time.tsx";
-import { cx } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import { CodeText } from "../code/CodeBlock.tsx";
 import type { FilePlace } from "../core/paths.ts";
 import { TerminalBuffer } from "../core/terminal.ts";
@@ -31,7 +31,7 @@ export interface CommandRun {
   output?: string | TerminalBuffer;
 }
 
-export interface CommandCardProps {
+export interface CommandCardProps extends RootProps<HTMLElement> {
   run: CommandRun;
   size?: DeveloperSize;
   /** 展开时最多显示几行，再长就滚，默认 14。 */
@@ -47,13 +47,12 @@ export interface CommandCardProps {
   /** 给了就能把输出放到大面板里看。 */
   onExpand?: (run: CommandRun) => void;
   actions?: ReactNode;
-  className?: string;
 }
 
 const ICONS: Partial<Record<CommandState, IconName>> = { queued: "clock", done: "success", failed: "failure", stopped: "stop", timeout: "clock", refused: "ban" };
 
 export function CommandCard({
-  run, size = "sm", fit = 14, open: held, defaultOpen, onOpenChange, onStop, onRerun, onOpenFile, onOpenLink, onExpand, actions, className,
+  run, size = "sm", fit = 14, open: held, defaultOpen, onOpenChange, onStop, onRerun, onOpenFile, onOpenLink, onExpand, actions, className, style, ref,
 }: CommandCardProps) {
   const words = useWords();
   const { state, command, output } = run;
@@ -65,7 +64,7 @@ export function CommandCard({
   const going = state === "running";
   const lines = command.split("\n").length;
   return (
-    <article className={cx("du-developer-command", className)} data-state={state} data-open={open || undefined} aria-label={words.commandOf(command)}>
+    <article style={style} ref={ref} className={cx("du-developer-command", className)} data-state={state} data-open={open || undefined} aria-label={words.commandOf(command)}>
       <header>
         <button type="button" className="du-developer-command-head" aria-expanded={open} onClick={() => setOpen(!open)}>
           <span className="du-developer-command-state">{going ? <Spinner size="md" /> : <Icon name={ICONS[state] ?? "terminal"} size="md" />}</span>

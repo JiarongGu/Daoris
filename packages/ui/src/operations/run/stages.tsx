@@ -1,4 +1,6 @@
 // 这件事分几段走到哪里，以及能退回去的地方。
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useState } from "react";
 import { useWords } from "../settings.tsx";
 import type { Checkpoint, Handled, RewindScope, Stage } from "../types.ts";
@@ -8,7 +10,7 @@ import { Button, DialogClose, Dialog, Icon, IconButton, ParticipantMark, RadioGr
 import "../base.css";
 import "./run.css";
 
-export interface StageTrackProps {
+export interface StageTrackProps extends RootProps {
   stages: readonly Stage[];
   label?: string;
   /** 正在看的那一段。 */
@@ -17,10 +19,10 @@ export interface StageTrackProps {
 }
 
 /** 横着排开，窄了自动竖过来。 */
-export function StageTrack({ stages, label, current, onOpen }: StageTrackProps) {
+export function StageTrack({ stages, label, current, onOpen, className, style, ref }: StageTrackProps) {
   const words = useWords();
   return (
-    <div className="du-operations du-operations-stages-box">
+    <div style={style} ref={ref} className={cx("du-operations du-operations-stages-box", className)}>
       <ol className="du-operations-stages" aria-label={label ?? words.stages}>
         {stages.map((stage, at) => {
           const body = (
@@ -45,7 +47,7 @@ export function StageTrack({ stages, label, current, onOpen }: StageTrackProps) 
   );
 }
 
-export interface CheckpointListProps {
+export interface CheckpointListProps extends RootProps<HTMLElement> {
   checkpoints: readonly Checkpoint[];
   /** 现在停在哪一个之后。 */
   current?: string;
@@ -56,12 +58,12 @@ export interface CheckpointListProps {
 }
 
 /** 走过的每一步都能退回去。退之前说清楚哪些会变、哪些不会。 */
-export function CheckpointList({ checkpoints, current, onRewind, onCompare, onKeep }: CheckpointListProps) {
+export function CheckpointList({ checkpoints, current, onRewind, onCompare, onKeep, className, style, ref }: CheckpointListProps) {
   const words = useWords(), w = words.rewind, act = useAct();
   const [asked, setAsked] = useState<Checkpoint>(), [open, setOpen] = useState(false), [scope, setScope] = useState<RewindScope>("both");
   const ask = (point: Checkpoint) => { act.clear(); setScope("both"); setAsked(point); setOpen(true); };
   return (
-    <Card title={w.title} description={w.note} icon="history" flush>
+    <Card className={className} style={style} ref={ref} title={w.title} description={w.note} icon="history" flush>
       {!checkpoints.length ? <Empty art={<Icon name="history" size="xl" />} title={w.none} description={w.noneDetail} /> : (
         <ol className="du-operations-points">
           {checkpoints.map((point) => (

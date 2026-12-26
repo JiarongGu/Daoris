@@ -1,4 +1,5 @@
 // 第一次打开。先让人看见能做什么，要的东西一样一样来，随时能先跳过，回来时还在原处。
+import type { RootProps } from "../../foundation/utils.ts";
 import { useId, type ReactNode } from "react";
 import type { IconSource } from "../core/types.ts";
 import { useAccessWords } from "../settings.tsx";
@@ -17,7 +18,7 @@ export interface StartChoice {
   unavailable?: string;
 }
 
-export interface StartPageProps {
+export interface StartPageProps extends RootProps<HTMLElement> {
   title: ReactNode;
   description?: ReactNode;
   art?: ReactNode;
@@ -28,10 +29,10 @@ export interface StartPageProps {
 }
 
 /** 欢迎页。 */
-export function StartPage({ title, description, art, choices, onSelect, footer }: StartPageProps) {
+export function StartPage({ title, description, art, choices, onSelect, footer, className, style, ref }: StartPageProps) {
   const report = useReport({ onSelect });
   return (
-    <section className="du-identity du-identity-welcome">
+    <section style={style} ref={ref} className={cx("du-identity du-identity-welcome", className)}>
       {art}
       <h2>{title}</h2>
       {description && <p>{description}</p>}
@@ -59,7 +60,7 @@ export interface SetupStep {
   state?: "done" | "current" | "failed" | "next";
 }
 
-export interface SetupFlowProps {
+export interface SetupFlowProps extends RootProps<HTMLElement> {
   steps: readonly SetupStep[];
   current: string;
   onStepChange: (step: string) => unknown;
@@ -70,18 +71,17 @@ export interface SetupFlowProps {
   onLeave?: () => unknown;
   title?: string;
   finishLabel?: string;
-  className?: string;
 }
 
 /** 一步一步的向导。走到哪由宿主记着，关掉再开还在那一步。 */
-export function SetupFlow({ steps, current, onStepChange, onSkip, onFinish, onLeave, title, finishLabel, className }: SetupFlowProps) {
+export function SetupFlow({ steps, current, onStepChange, onSkip, onFinish, onLeave, title, finishLabel, className, style, ref }: SetupFlowProps) {
   const w = useAccessWords().start, report = useReport({ onStepChange, onSkip, onFinish, onLeave }), at = Math.max(0, steps.findIndex((step) => step.id === current)), step = steps[at], id = useId();
   const box = usePhase(current, step && w.stepOf(at + 1, steps.length, step.title));
   if (!step) return null;
   const last = at === steps.length - 1, go = (to: number) => report.send("onStepChange", [steps[to]!.id], "go"), busy = report.busy("go");
   const forward = (skip: boolean) => { if (skip) report.send("onSkip", [step.id], "go"); else if (last) report.send("onFinish", [], "go"); else go(at + 1); };
   return (
-    <section className={cx("du-identity du-identity-flow", className)} aria-label={title ?? w.title}>
+    <section style={style} ref={ref} className={cx("du-identity du-identity-flow", className)} aria-label={title ?? w.title}>
       <div>
         <aside><Steps label={title ?? w.title} orientation="vertical" size="sm" current={current} onSelect={(to: string) => go(steps.findIndex((one) => one.id === to))} items={steps.map((one) => ({ id: one.id, label: one.title, state: one.state, optional: one.optional ? w.optional : undefined }))} /></aside>
         <div {...box} className="du-identity-flow-page" role="group" aria-labelledby={id}>
@@ -112,7 +112,7 @@ export interface ChecklistItem {
   blocked?: string;
 }
 
-export interface SetupChecklistProps {
+export interface SetupChecklistProps extends RootProps {
   items: readonly ChecklistItem[];
   onSelect: (item: string) => unknown;
   /** 整块收走。不给就不出现。 */
@@ -122,11 +122,11 @@ export interface SetupChecklistProps {
 }
 
 /** 开始用了之后还差的几件事。做一件少一件，不想要可以整块收走。必做的都做完就自己写“好了”。 */
-export function SetupChecklist({ items, onSelect, onDismiss, title, defaultOpen = true }: SetupChecklistProps) {
+export function SetupChecklist({ items, onSelect, onDismiss, title, defaultOpen = true, className, style, ref }: SetupChecklistProps) {
   const words = useAccessWords(), w = words.start, report = useReport({ onSelect, onDismiss }), done = items.filter((item) => item.done).length, first = items.find((item) => !item.done && !item.blocked);
   const ready = items.every((item) => item.done || item.optional);
   return (
-    <div className="du-identity du-identity-todo">
+    <div style={style} ref={ref} className={cx("du-identity du-identity-todo", className)}>
       <Disclosure variant="boxed" defaultOpen={defaultOpen} title={title ?? w.todo} description={ready ? w.ready : first && w.nextUp(first.title)}
         end={<ProgressRing value={done} max={items.length} label={w.progressLabel} valueText={w.doneOf(done, items.length)} size={22} tone={done === items.length ? "success" : "accent"} />}>
         <ul className="du-identity-todo-list">

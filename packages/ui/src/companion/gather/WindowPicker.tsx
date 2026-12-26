@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   Badge, Button, cx, Empty, ErrorState, fold, IconButton, Icon, InlineMessage, isComposing, neighbour, Picture, pinyinInitials, SearchField, Segmented, Skeleton, Switch, useActing, useControlled,
@@ -15,7 +16,7 @@ export interface WindowShare {
   follow: boolean;
 }
 
-export interface WindowPickerProps {
+export interface WindowPickerProps extends RootProps<HTMLElement> {
   targets: readonly CaptureTarget[];
   /** permission 是系统还没有许可看屏幕。 */
   state?: "ready" | "loading" | "failed" | "permission";
@@ -35,7 +36,6 @@ export interface WindowPickerProps {
   onGrant?: () => Handled;
   /** 底栏左边多出来的内容。 */
   end?: ReactNode;
-  className?: string;
 }
 
 const none: readonly string[] = [];
@@ -54,7 +54,7 @@ function sharedScopes(targets: readonly CaptureTarget[]): readonly CaptureScope[
 /** 从打开着的窗口里挑要看的，再定取多大范围、要不要跟着更新。 */
 export function WindowPicker({
   targets, state = "ready", error, multiple, value, defaultValue = none, onChange, scope, onScopeChange, followable, defaultFollow = false,
-  onShare, onCancel, onRefresh, onGrant, end, className,
+  onShare, onCancel, onRefresh, onGrant, end, className, style, ref,
 }: WindowPickerProps) {
   const words = useCompanionWords();
   const acting = useActing(words.failed);
@@ -136,7 +136,7 @@ export function WindowPicker({
   }
   const ready = state === "ready" || (state === "loading" && targets.length > 0);
   return (
-    <section aria-label={words.windows.list} className={cx("du-companion-windows", className)}>
+    <section style={style} ref={ref} aria-label={words.windows.list} className={cx("du-companion-windows", className)}>
       {ready && (
         <div className="du-companion-windows-head">
           <SearchField size="sm" value={query} onChange={setQuery} label={words.windows.search} />

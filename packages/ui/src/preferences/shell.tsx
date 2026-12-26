@@ -3,7 +3,7 @@ import { useId, type ComponentPropsWithRef, type ReactNode } from "react";
 import { useRoving } from "../foundation/hooks.ts";
 import { renderIcon, type IconSource } from "../foundation/icon.tsx";
 import { Counter } from "../foundation/status.tsx";
-import { cx } from "../foundation/utils.ts";
+import { cx, type RootProps } from "../foundation/utils.ts";
 import "./shell.css";
 
 export interface SettingsPage {
@@ -20,7 +20,7 @@ export interface SettingsPage {
   waitingLabel?: string;
 }
 
-export interface SettingsShellProps {
+export interface SettingsShellProps extends RootProps {
   title: string;
   /** 回到打开设置之前的地方。label 写清回到哪里，它一直在最上面，窄窗里往下读时也看得到。 */
   back?: { label: string; onBack: () => void; /** 也能回去的那个键，写法同 aria-keyshortcuts。 */ keys?: string };
@@ -37,7 +37,6 @@ export interface SettingsShellProps {
   width?: "reading" | "full";
   /** 写到内容那一块上的属性，例如宿主用来定位的记号。 */
   panel?: ComponentPropsWithRef<"div"> & { [data: `data-${string}`]: string | undefined };
-  className?: string;
   children: ReactNode;
 }
 
@@ -45,11 +44,11 @@ export interface SettingsShellProps {
  * 设置的外壳。宽的时候页签在左侧，窄了在顶上按空间折行，两种都用方向键、Home、End 走。
  * 切到哪一页、每页里有什么都由调用方决定，它不保存任何东西。
  */
-export function SettingsShell({ title, back, pages, page, onPageChange, id, actions, notice, width = "reading", panel, className, children }: SettingsShellProps) {
+export function SettingsShell({ title, back, pages, page, onPageChange, id, actions, notice, width = "reading", panel, className, children, style, ref }: SettingsShellProps) {
   const auto = useId(), own = id ?? auto;
   const move = useRoving({ selector: "[role=tab]", orientation: "both", onMove: tab => onPageChange(tab.dataset.page!) });
   const shown = pages.find(item => item.id === page) ?? pages[0];
-  return <div className={cx("du-preferences-shell", className)} data-width={width}>
+  return <div style={style} ref={ref} className={cx("du-preferences-shell", className)} data-width={width}>
     <div className="du-preferences-shell-frame">
       <div className="du-preferences-rail">
         <div className="du-preferences-top">

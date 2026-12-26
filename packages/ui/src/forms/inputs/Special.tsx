@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { useEffect, useRef, useState } from "react";
 import type { Ref } from "react";
 import { Shortcut } from "../../foundation/shortcut.tsx";
@@ -16,7 +17,7 @@ import "../styles/base.css";
 import "../styles/field.css";
 import "../styles/special.css";
 
-export interface PinFieldProps extends ControlProps {
+export interface PinFieldProps extends ControlProps, Pick<RootProps, "className" | "style"> {
   length?: number;
   value?: string;
   defaultValue?: string;
@@ -29,7 +30,6 @@ export interface PinFieldProps extends ControlProps {
   /** 每几位隔开一点 */
   group?: number;
   autoFocus?: boolean;
-  className?: string;
   ref?: Ref<HTMLInputElement>;
 }
 
@@ -40,7 +40,7 @@ export function PinField(props: PinFieldProps) {
   const [now, set] = useControlled(value, defaultValue, onValueChange);
   const [caret, setCaret] = useState<number | null>(null);
   return (
-    <div className={cx("du-forms-pin", className)} data-size={control.size} data-tone={control.tone} aria-disabled={control.disabled || undefined}>
+    <div style={props.style} className={cx("du-forms-pin", className)} data-size={control.size} data-tone={control.tone} aria-disabled={control.disabled || undefined}>
       <input
         {...control.native}
         ref={ref}
@@ -96,18 +96,17 @@ export function readShortcut(event: { key: string; code: string; ctrlKey: boolea
   return [...parts, key].join("+");
 }
 
-export interface ShortcutFieldProps extends ControlProps {
+export interface ShortcutFieldProps extends ControlProps, RootProps {
   /** 例如 "Mod+Shift+K"；空字符串表示没有设置 */
   value?: string;
   defaultValue?: string;
   onChange?: ValueChange<string>;
   /** 冲突检查：返回说明就不采用，继续等下一个组合 */
   check?: (combination: string) => string | null | undefined;
-  className?: string;
 }
 
 /** 录快捷键：点一下，按组合键。Esc 放弃，退格清空。 */
-export function ShortcutField({ value, defaultValue = "", onChange: onValueChange, check, className, ...rest }: ShortcutFieldProps) {
+export function ShortcutField({ value, defaultValue = "", onChange: onValueChange, check, className, style, ref, ...rest }: ShortcutFieldProps) {
   const words = useWords();
   const control = useControl(rest);
   const [now, set] = useControlled(value, defaultValue, onValueChange);
@@ -141,7 +140,7 @@ export function ShortcutField({ value, defaultValue = "", onChange: onValueChang
   }, [recording, listen]);
 
   return (
-    <div className={cx("du-forms-shortcut", className)}>
+    <div style={style} ref={ref} className={cx("du-forms-shortcut", className)}>
       <div className={cx("du-foundation-field du-forms-frame", recording && "is-active", control.disabled && "is-disabled")} data-size={control.size} data-tone={problem ? "danger" : control.tone}>
         <button
           {...control.native}
@@ -202,7 +201,7 @@ export function readColor(text: string): string | null {
   return parts ? `#${parts.slice(1, 4).map((part) => clamp(Number(part), 0, 255).toString(16).padStart(2, "0")).join("")}` : null;
 }
 
-export interface ColorFieldProps extends ControlProps {
+export interface ColorFieldProps extends ControlProps, RootProps {
   /** #rrggbb；空字符串表示没有选 */
   value?: string;
   defaultValue?: string;
@@ -212,10 +211,9 @@ export interface ColorFieldProps extends ControlProps {
   swatches?: readonly { value: string; label: string }[];
   /** 只能从常用色里选 */
   swatchesOnly?: boolean;
-  className?: string;
 }
 
-export function ColorField({ value, defaultValue = "", onChange: onValueChange, onCommit, swatches = [], swatchesOnly, className, ...rest }: ColorFieldProps) {
+export function ColorField({ value, defaultValue = "", onChange: onValueChange, onCommit, swatches = [], swatchesOnly, className, style, ref, ...rest }: ColorFieldProps) {
   const words = useWords();
   const control = useControl(rest);
   const [now, set] = useControlled(value, defaultValue, onValueChange);
@@ -244,7 +242,7 @@ export function ColorField({ value, defaultValue = "", onChange: onValueChange, 
   const label = swatches.find((swatch) => readColor(swatch.value) === known)?.label ?? now;
 
   return (
-    <div className={cx("du-forms-color", className)}>
+    <div style={style} ref={ref} className={cx("du-forms-color", className)}>
       <button
         {...control.native}
         ref={anchor}

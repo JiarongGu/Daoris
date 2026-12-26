@@ -1,4 +1,5 @@
 // 在哪里干活：这台电脑的文件夹、单独的一份副本、容器、别的机器、云端。
+import type { RootProps } from "../../foundation/utils.ts";
 import { RadioGroup } from "../../forms/choice/Choice.tsx";
 import { useMemo, useState, type ReactNode } from "react";
 import { useWords } from "../settings.tsx";
@@ -14,16 +15,16 @@ export const placeIcon: Record<PlaceData["kind"], IconName> = { folder: "folder"
 const placeTone: Record<NonNullable<PlaceData["state"]>, Tone> = { ready: "success", asleep: "neutral", starting: "info", busy: "warning", offline: "neutral", failed: "danger" };
 
 /** 一行小字里说清楚在哪里。 */
-export function PlaceChip({ place, onOpen }: { place: PlaceData; onOpen?: (place: string) => void }) {
+export function PlaceChip({ place, onOpen, className, style }: { place: PlaceData; onOpen?: (place: string) => void } & Pick<RootProps, "className" | "style">) {
   const words = useWords();
   const body = <><Icon name={placeIcon[place.kind]} size="sm" /><span>{place.name}</span>{place.state && place.state !== "ready" && <small>{words.place.states[place.state]}</small>}</>;
   const title = [words.place.kinds[place.kind], place.description].filter(Boolean).join(" · ");
   return onOpen
-    ? <button type="button" className="du-operations du-operations-place" title={title} onClick={() => onOpen(place.id)}>{body}</button>
-    : <span className="du-operations du-operations-place" title={title}>{body}</span>;
+    ? <button style={style} type="button" className={cx("du-operations du-operations-place", className)} title={title} onClick={() => onOpen(place.id)}>{body}</button>
+    : <span style={style} className={cx("du-operations du-operations-place", className)} title={title}>{body}</span>;
 }
 
-export interface PlaceListProps {
+export interface PlaceListProps extends RootProps {
   places: readonly PlaceData[];
   value?: string;
   onChange: (place: string) => void;
@@ -33,12 +34,12 @@ export interface PlaceListProps {
 }
 
 /** 逐个列出来选。选不了的也留在原处，写明为什么。 */
-export function PlaceList({ places, value, onChange, label, disabled }: PlaceListProps) {
+export function PlaceList({ places, value, onChange, label, disabled, className, style, ref }: PlaceListProps) {
   const words = useWords(), [query, setQuery] = useState("");
   const terms = query.trim().toLowerCase();
   const shown = useMemo(() => places.filter((place) => !terms || [place.name, place.description, words.place.kinds[place.kind], ...(place.facts ?? [])].join(" ").toLowerCase().includes(terms)), [places, terms, words]);
   return (
-    <div className="du-operations du-operations-stack" style={{ gap: "var(--du-space-2)" }}>
+    <div ref={ref} className={cx("du-operations du-operations-stack", className)} style={{ gap: "var(--du-space-2)", ...style }}>
       {places.length > 6 && <SearchField size="sm" label={words.place.find} value={query} onChange={setQuery} />}
       <RadioGroup layout="cards" size="sm" columns={1} aria-label={label ?? words.place.choose} value={value ?? null} disabled={disabled} onChange={onChange} options={shown.map((place) => ({
         value: place.id, icon: placeIcon[place.kind], disabledReason: place.blocked, note: place.recommended ? words.recommended : undefined,
@@ -71,7 +72,7 @@ export function PlacePicker({ places, value, onChange, label, disabled, footer }
   );
 }
 
-export interface SetupProgressProps {
+export interface SetupProgressProps extends RootProps<HTMLElement> {
   steps: readonly SetupStep[];
   title?: string;
   /** 从第一个没成的步骤接着来。 */
@@ -82,13 +83,13 @@ export interface SetupProgressProps {
 }
 
 /** 准备环境的过程。正在做的和没成的自己展开输出，做完的收起。 */
-export function SetupProgress({ steps, title, onRetry, onSkip, onCancel }: SetupProgressProps) {
+export function SetupProgress({ steps, title, onRetry, onSkip, onCancel, className, style, ref }: SetupProgressProps) {
   const words = useWords(), w = words.setup, act = useAct();
   const [flipped, setFlipped] = useState<Record<string, boolean>>({});
   const failed = steps.find((step) => step.state === "failed"), running = steps.some((step) => step.state === "running"), done = steps.filter((step) => step.state === "done" || step.state === "skipped").length;
   const all = done === steps.length;
   return (
-    <Card title={title ?? w.title} icon={failed ? "alert" : all ? "success" : "sliders"} tone={failed ? "danger" : "neutral"} description={failed ? w.stuck(failed.title) : all ? w.ready : words.of(done, steps.length)}
+    <Card className={className} style={style} ref={ref} title={title ?? w.title} icon={failed ? "alert" : all ? "success" : "sliders"} tone={failed ? "danger" : "neutral"} description={failed ? w.stuck(failed.title) : all ? w.ready : words.of(done, steps.length)}
       actions={running && onCancel && <Button size="sm" variant="ghost" busy={act.busy === "cancel"} onClick={() => act.run("cancel", onCancel)}>{words.cancel}</Button>}>
       <ol className="du-operations-steps">
         {steps.map((step) => {

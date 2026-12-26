@@ -3,7 +3,7 @@ import { SearchField } from "../../forms/inputs/Text.tsx";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "../../foundation/icon.tsx";
 import { Button } from "../../foundation/button.tsx";
-import { cx } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import type { FileChange } from "../core/diff.ts";
 import { clamp } from "../core/text.ts";
 import { changeTree, type ChangeNode } from "../core/tree.ts";
@@ -14,7 +14,7 @@ import { Segments } from "../../foundation/segments.tsx";
 import { Empty } from "../../foundation/empty.tsx";
 import "../styles/review.css";
 
-export interface ChangeTreeProps {
+export interface ChangeTreeProps extends RootProps {
   files: readonly FileChange[];
   current?: string;
   onSelect: (file: FileChange) => void;
@@ -27,13 +27,12 @@ export interface ChangeTreeProps {
   /** 上面带筛选框，默认带。 */
   filterable?: boolean;
   label?: string;
-  className?: string;
 }
 
 const NONE: ReadonlySet<string> = new Set();
 
 export function ChangeTree({
-  files, current, onSelect, viewed = NONE, onViewedChange, comments, layout: givenLayout, onLayoutChange, filterable = true, label, className,
+  files, current, onSelect, viewed = NONE, onViewedChange, comments, layout: givenLayout, onLayoutChange, filterable = true, label, className, style, ref,
 }: ChangeTreeProps) {
   const words = useWords();
   const id = useId();
@@ -93,7 +92,7 @@ export function ChangeTree({
   };
 
   return (
-    <div className={cx("du-developer-changes", className)}>
+    <div style={style} ref={ref} className={cx("du-developer-changes", className)}>
       {filterable && (
         <div className="du-developer-changes-bar">
           <SearchField size="sm" label={words.filterFiles} value={text} onChange={setText}

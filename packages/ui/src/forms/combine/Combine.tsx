@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { useEffect, useRef, useState } from "react";
 import type { ClipboardEvent, ReactNode } from "react";
 import { Button, IconButton, TextButton } from "../../foundation/button.tsx";
@@ -17,16 +18,15 @@ import { Segmented } from "../choice/Choice.tsx";
 import "../styles/base.css";
 import "../styles/combine.css";
 
-export interface InputGroupProps extends ControlProps {
-  className?: string;
+export interface InputGroupProps extends ControlProps, RootProps {
   children: ReactNode;
 }
 
 /** 把几个控件并成一个：协议 + 域名、数量 + 单位、输入 + 按钮。边线只画一圈，焦点落在哪一格就亮哪一格。 */
-export function InputGroup({ className, children, ...rest }: InputGroupProps) {
+export function InputGroup({ className, children, style, ref, ...rest }: InputGroupProps) {
   const control = useControl(rest);
   return (
-    <div {...control.region} role="group" data-size={control.size} data-tone={control.tone} className={cx("du-forms-joined", className)}>
+    <div style={style} ref={ref} {...control.region} role="group" data-size={control.size} data-tone={control.tone} className={cx("du-forms-joined", className)}>
       <FieldInside>{children}</FieldInside>
     </div>
   );
@@ -50,7 +50,7 @@ function useUndo<T>(restore: (item: T, at: number) => void) {
   };
 }
 
-export interface ListEditorProps<T> extends ControlProps {
+export interface ListEditorProps<T> extends ControlProps, RootProps {
   value: readonly T[];
   onChange: ValueChange<T[]>;
   /** 新的一项长什么样 */
@@ -65,7 +65,6 @@ export interface ListEditorProps<T> extends ControlProps {
   sortable?: boolean;
   addLabel?: string;
   empty?: ReactNode;
-  className?: string;
 }
 
 /** 可增减、可排序的一串。移除之后能撤销，新加的一项自动得到焦点。 */
@@ -98,7 +97,7 @@ export function ListEditor<T>(props: ListEditorProps<T>) {
     onMove: (from, to) => put(moveItem(value, from, to), moveItem(ids.current, from, to), "move"),
   });
   return (
-    <div {...control.region} role="group" data-tone={control.tone} className={cx("du-forms-rows", className)}>
+    <div style={props.style} ref={props.ref} {...control.region} role="group" data-tone={control.tone} className={cx("du-forms-rows", className)}>
       <FieldInside>
         {value.length ? (
           <ul
@@ -166,7 +165,7 @@ export function readKeyValues(text: string): KeyValue[] {
   });
 }
 
-export interface KeyValueEditorProps extends ControlProps {
+export interface KeyValueEditorProps extends ControlProps, RootProps {
   value?: readonly KeyValue[];
   defaultValue?: readonly KeyValue[];
   onChange?: ValueChange<KeyValue[]>;
@@ -176,7 +175,6 @@ export interface KeyValueEditorProps extends ControlProps {
   checkKey?: (key: string) => string | null | undefined;
   /** 每一行可以盖住值 */
   secrets?: boolean;
-  className?: string;
 }
 
 /** 名称与值，一行一对：环境变量、请求头、标签。粘贴多行自动拆开，同名的更新而不是重复。 */
@@ -204,7 +202,7 @@ export function KeyValueEditor(props: KeyValueEditorProps) {
     set(next, { reason: "paste" });
   };
   return (
-    <ListEditor<KeyValue>
+    <ListEditor<KeyValue> style={props.style} ref={props.ref}
       {...rest}
       className={cx("du-forms-pairs", className)}
       value={now}
@@ -312,20 +310,19 @@ export function emptyConditions(): ConditionGroup {
   return { id: newId("c"), match: "all", items: [] };
 }
 
-export interface ConditionEditorProps extends ControlProps {
+export interface ConditionEditorProps extends ControlProps, RootProps {
   fields: readonly ConditionField[];
   value: ConditionGroup;
   onChange: ValueChange<ConditionGroup>;
   /** 最多套几层 */
   depth?: number;
-  className?: string;
 }
 
 /** 筛选条件：字段、关系、值，可以成组。换字段时关系和值跟着换成合适的。 */
-export function ConditionEditor({ fields, value, onChange: onValueChange, depth = 2, className, ...rest }: ConditionEditorProps) {
+export function ConditionEditor({ fields, value, onChange: onValueChange, depth = 2, className, style, ref, ...rest }: ConditionEditorProps) {
   const control = useControl(rest);
   return (
-    <div {...control.region} role="group" data-tone={control.tone} className={cx("du-forms-conditions", className)}>
+    <div style={style} ref={ref} {...control.region} role="group" data-tone={control.tone} className={cx("du-forms-conditions", className)}>
       <FieldInside>
         <Group fields={fields} group={value} still={control.disabled || control.readOnly} level={1} depth={depth} onChange={(next, reason) => onValueChange(next, { reason })} />
       </FieldInside>

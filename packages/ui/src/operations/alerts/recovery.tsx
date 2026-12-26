@@ -1,4 +1,5 @@
 // 出错之后。先说还剩下什么，再说自己在做什么，最后给人几条路；原始报错收在最下面。
+import type { RootProps } from "../../foundation/utils.ts";
 import { RadioGroup } from "../../forms/choice/Choice.tsx";
 import { useId, useState } from "react";
 import { useWords } from "../settings.tsx";
@@ -9,7 +10,7 @@ import { Button, Collapse, CopyButton, cx, Icon, Badge } from "../parts/shared.t
 import "../base.css";
 import "./alerts.css";
 
-export interface RecoveryPanelProps {
+export interface RecoveryPanelProps extends RootProps<HTMLElement> {
   failure: FailureData;
   onRecover?: (option: string) => Handled;
   /** 人等不及，现在就试。 */
@@ -18,13 +19,13 @@ export interface RecoveryPanelProps {
   onHold?: () => Handled;
 }
 
-export function RecoveryPanel({ failure, onRecover, onRetryNow, onHold }: RecoveryPanelProps) {
+export function RecoveryPanel({ failure, onRecover, onRetryNow, onHold, className, style, ref }: RecoveryPanelProps) {
   const words = useWords(), w = words.recovery, act = useAct(), name = useId();
   const { options = [], attempts = [], kept = [], lost = [], raw } = failure;
   const [picked, setPicked] = useState(options.find((one) => one.recommended && !one.disabled)?.id), [open, setOpen] = useState(false), [all, setAll] = useState(false);
   const option = options.find((one) => one.id === picked), auto = failure.retryAt !== undefined, shown = all ? attempts : attempts.slice(-3);
   return (
-    <section className="du-operations du-operations-recovery" data-tone={auto ? "warning" : "danger"} role="alert" aria-label={failure.title}>
+    <section style={style} ref={ref} className={cx("du-operations du-operations-recovery", className)} data-tone={auto ? "warning" : "danger"} role="alert" aria-label={failure.title}>
       <header>
         <span className="du-operations-recovery-mark"><Icon name={auto ? "refresh" : "alert"} size="lg" /></span>
         <div>

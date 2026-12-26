@@ -1,3 +1,5 @@
+import { useMergedRef } from "../../foundation/hooks.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useEffect, useId, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 import {
   announce, Button, cx, Icon, IconButton, InlineMessage, isComposing, isTyping, Menu, ProgressBar, renderIcon, Timestamp, useActing, useLatest, useNow, useRoving,
@@ -30,18 +32,18 @@ export interface NoticeActs {
   renderReply?: (notice: DesktopNotice, close: () => void) => ReactNode;
 }
 
-export interface NoticeCardProps extends NoticeActs {
+export interface NoticeCardProps extends NoticeActs, RootProps<HTMLElement> {
   notice: DesktopNotice;
-  className?: string;
   /** 卡片最下面多出来的内容。 */
   children?: ReactNode;
 }
 
 /** 一条桌面通知。焦点在卡片上时回车打开，R 回复，Delete 收起。 */
-export function NoticeCard({ notice, onOpen, onAction, onReply, onDismiss, snoozes = [], onSnooze, renderReply, className, children }: NoticeCardProps) {
+export function NoticeCard({ notice, onOpen, onAction, onReply, onDismiss, snoozes = [], onSnooze, renderReply, className, children, style, ref }: NoticeCardProps) {
   const words = useCompanionWords();
   const id = useId();
   const card = useRef<HTMLElement>(null);
+  const outer = useMergedRef(card, ref);
   const acting = useActing(words.failed);
   const [replying, setReplying] = useState(false);
   const [replied, setReplied] = useState(false);
@@ -70,7 +72,7 @@ export function NoticeCard({ notice, onOpen, onAction, onReply, onDismiss, snooz
     </>
   );
   return (
-    <article ref={card} tabIndex={0} data-notice={notice.id} data-kind={kind} aria-labelledby={`${id}-title`} aria-describedby={`${id}-from`} className={cx("du-companion-notice", className)} onKeyDown={keys}>
+    <article style={style} ref={outer} tabIndex={0} data-notice={notice.id} data-kind={kind} aria-labelledby={`${id}-title`} aria-describedby={`${id}-from`} className={cx("du-companion-notice", className)} onKeyDown={keys}>
       <header>
         <span className={cx("du-companion-notice-mark", `du-foundation-status-${look.tone}`)}>{icon ? renderIcon(icon, "md") : <Icon name={look.icon} size="md" />}</span>
         <span id={`${id}-from`} className="du-companion-notice-from">{[words.notice.kinds[kind], source?.name, from?.name].filter(Boolean).join(" · ")} · <Timestamp at={at} hint={false} /></span>
@@ -107,7 +109,7 @@ export function NoticeCard({ notice, onOpen, onAction, onReply, onDismiss, snooz
   );
 }
 
-export interface NoticeStackProps extends NoticeActs {
+export interface NoticeStackProps extends NoticeActs, RootProps<HTMLElement> {
   notices: readonly DesktopNotice[];
   /** 最多露几叠，其余收成一行。默认 4。 */
   max?: number;
@@ -117,11 +119,10 @@ export interface NoticeStackProps extends NoticeActs {
   onHoldChange?: (held: boolean) => void;
   /** 新来的念出来，默认开。首次出现时不念。 */
   speak?: boolean;
-  className?: string;
 }
 
 /** 桌面角落的一摞通知。同一处来的叠在一起，等人决定的在最前。何时消失由宿主决定。 */
-export function NoticeStack({ notices, max = 4, onAll, onHoldChange, speak = true, className, ...acts }: NoticeStackProps) {
+export function NoticeStack({ notices, max = 4, onAll, onHoldChange, speak = true, className, style, ref, ...acts }: NoticeStackProps) {
   const words = useCompanionWords();
   const hint = useId();
   const now = useNow(30_000);
@@ -130,6 +131,7 @@ export function NoticeStack({ notices, max = 4, onAll, onHoldChange, speak = tru
   const [whole, setWhole] = useState(false);
   const move = useRoving({ selector: "[data-notice]", orientation: "vertical", loop: false });
   const root = useRef<HTMLElement>(null);
+  const outer = useMergedRef(root, ref);
 
   // 指针和焦点各算各的，有一个在就算停留。
   const inside = useRef({ pointer: false, focus: false });
@@ -168,7 +170,7 @@ export function NoticeStack({ notices, max = 4, onAll, onHoldChange, speak = tru
     return acts.onDismiss?.(ids);
   });
   return (
-    <section ref={root} aria-label={words.notice.list} aria-describedby={hint} className={cx("du-companion-notices", className)} onKeyDown={(event) => { if (!isTyping(event.target)) move(event); }}
+    <section style={style} ref={outer} aria-label={words.notice.list} aria-describedby={hint} className={cx("du-companion-notices", className)} onKeyDown={(event) => { if (!isTyping(event.target)) move(event); }}
       onPointerEnter={() => hold("pointer", true)} onPointerLeave={() => hold("pointer", false)}
       onFocus={() => hold("focus", true)} onBlur={(event: FocusEvent<HTMLElement>) => { if (!event.currentTarget.contains(event.relatedTarget)) hold("focus", false); }}>
       <span id={hint} hidden>{words.notice.keys}</span>

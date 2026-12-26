@@ -1,3 +1,4 @@
+import type { RootProps } from "../foundation/utils.ts";
 import { useFileWords } from "./words.ts";
 import type { CSSProperties, ReactNode } from "react";
 import { ResizeEdge } from "../navigation/layout/ResizeEdge.tsx";
@@ -5,7 +6,7 @@ import "./base.css";
 import "./navigate.css";
 import { cx, useControlled } from "./hooks.ts";
 
-export interface FileShellProps {
+export interface FileShellProps extends RootProps {
   /** 左侧：目录树、常用位置。 */
   sidebar?: ReactNode;
   sidebarOpen?: boolean;
@@ -23,8 +24,6 @@ export interface FileShellProps {
   footer?: ReactNode;
   /** 窄的时候两侧浮在上面，点外面会发这个。 */
   onDismissSides?: () => void;
-  className?: string;
-  style?: CSSProperties;
 }
 
 /** 文件管理的骨架：两侧可拉宽。容器窄于 720 像素时，两侧改为浮在内容上。 */
@@ -35,7 +34,7 @@ export function FileShell(props: FileShellProps) {
   const [right, setRight] = useControlled(props.inspectorWidth, 280, props.onInspectorWidthChange);
   const floating = (sidebar && sidebarOpen) || (inspector && inspectorOpen);
   return (
-    <div className={cx("du-files-root du-files-shell", className)} style={style}>
+    <div ref={props.ref} className={cx("du-files-root du-files-shell", className)} style={style}>
       <div className="du-files-shell-body" style={{ "--du-files-left": `${left}px`, "--du-files-right": `${right}px` } as CSSProperties}>
         {sidebar && sidebarOpen && (
           <aside className="du-files-shell-side" data-side="left" aria-label={w.place}>

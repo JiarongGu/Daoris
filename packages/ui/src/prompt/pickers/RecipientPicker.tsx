@@ -2,6 +2,8 @@
   和谁聊。一位、几位还是不指定，都从同一份名单里来：有自己样子的先看见脸，再是名字、负责什么、适用在哪里。
   名单在三个地方：发送旁边的一枚、文字上面的一行、输入框下面的几个位子。各位以什么角色来，另有一枚。
 */
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { TextButton } from "../../foundation/button.tsx";
 import { firstFocusable } from "../../foundation/focus.ts";
@@ -48,7 +50,7 @@ function foot(hint: ReactNode, more: RecipientMore | undefined, close: () => voi
   return hint || more ? <>{hint}{more && <TextButton tone="neutral" {...(more.icon ? { icon: more.icon } : {})} onClick={() => { close(); more.onSelect(); }} className="du-prompt-link du-prompt-people-more">{more.label}</TextButton>}</> : undefined;
 }
 
-export interface RecipientLineProps {
+export interface RecipientLineProps extends RootProps {
   people: readonly Recipient[];
   /** 空数组是发给所有人。 */
   value: readonly string[];
@@ -58,14 +60,14 @@ export interface RecipientLineProps {
 }
 
 /** 发给谁。没有指定就是所有人；指定了几位，每一位都看得见、去得掉。 */
-export function RecipientLine({ people, value, onChange, everyone }: RecipientLineProps) {
+export function RecipientLine({ people, value, onChange, everyone, className, style, ref }: RecipientLineProps) {
   const words = usePromptWords();
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const chosen = people.filter(person => value.includes(person.who.id));
   const toggle = (id: string) => onChange(value.includes(id) ? without(value, id) : [...value, id]);
   return (
-    <div className="du-prompt-to" role="group" aria-label={words.to.title}>
+    <div style={style} ref={ref} className={cx("du-prompt-to", className)} role="group" aria-label={words.to.title}>
       <span className="du-prompt-to-label">{words.to.title}</span>
       {chosen.map(({ who, note, unavailable }) => (
         <span key={who.id} className="du-prompt-person" data-off={unavailable ? "" : undefined} title={unavailable ?? note}>
@@ -84,7 +86,7 @@ export function RecipientLine({ people, value, onChange, everyone }: RecipientLi
   );
 }
 
-export interface RecipientPickerProps {
+export interface RecipientPickerProps extends RootProps<HTMLButtonElement> {
   /** 页面已经陈列了所有候选时，回到同一处选择。 */
   browse?: () => void;
   people: readonly Recipient[];
@@ -107,19 +109,19 @@ export interface RecipientPickerProps {
 }
 
 /** 交给谁。点名字是只和这一位，列表随即收起；行尾的加号再添一位，列表不关。已经有几位时，点名字也是添上或去掉。收不了的写明原因。 */
-export function RecipientPicker({ browse, people, value, onChange, label, everyone, everyoneDetail, everyoneIcon = "people", more, side, align = "end", open, onOpenChange, disabled }: RecipientPickerProps) {
+export function RecipientPicker({ browse, people, value, onChange, label, everyone, everyoneDetail, everyoneIcon = "people", more, side, align = "end", open, onOpenChange, disabled, className, style, ref }: RecipientPickerProps) {
   const words = usePromptWords(), title = label ?? words.to.title, all = everyone ?? words.to.all;
   const chosen = value.flatMap(id => people.find(({ who }) => who.id === id) ?? []), [one] = chosen, several = chosen.length > 1, off = chosen.find(({ unavailable }) => unavailable);
   const joins = people.filter(({ alone }) => !alone).length > 1, names = words.list(chosen.map(({ who }) => who.name));
   const said = `${title}：${[one ? names : all, !several && one?.note, off?.unavailable].filter(Boolean).join(" · ")}`;
   const mark = several ? <ParticipantStack people={chosen.map(({ who }) => who)} most={3} size="xs" /> : one ? <ParticipantMark who={one.who} size="xs" /> : everyoneIcon;
   const name = chosen.length > 2 ? words.to.people(chosen.length) : one ? names : all;
-  if (browse) return <PromptChip className="du-prompt-to-one" aria-haspopup="dialog" onClick={browse} hint={said} aria-label={said} tone={off ? "warning" : "neutral"}
+  if (browse) return <PromptChip style={style} ref={ref} className={cx("du-prompt-to-one", className)} aria-haspopup="dialog" onClick={browse} hint={said} aria-label={said} tone={off ? "warning" : "neutral"}
     icon={mark} end={several ? undefined : one?.who.model}>{name}</PromptChip>;
   const toggle = (id: string) => onChange?.(value.includes(id) ? without(value, id) : [...chosen.flatMap(({ who, alone }) => alone ? [] : who.id), id]);
   const items: OptionItem[] = [{ id: "", label: all, icon: everyoneIcon, description: everyoneDetail }, ...people.map(person => optionOf(person, joins ? (value.includes(person.who.id) ? words.to.leave : words.to.also)(person.who.name) : undefined))];
   return (
-    <PickerChip className="du-prompt-to-one" title={title} width={380} align={align} {...(side ? { side } : {})} {...(open === undefined ? {} : { open })} {...(onOpenChange ? { onOpenChange } : {})} disabled={disabled} hint={said} aria-label={said}
+    <PickerChip style={style} ref={ref} className={cx("du-prompt-to-one", className)} title={title} width={380} align={align} {...(side ? { side } : {})} {...(open === undefined ? {} : { open })} {...(onOpenChange ? { onOpenChange } : {})} disabled={disabled} hint={said} aria-label={said}
       tone={off ? "warning" : "neutral"} icon={mark} end={several ? undefined : one?.who.model}
       panel={close => <OptionList className="du-prompt-people" label={title} value={value.length ? value : [""]} items={items} {...(people.length > many ? { search: words.to.search } : {})} {...(joins ? { onAlso: toggle } : {})}
         onSelect={id => {
@@ -133,7 +135,7 @@ export function RecipientPicker({ browse, people, value, onChange, label, everyo
   );
 }
 
-export interface RecipientPartsProps {
+export interface RecipientPartsProps extends RootProps<HTMLButtonElement> {
   browse?: () => void;
   /** 每一位，和现在的角色。 */
   people: readonly { who: Participant; part: string }[];
@@ -145,17 +147,17 @@ export interface RecipientPartsProps {
 }
 
 /** 各位以什么角色来。一位时直接是角色的列表；几位时先选是谁的。没有列出来的角色可以照着写。 */
-export function RecipientParts({ browse, people, parts, onChange, more, side }: RecipientPartsProps) {
+export function RecipientParts({ browse, people, parts, onChange, more, side, className, style, ref }: RecipientPartsProps) {
   const words = usePromptWords(), [one] = people, several = people.length > 1;
   if (!one) return null;
   const held = people.map(({ part }) => parts.find(({ who }) => who.name === part)), missing = people.some(({ part }) => !part), off = held.find(part => part?.unavailable)?.unavailable;
   const names = words.list([...new Set(people.flatMap(({ part }) => part || []))]), title = several ? words.to.parts : words.to.partOf(one.who.name);
   const said = `${title}：${[...several ? people.map(({ who, part }) => `${who.name} ${part || words.to.noPart}`) : [one.part || words.to.noPart, held[0]?.note], off].filter(Boolean).join(" · ")}`;
   const name = missing ? words.to.noPart : several && new Set(people.map(({ part }) => part)).size > 2 ? words.to.parts : names;
-  if (browse) return <PromptChip className="du-prompt-to-part" aria-haspopup="dialog" onClick={browse} hint={said} aria-label={said} tone={missing || off ? "warning" : "neutral"}
+  if (browse) return <PromptChip style={style} ref={ref} className={cx("du-prompt-to-part", className)} aria-haspopup="dialog" onClick={browse} hint={said} aria-label={said} tone={missing || off ? "warning" : "neutral"}
     end={several ? undefined : held[0]?.who.model}>{name}</PromptChip>;
   return (
-    <PickerChip className="du-prompt-to-part" title={title} width={360} align="end" {...(side ? { side } : {})} hint={said} aria-label={said} tone={missing || off ? "warning" : "neutral"} end={several ? undefined : held[0]?.who.model}
+    <PickerChip style={style} ref={ref} className={cx("du-prompt-to-part", className)} title={title} width={360} align="end" {...(side ? { side } : {})} hint={said} aria-label={said} tone={missing || off ? "warning" : "neutral"} end={several ? undefined : held[0]?.who.model}
       panel={close => <Parts people={people} parts={parts} onChange={onChange} more={more} close={close} />}>
       {name}
     </PickerChip>
@@ -185,7 +187,7 @@ function Parts({ people, parts, onChange, more, close }: RecipientPartsProps & {
   </div>;
 }
 
-export interface RecipientSeatsProps {
+export interface RecipientSeatsProps extends RootProps {
   grid?: boolean;
   activePart?: string | undefined;
   people: readonly Recipient[];
@@ -198,10 +200,10 @@ export interface RecipientSeatsProps {
 }
 
 /** 输入框下面的几个位子。点一位就和这一位聊，再点一次放开；已经有人时，别的位子上多一枚加号，是一起聊。 */
-export function RecipientSeats({ grid, activePart, people, value, onChange, label, more }: RecipientSeatsProps) {
+export function RecipientSeats({ grid, activePart, people, value, onChange, label, more, className, style, ref }: RecipientSeatsProps) {
   const words = usePromptWords();
   return (
-    <div className="du-prompt-seats" data-grid={grid || undefined} role="group" aria-label={label}>
+    <div style={style} ref={ref} className={cx("du-prompt-seats", className)} data-grid={grid || undefined} role="group" aria-label={label}>
       {people.map(({ who, duty, scope, unavailable, alone: single, note, group }) => {
         const on = value.includes(who.id) || !!single && who.name === activePart, alone = on && (single || value.length === 1), about = duty ?? scope;
         return <div key={who.id} className="du-prompt-seat" data-on={on || undefined} data-kind={grid ? single ? "role" : "person" : undefined}>

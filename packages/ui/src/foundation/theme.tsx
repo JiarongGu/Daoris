@@ -3,7 +3,7 @@ import type { SegmentsProps } from "./segments.tsx";
 import { createContext, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import { useLatest, useMedia } from "./hooks.ts";
 import { type IconName } from "./icon.tsx";
-import { cx } from "./utils.ts";
+import { cx, type RootProps } from "./utils.ts";
 import { useWords } from "./words.tsx";
 import "./theme.css";
 
@@ -109,7 +109,7 @@ export function ThemeProvider({ value, initialValue, onChange, storageKey, child
 
 export const useTheme = (): ThemeValue => use(ThemeContext);
 
-export interface ThemeScopeProps extends HTMLAttributes<HTMLDivElement> {
+export interface ThemeScopeProps extends HTMLAttributes<HTMLDivElement>, Pick<RootProps, "ref"> {
   /** 不给就跟着外层。 */
   theme?: Theme;
   density?: Density;
@@ -117,7 +117,7 @@ export interface ThemeScopeProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 /** 页面里的一座小岛，有自己的日夜、疏密或字号，外面不受影响。 */
-export function ThemeScope({ theme, density, textSize, className, children, ...rest }: ThemeScopeProps) {
+export function ThemeScope({ theme, density, textSize, className, children, ref, ...rest }: ThemeScopeProps) {
   const outer = use(ThemeContext);
   const context = useMemo<ThemeValue>(() => ({
     ...outer,
@@ -127,7 +127,7 @@ export function ThemeScope({ theme, density, textSize, className, children, ...r
     textSize: textSize ?? outer.textSize,
   }), [outer, theme, density, textSize]);
   return (
-    <div {...rest} className={cx("du-foundation-scope", className)} data-theme={context.theme} data-density={density} data-text-size={textSize}>
+    <div ref={ref} {...rest} className={cx("du-foundation-scope", className)} data-theme={context.theme} data-density={density} data-text-size={textSize}>
       <ThemeContext value={context}>{children}</ThemeContext>
     </div>
   );
@@ -141,7 +141,7 @@ export function themeScript(storageKey: string): string {
     + `if(a.density==="compact")r.dataset.density=a.density;if(a.textSize==="sm"||a.textSize==="lg")r.dataset.textSize=a.textSize})()`;
 }
 
-export interface ThemeSwitchProps extends Pick<SegmentsProps, "size" | "className"> {
+export interface ThemeSwitchProps extends Pick<SegmentsProps, "size" | "className">, Pick<RootProps, "style" | "ref"> {
   /** 图标旁边写出名字。 */
   labels?: boolean;
   /** 不接 ThemeProvider 时自己给值。 */
@@ -156,7 +156,7 @@ const modes: { mode: ThemeMode; icon: IconName; word: "themeSystem" | "themeLigh
 ];
 
 /** 浅色、深色、跟随系统三选一。方向键直接切换。 */
-export function ThemeSwitch({ labels, value, onChange, size = "sm", className }: ThemeSwitchProps) {
+export function ThemeSwitch({ labels, value, onChange, size = "sm", className, style, ref }: ThemeSwitchProps) {
   const theme = useTheme();
   const words = useWords();
   const now = value ?? theme.mode;
@@ -164,6 +164,6 @@ export function ThemeSwitch({ labels, value, onChange, size = "sm", className }:
     if (value === undefined) theme.set({ mode });
     onChange?.(mode);
   };
-  return <Segments label={words.theme} value={now} onChange={choose} iconOnly={!labels} size={size} className={className}
+  return <Segments style={style} ref={ref} label={words.theme} value={now} onChange={choose} iconOnly={!labels} size={size} className={className}
     options={modes.map(({ mode, icon, word }) => ({ value: mode, icon, label: words[word] }))} />;
 }

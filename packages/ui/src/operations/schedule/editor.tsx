@@ -1,4 +1,7 @@
 // 新建和修改一件定时工作。写的时候就看得见接下来几次在哪一刻，保存前把说不通的地方指出来。
+import { useMergedRef } from "../../foundation/hooks.ts";
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { isEveryDay, isWorkdays, workdays, type RuleCheck, type ScheduleRule } from "../core/schedule.ts";
 import { moment, momentText } from "../core/time.ts";
@@ -23,7 +26,7 @@ export interface ScheduleDraft {
   missed: Missed;
 }
 
-export interface RuleFieldProps {
+export interface RuleFieldProps extends RootProps {
   value: ScheduleRule;
   onChange: (rule: ScheduleRule) => void;
   zone: string;
@@ -35,7 +38,7 @@ export interface RuleFieldProps {
 type Kind = Exclude<ScheduleRule["kind"], "manual">;
 
 /** 什么时候跑。换一种方式再换回来，刚才填的还在。 */
-export function RuleField({ value, onChange, zone, events, disabled }: RuleFieldProps) {
+export function RuleField({ value, onChange, zone, events, disabled, className, style, ref }: RuleFieldProps) {
   const words = useWords(), w = words.schedule, now = useClock(), kept = useRef<Partial<Record<Kind, ScheduleRule>>>({});
   const fresh = (kind: Kind): ScheduleRule => {
     switch (kind) {
@@ -64,7 +67,7 @@ export function RuleField({ value, onChange, zone, events, disabled }: RuleField
     onChange(!span ? { ...rest, from: "", until: "" } : span.start === "00:00" && span.end === "24:00" ? rest : { ...rest, from: span.start, until: span.end });
   };
   return (
-    <div className="du-operations du-operations-rule">
+    <div style={style} ref={ref} className={cx("du-operations du-operations-rule", className)}>
       <Segmented<Kind> block aria-label={w.when} value={value.kind === "manual" ? "daily" : value.kind} disabled={disabled} onChange={swap} options={kinds.map((kind) => ({ value: kind, label: w.kinds[kind] }))} />
       {value.kind === "interval" && (
         <div className="du-operations-rule-line">
@@ -105,7 +108,7 @@ export function RuleField({ value, onChange, zone, events, disabled }: RuleField
   );
 }
 
-export interface ScheduleEditorProps {
+export interface ScheduleEditorProps extends RootProps<HTMLFormElement> {
   /** 修改时给原来的；新建时可以只给一部分。 */
   value?: Partial<ScheduleDraft>;
   agents?: readonly Participant[];
@@ -125,8 +128,9 @@ export interface ScheduleEditorProps {
 
 const usual = ["Asia/Shanghai", "Asia/Tokyo", "Asia/Singapore", "Australia/Sydney", "Europe/London", "Europe/Berlin", "America/New_York", "America/Los_Angeles", "UTC"];
 
-export function ScheduleEditor({ value, agents = [], places = [], events, zones, check, onSave, onCancel, onDirtyChange, footer }: ScheduleEditorProps) {
+export function ScheduleEditor({ value, agents = [], places = [], events, zones, check, onSave, onCancel, onDirtyChange, footer, className, style, ref }: ScheduleEditorProps) {
   const { words, zone: here, locale } = useOperationsSettings(), w = words.schedule, act = useAct(), now = useClock(), form = useRef<HTMLFormElement>(null), id = useId();
+  const outer = useMergedRef(form, ref);
   const [draft, setDraft] = useState<ScheduleDraft>(() => ({
     title: "", prompt: "", rule: { kind: "daily", times: ["09:00"], weekdays: workdays }, zone: here, who: agents[0]?.id, place: places.find((one) => !one.blocked)?.id, overlap: "skip", missed: "run-once", ...value,
   }));
@@ -149,7 +153,7 @@ export function ScheduleEditor({ value, agents = [], places = [], events, zones,
     act.run("save", () => onSave({ ...draft, title: draft.title.trim(), prompt: draft.prompt.trim() }), () => { setDirty(false); onDirtyChange?.(false); });
   };
   return (
-    <form ref={form} className="du-operations du-operations-editor" onSubmit={send} noValidate aria-busy={!!act.busy || undefined}>
+    <form style={style} ref={outer} className={cx("du-operations du-operations-editor", className)} onSubmit={send} noValidate aria-busy={!!act.busy || undefined}>
       <Field label={w.name} required error={tried && !draft.title.trim() ? w.needName : undefined}><TextField value={draft.title} onChange={(title: string) => set({ title })} placeholder={w.nameHint} /></Field>
       <Field label={w.prompt} required error={tried && !draft.prompt.trim() ? w.needPrompt : undefined} help={w.promptDetail}><TextArea value={draft.prompt} onChange={(prompt: string) => set({ prompt })} minRows={3} maxRows={12} placeholder={w.promptHint} /></Field>
       <div data-wrong={wrong ? "" : undefined}>

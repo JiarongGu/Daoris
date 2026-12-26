@@ -1,3 +1,5 @@
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useMemo, useState, type FormEvent } from "react";
 import { TextField } from "../../forms/inputs/Text.tsx";
 import { Button, TextButton } from "../../foundation/button.tsx";
@@ -10,14 +12,14 @@ import "../styles/pickers.css";
 import { Segments } from "../../foundation/segments.tsx";
 import "../styles/suggest.css";
 
-export interface TemplateFormProps {
+export interface TemplateFormProps extends RootProps<HTMLFormElement> {
   template: PromptTemplate;
   onUse: (text: string) => void;
   onBack?: (() => void) | undefined;
 }
 
 /** 补全提示词里的空格，下面同时看得到填好的样子。 */
-export function TemplateForm({ template, onUse, onBack }: TemplateFormProps) {
+export function TemplateForm({ template, onUse, onBack, className, style, ref }: TemplateFormProps) {
   const words = usePromptWords();
   const parsed = useMemo(() => parseTemplate(template.body), [template.body]);
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(parsed.blanks.map(blank => [blank.name, blank.preset])));
@@ -25,7 +27,7 @@ export function TemplateForm({ template, onUse, onBack }: TemplateFormProps) {
   const set = (name: string, value: string) => setValues(before => ({ ...before, [name]: value }));
   const send = (event: FormEvent) => { event.preventDefault(); onUse(fillTemplate(parsed, values)); };
   return (
-    <form className="du-prompt-template" onSubmit={send}>
+    <form style={style} ref={ref} className={cx("du-prompt-template", className)} onSubmit={send}>
       <button type="button" className="du-prompt-menu-back" onClick={onBack} disabled={!onBack}>{onBack && <Icon name="chevronLeft" size="md" />}<span>{template.title}</span></button>
       <div className="du-prompt-template-body">
         {parsed.blanks.map((blank, i) => (
@@ -43,20 +45,20 @@ export function TemplateForm({ template, onUse, onBack }: TemplateFormProps) {
   );
 }
 
-export interface PromptLibraryProps {
+export interface PromptLibraryProps extends Pick<RootProps, "className" | "style"> {
   templates: readonly PromptTemplate[];
   /** 有空格的会先补全。 */
   onUse: (text: string, template: PromptTemplate) => void;
   onManage?: () => void;
 }
 
-export function PromptLibrary({ templates, onUse, onManage }: PromptLibraryProps) {
+export function PromptLibrary({ templates, onUse, onManage, className, style }: PromptLibraryProps) {
   const words = usePromptWords();
   const [open, setOpen] = useState<string>();
   const template = templates.find(item => item.id === open);
-  if (template) return <TemplateForm key={template.id} template={template} onBack={() => setOpen(undefined)} onUse={text => onUse(text, template)} />;
+  if (template) return <TemplateForm className={className} style={style} key={template.id} template={template} onBack={() => setOpen(undefined)} onUse={text => onUse(text, template)} />;
   return (
-    <OptionList label={words.library.title} search={words.library.search}
+    <OptionList className={className} style={style} label={words.library.title} search={words.library.search}
       items={templates.map(item => ({ id: item.id, label: item.title, description: item.description ?? fillTemplate(parseTemplate(item.body), {}), icon: item.icon ?? "bookmark", group: item.category, more: parseTemplate(item.body).blanks.length > 0, keywords: [item.body] }))}
       onSelect={id => { const found = templates.find(item => item.id === id)!; if (parseTemplate(found.body).blanks.length) setOpen(id); else onUse(found.body, found); }}
       footer={onManage && <TextButton tone="neutral" end="arrowUpRight" onClick={onManage} className="du-prompt-link">{words.library.manage}</TextButton>} />

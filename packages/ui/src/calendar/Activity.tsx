@@ -1,4 +1,6 @@
 /* 一年里每天做了多少。 */
+import { cx } from "../foundation/utils.ts";
+import type { RootProps } from "../foundation/utils.ts";
 import { useCalendarWords } from "./words.ts";
 import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { addDays, dayNumber, diffDays, formatDate, monthOf, startOfWeek, weekdayName, weekdayOrder, type DateText } from "./core/dates.ts";
@@ -20,9 +22,9 @@ export type ActivityCalendarProps = {
   /** 四档的下限。不写就按数据分布来定 */
   levels?: readonly [number, number, number, number];
   label?: string;
-};
+} & RootProps;
 
-export function ActivityCalendar({ values, end: given, weeks = 53, unit: ownUnit, value, onSelect, levels: fixed, label: ownLabel }: ActivityCalendarProps) {
+export function ActivityCalendar({ values, end: given, weeks = 53, unit: ownUnit, value, onSelect, levels: fixed, label: ownLabel, className, style, ref }: ActivityCalendarProps) {
   const w = useCalendarWords();
   const unit = ownUnit ?? w.times;
   const label = ownLabel ?? w.dailyActivity;
@@ -57,7 +59,7 @@ export function ActivityCalendar({ values, end: given, weeks = 53, unit: ownUnit
     root.current?.querySelector<HTMLElement>(`[data-date="${next}"]`)?.focus();
   };
   return (
-    <div className="du-calendar-activity">
+    <div style={style} ref={ref} className={cx("du-calendar-activity", className)}>
       <div className="du-calendar-activity-scroll">
         <div className="du-calendar-activity-months" aria-hidden="true">
           <span />{columns.map((week, index) => {

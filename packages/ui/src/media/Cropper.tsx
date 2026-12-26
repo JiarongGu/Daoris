@@ -1,4 +1,5 @@
-import { useId, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import type { RootProps } from "../foundation/utils.ts";
+import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Icon } from "./core/icons.tsx";
 import { Button, IconButton } from "../foundation/button.tsx";
 import { Range, Waiting } from "./controls.tsx";
@@ -19,7 +20,7 @@ export interface CropRatio {
   value?: number | "original";
 }
 
-export interface CropperProps {
+export interface CropperProps extends RootProps {
   src: string;
   alt: string;
   /** 可选的比例；只给一项就锁死，不显示选择。 */
@@ -46,8 +47,6 @@ export interface CropperProps {
   adjust?: boolean;
   /** 放在底部左边的内容。 */
   end?: ReactNode;
-  className?: string;
-  style?: CSSProperties;
 }
 
 const handles: CropHandle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
@@ -59,7 +58,7 @@ const edge = 20;
 /** 裁剪：拖框、拖角、定比例、转向、校正倾斜，或直接写宽高。 */
 export function Cropper({
   src, alt, ratios, defaultRatio, value, defaultValue, onChange, round, whole, smallest = 16, output, onApply, onKeep, onCancel,
-  adjust = true, end, className, style,
+  adjust = true, end, className, style, ref,
 }: CropperProps) {
   const words = useMediaWords();
   const hint = useId();
@@ -165,7 +164,7 @@ export function Cropper({
   const size = crop && words.cropSize(Math.round(crop.width), Math.round(crop.height));
 
   return (
-    <div className={cx("du-media-crop", className)} style={style} aria-busy={busy || undefined}>
+    <div ref={ref} className={cx("du-media-crop", className)} style={style} aria-busy={busy || undefined}>
       <div ref={stage.ref} className="du-media-crop-stage">
         <div className="du-media-crop-sheet" style={{ width: canvas.width * scale, height: canvas.height * scale }}>
           <div className="du-media-crop-view">

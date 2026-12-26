@@ -1,4 +1,5 @@
 // 不同厂家的帮手各担什么、谁来顶替、活现在在谁手上。
+import type { RootProps } from "../../foundation/utils.ts";
 import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import { useMemo, useState } from "react";
 import type { CrewAgent, CrewIssue, CrewRole } from "../core/crew.ts";
@@ -18,7 +19,7 @@ export interface CrewWork {
   live?: boolean;
 }
 
-export interface CrewBoardProps {
+export interface CrewBoardProps extends RootProps<HTMLElement> {
   title?: string;
   description?: string;
   roles: readonly CrewRole[];
@@ -38,7 +39,7 @@ export interface CrewBoardProps {
 const replace = (list: readonly string[] | undefined, at: number, id: string) => (list ?? []).map((one, own) => (own === at ? id : one));
 
 /** 一个职责一行：担任者、依次的顶替者、此刻实际在做的人。排得不妥的地方就写在那一行。 */
-export function CrewBoard({ title, description, roles, agents, issues = [], work = [], onChange, onOpenAgent }: CrewBoardProps) {
+export function CrewBoard({ title, description, roles, agents, issues = [], work = [], onChange, onOpenAgent, className, style, ref }: CrewBoardProps) {
   const words = useWords(), w = words.crew, act = useAct();
   const [ahead, setAhead] = useState<readonly CrewRole[]>(), shown = act.busy && ahead ? ahead : roles;
   const by = useMemo(() => new Map(agents.map((agent) => [agent.who.id, agent])), [agents]);
@@ -64,7 +65,7 @@ export function CrewBoard({ title, description, roles, agents, issues = [], work
   };
 
   return (
-    <Card title={title ?? w.title} description={description} icon="people" flush actions={issues.some((issue) => issue.weight === "must") ? <Badge tone="danger" icon="alert">{w.notReady}</Badge> : <Badge tone="success" icon="check">{w.ready}</Badge>}>
+    <Card className={className} style={style} ref={ref} title={title ?? w.title} description={description} icon="people" flush actions={issues.some((issue) => issue.weight === "must") ? <Badge tone="danger" icon="alert">{w.notReady}</Badge> : <Badge tone="success" icon="check">{w.ready}</Badge>}>
       {!roles.length ? <Empty art={<Icon name="people" size="xl" />} title={w.none} description={w.noneDetail} /> : (
         <ul className="du-operations-crew">
           {shown.map((role) => {
@@ -121,7 +122,7 @@ export function CrewBoard({ title, description, roles, agents, issues = [], work
   );
 }
 
-export interface BatonTrackProps {
+export interface BatonTrackProps extends RootProps<HTMLOListElement> {
   legs: readonly BatonLeg[];
   label?: string;
   current?: string;
@@ -131,10 +132,10 @@ export interface BatonTrackProps {
 }
 
 /** 活从谁手上到了谁手上。交回重做的画一道回头线，不藏起来。 */
-export function BatonTrack({ legs, label, current, column, onOpen }: BatonTrackProps) {
+export function BatonTrack({ legs, label, current, column, onOpen, className, style, ref }: BatonTrackProps) {
   const words = useWords(), w = words.crew;
   return (
-    <ol className="du-operations du-operations-baton" data-column={column || undefined} aria-label={label ?? w.baton}>
+    <ol style={style} ref={ref} className={cx("du-operations du-operations-baton", className)} data-column={column || undefined} aria-label={label ?? w.baton}>
       {legs.map((leg) => {
         const body = (
           <>

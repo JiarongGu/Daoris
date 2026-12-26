@@ -1,4 +1,5 @@
 // 所有正在跑、在等、跑完的事。需要人的排最前；上下键在行之间走，空格选中，几个一起处理。
+import type { RootProps } from "../../foundation/utils.ts";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { MeterTrack } from "../../foundation/meter.tsx";
 import { groupOf, groupRuns, isLive, phaseGroups } from "../core/lifecycle.ts";
@@ -12,7 +13,7 @@ import { PhaseMark } from "./phase.tsx";
 import "../base.css";
 import "./run.css";
 
-interface RowProps extends RunHandlers {
+interface RowProps extends RunHandlers, RootProps<HTMLLIElement> {
   run: RunData;
   current?: boolean;
   tab?: boolean;
@@ -23,7 +24,7 @@ interface RowProps extends RunHandlers {
 }
 
 /** 列表里的一行，也可以单独放在别处。 */
-export function RunRow({ run, current, tab = true, selected = false, selectable, onSelect, onFocus, ...on }: RowProps) {
+export function RunRow({ run, current, tab = true, selected = false, selectable, onSelect, onFocus, className, style, ref, ...on }: RowProps) {
   const words = useWords(), act = useAct(), live = isLive(run.phase), { progress, hold } = run;
   const press = (event: MouseEvent) => {
     if (selectable && (event.ctrlKey || event.metaKey || event.shiftKey)) onSelect?.(event.shiftKey ? "range" : "one");
@@ -33,7 +34,7 @@ export function RunRow({ run, current, tab = true, selected = false, selectable,
     if (selectable && event.key === " ") { event.preventDefault(); onSelect?.(event.shiftKey ? "range" : "one"); }
   };
   return (
-    <li className="du-operations-run" data-group={groupOf(run.phase)} data-current={current || undefined} data-picked={selected || undefined}>
+    <li style={style} ref={ref} className={cx("du-operations-run", className)} data-group={groupOf(run.phase)} data-current={current || undefined} data-picked={selected || undefined}>
       {selectable && <span className="du-operations-run-pick"><Checkbox aria-label={words.pick(run.title)} checked={selected} onChange={() => onSelect?.("one")} /></span>}
       <button type="button" className="du-operations-run-open" tabIndex={tab ? 0 : -1} aria-current={current || undefined} onClick={press} onKeyDown={key} onFocus={onFocus}>
         <PhaseMark phase={run.phase} label />
@@ -64,7 +65,7 @@ export function RunRow({ run, current, tab = true, selected = false, selectable,
   );
 }
 
-export interface RunListProps extends RunHandlers {
+export interface RunListProps extends RunHandlers, RootProps {
   runs: readonly RunData[];
   /** 正在看的那一次。 */
   current?: string;
@@ -89,7 +90,7 @@ export interface RunListProps extends RunHandlers {
 const batch: readonly RunAct[] = ["resume", "pause", "stop", "archive"];
 const defaultFolded: readonly PhaseGroup[] = ["finished"];
 
-export function RunList({ runs, current, label, grouped = true, closed: folded, onClosedChange, selectable, selected, onSelectedChange, searchable, loading, empty, ...on }: RunListProps) {
+export function RunList({ runs, current, label, grouped = true, closed: folded, onClosedChange, selectable, selected, onSelectedChange, searchable, loading, empty, className, style, ref, ...on }: RunListProps) {
   const words = useWords(), act = useAct();
   const [query, setQuery] = useState(""), [here, setHere] = useState<string>();
   const [closed, setClosed] = useControlled<readonly PhaseGroup[]>(folded, defaultFolded, (next) => onClosedChange?.([...next]));
@@ -125,7 +126,7 @@ export function RunList({ runs, current, label, grouped = true, closed: folded, 
   });
 
   return (
-    <div className="du-operations du-operations-runs" data-picking={live.length > 0 || undefined} role="group" aria-label={label ?? words.runs}
+    <div style={style} ref={ref} className={cx("du-operations du-operations-runs", className)} data-picking={live.length > 0 || undefined} role="group" aria-label={label ?? words.runs}
       onKeyDown={(event) => { if (event.key === "Escape" && live.length) { event.stopPropagation(); setChosen([]); } }}>
       {searchable && <div className="du-operations-runs-find"><SearchField size="sm" label={words.findRun} value={query} onChange={setQuery} /></div>}
       {loading && !runs.length ? (
@@ -168,7 +169,7 @@ export function RunList({ runs, current, label, grouped = true, closed: folded, 
   );
 }
 
-export interface RunCountsProps {
+export interface RunCountsProps extends RootProps {
   counts: Record<PhaseGroup, number>;
   value?: PhaseGroup;
   /** 再按一次同一个就取消筛选。 */
@@ -176,12 +177,12 @@ export interface RunCountsProps {
 }
 
 /** 一行总数，按下去只看那一类。数字变了读屏会听到。 */
-export function RunCounts({ counts, value, onChange }: RunCountsProps) {
+export function RunCounts({ counts, value, onChange, className, style, ref }: RunCountsProps) {
   const words = useWords(), [told, setTold] = useState(""), first = useRef(true);
   const attention = counts.attention;
   useEffect(() => { if (first.current) first.current = false; else setTold(attention ? words.attentionNow(attention) : ""); }, [attention, words]);
   return (
-    <div className="du-operations du-operations-counts" role="group" aria-label={words.overview}>
+    <div style={style} ref={ref} className={cx("du-operations du-operations-counts", className)} role="group" aria-label={words.overview}>
       {phaseGroups.map((group) => {
         const body = <><strong>{counts[group]}</strong><span>{words.groups[group]}</span></>;
         const props = { "data-group": group, "data-some": counts[group] > 0 || undefined };

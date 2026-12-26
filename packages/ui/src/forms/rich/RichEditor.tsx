@@ -2,7 +2,7 @@ import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef
 import type { CSSProperties, FormEvent, KeyboardEvent, ReactNode, Ref } from "react";
 import { Button } from "../../foundation/button.tsx";
 import { unfoldFiles } from "../../files/drag.ts";
-import { writeClipboard } from "../../foundation/utils.ts";
+import { writeClipboard, type RootProps } from "../../foundation/utils.ts";
 import { composing as isComposing, cx, mod, useEvent } from "../core/base.ts";
 import type { Box } from "../../foundation/place.ts";
 import { Popup } from "../core/popup.tsx";
@@ -39,7 +39,7 @@ export interface RichHandle {
   clear: () => void;
 }
 
-export interface RichEditorProps extends ControlProps {
+export interface RichEditorProps extends ControlProps, Pick<RootProps, "className" | "style"> {
   /** 打开正文里的一个链接。不给就只能看到地址。 */
   onOpenLink?: (href: string) => void;
   value?: Doc;
@@ -70,7 +70,6 @@ export interface RichEditorProps extends ControlProps {
   bare?: boolean;
   /** 正文下方的一行 */
   footer?: ReactNode;
-  className?: string;
   ref?: Ref<RichHandle>;
 }
 
@@ -448,7 +447,7 @@ export function RichEditor(props: RichEditorProps) {
       className={cx("du-forms-rich", bare ? "is-bare" : "du-foundation-field du-forms-frame is-multiline", control.disabled && "is-disabled", control.readOnly && "is-readonly", className)}
       data-size={control.size}
       data-tone={control.tone}
-      style={size}
+      style={{ ...size, ...props.style }}
       onFocus={() => {
         if (store.state.focused) return;
         store.setFocused(true);

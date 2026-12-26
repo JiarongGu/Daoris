@@ -1,4 +1,7 @@
 // Panels made small: still running, still worth a look, out of the way. They stand under the details, or float in a corner of the conversation while the details are put away.
+import { cx } from "../../foundation/utils.ts";
+import { useMergedRef } from "../../foundation/hooks.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { IconButton } from "../../foundation/button.tsx";
 import { renderIcon, type IconSource } from "../../foundation/icon.tsx";
@@ -24,7 +27,7 @@ export interface ConversationPanel {
 
 export type ConversationCorner = "top-left" | "top-right" | "bottom-left" | "bottom-right";
 
-export interface MinimizedPanelsProps {
+export interface MinimizedPanelsProps extends RootProps<HTMLElement> {
   panels: readonly ConversationPanel[];
   /** 放回原来的大小。 */
   onRestore: (id: string) => void;
@@ -38,8 +41,9 @@ export interface MinimizedPanelsProps {
   words?: Partial<ConversationListWords>;
 }
 
-export function MinimizedPanels({ panels, onRestore, onClose, floating, corner: held, defaultCorner = "bottom-right", onCornerChange, size, words }: MinimizedPanelsProps) {
+export function MinimizedPanels({ panels, onRestore, onClose, floating, corner: held, defaultCorner = "bottom-right", onCornerChange, size, words, className, style, ref }: MinimizedPanelsProps) {
   const scale = useSize(size), say = useListWords(words), root = useRef<HTMLElement>(null), [corner, setCorner] = useControlled(held, defaultCorner, onCornerChange), [pulled, setPulled] = useState<{ dx: number; dy: number }>();
+  const outer = useMergedRef(root, ref);
   if (!panels.length) return null;
   const grab = (event: PointerEvent) => {
     const button = (event.target as Element).closest("button");
@@ -62,8 +66,8 @@ export function MinimizedPanels({ panels, onRestore, onClose, floating, corner: 
     event.stopPropagation();
     setCorner(next);
   };
-  return <section ref={root} className="du-conversation du-conversation-panels" data-size={scale} data-floating={floating || undefined} data-corner={floating ? corner : undefined} data-pulled={pulled ? true : undefined} aria-label={say.panels}
-    style={pulled && { transform: `translate(${pulled.dx}px, ${pulled.dy}px)` }}>
+  return <section ref={outer} className={cx("du-conversation du-conversation-panels", className)} data-size={scale} data-floating={floating || undefined} data-corner={floating ? corner : undefined} data-pulled={pulled ? true : undefined} aria-label={say.panels}
+    style={{ ...(pulled && { transform: `translate(${pulled.dx}px, ${pulled.dy}px)` }), ...style }}>
     {panels.map(({ id, title, icon = "panelBottom", state, description, preview }, n) => <article key={id} className="du-conversation-panel" aria-label={title}>
       <header onPointerDown={grab}>
         {renderIcon(icon, "sm")}<span className="du-conversation-panel-title" title={description ? `${title}\n${description}` : title}>{title}{description && <small>{description}</small>}</span>{state && state !== "idle" && <StateMark state={state} label size="sm" />}

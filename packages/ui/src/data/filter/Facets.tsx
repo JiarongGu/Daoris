@@ -2,7 +2,7 @@ import { useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { startOfDay } from "../../foundation/format.ts";
 import { Icon, renderIcon } from "../../foundation/icon.tsx";
-import { cx } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import { MiniField } from "../core/controls.tsx";
 import { Float } from "../core/float.tsx";
 import { addDays, dayKey, formatDate, formatNumber } from "../core/format.ts";
@@ -17,18 +17,17 @@ import { Segments } from "../../foundation/segments.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
 import "../styles/filter.css";
 
-export interface FacetListProps {
+export interface FacetListProps extends RootProps<HTMLElement> {
   title: string;
   values: readonly FacetValue[];
   selected: readonly string[];
   onChange: (chosen: string[]) => void;
   /** 先显示几个，其余收起。 */
   limit?: number;
-  className?: string;
 }
 
 /** 分面：取值、条数和长度排成一列。点文字只看这一个，点方框多选。 */
-export function FacetList({ title, values, selected, onChange, limit = 6, className }: FacetListProps) {
+export function FacetList({ title, values, selected, onChange, limit = 6, className, style, ref }: FacetListProps) {
   const w = useDataWords();
   const id = useId();
   const [open, setOpen] = useState(true), [all, setAll] = useState(false), [query, setQuery] = useState("");
@@ -37,7 +36,7 @@ export function FacetList({ title, values, selected, onChange, limit = 6, classN
   // 已选的即使排在后面也不会被收起。
   const shown = all || query ? found : found.filter((value, index) => index < limit || selected.includes(value.value));
   const toggle = (value: string) => onChange(selected.includes(value) ? selected.filter((item) => item !== value) : [...selected, value]);
-  return <section className={cx("du-data-facet", className)}>
+  return <section style={style} ref={ref} className={cx("du-data-facet", className)}>
     <header><button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}><Icon name="chevronRight" size="xs" /><strong>{title}</strong>{selected.length > 0 && <span className="du-data-count">{selected.length}</span>}</button>
       {selected.length > 0 && <Button size="xs" variant="ghost" onClick={() => onChange([])}>{w.clear}</Button>}</header>
     {open && <div id={id}>
@@ -57,7 +56,7 @@ export function FacetList({ title, values, selected, onChange, limit = 6, classN
 
 export type NumberRange = readonly [number | null, number | null];
 
-export interface RangeHistogramProps {
+export interface RangeHistogramProps extends RootProps<HTMLElement> {
   title?: string;
   /** 当前其他条件下的全部数值。 */
   values: readonly number[];
@@ -69,11 +68,10 @@ export interface RangeHistogramProps {
   format?: (value: number) => string;
   /** 方向键一次移动多少，默认一格。 */
   step?: number;
-  className?: string;
 }
 
 /** 数值分布加两个把手。拖动把手或中间整段，点柱子选那一格，也能直接填数。 */
-export function RangeHistogram({ title, values, range, onChange, domain, bins = 28, format, step, className }: RangeHistogramProps) {
+export function RangeHistogram({ title, values, range, onChange, domain, bins = 28, format, step, className, style, ref }: RangeHistogramProps) {
   const w = useDataWords();
   const track = useRef<HTMLDivElement>(null);
   const [low, high] = useMemo(() => {
@@ -129,7 +127,7 @@ export function RangeHistogram({ title, values, range, onChange, domain, bins = 
   };
   const active = range[0] !== null || range[1] !== null;
 
-  return <section className={cx("du-data-histogram", className)}>
+  return <section style={style} ref={ref} className={cx("du-data-histogram", className)}>
     {title && <header><strong>{title}</strong><span>{active ? `${say(from)} – ${say(to)}` : w.all}</span>{active && <IconButton size="xs" icon="close" label={w.clearRange} onClick={() => onChange([null, null])} />}</header>}
     <div ref={track} className="du-data-histogram-track" onPointerDown={(event) => drag(event, "new")}>
       <div className="du-data-histogram-bars" aria-hidden="true">{counts.map((count, index) => { const middle = low + (index + 0.5) * size; return <i key={index} data-in={middle >= from && middle <= to ? "" : undefined} style={{ height: `${count ? Math.max(4, (count / most) * 100) : 0}%` }} />; })}</div>
@@ -151,7 +149,7 @@ export function periodRange(period: Period, now = Date.now()): [from: number, un
   return "days" in period ? [addDays(startOfDay(now), 1 - period.days), addDays(startOfDay(now), 1)] : [startOfDay(period.from), addDays(startOfDay(period.to), 1)];
 }
 
-export interface PeriodPickerProps {
+export interface PeriodPickerProps extends RootProps<HTMLSpanElement> {
   value: Period;
   onChange: (value: Period) => void;
   presets?: readonly number[];
@@ -162,14 +160,14 @@ export interface PeriodPickerProps {
 }
 
 /** 常用的几档直接点，其余自定起止日。 */
-export function PeriodPicker({ value, onChange, presets = [1, 7, 30, 90], allowAll = true, now = Date.now(), label }: PeriodPickerProps) {
+export function PeriodPicker({ value, onChange, presets = [1, 7, 30, 90], allowAll = true, now = Date.now(), label, className, style, ref }: PeriodPickerProps) {
   const w = useDataWords();
   const [anchor, setAnchor] = useState<Element | null>(null);
   const [draft, setDraft] = useState<[string | null, string | null]>([null, null]);
   const custom = value !== null && !("days" in value);
   const today = dayKey(now);
   const ready = draft[0] && draft[1] && draft[0] <= draft[1];
-  return <span className="du-data-period">
+  return <span style={style} ref={ref} className={cx("du-data-period", className)}>
     <Segments size="xs" label={label ?? w.period} value={value === null ? "all" : "days" in value ? String(value.days) : null} onChange={(next) => onChange(next === "all" ? null : { days: Number(next) })}
       options={[...presets.map((days) => ({ value: String(days), label: days === 1 ? w.today : w.lastDays(days) })), ...(allowAll ? [{ value: "all", label: w.allTime }] : [])]} />
     <Button size="xs" variant="ghost" icon="calendar" className={custom || anchor !== null ? "du-data-on" : undefined} aria-haspopup="dialog" aria-expanded={anchor !== null} onClick={(event) => {

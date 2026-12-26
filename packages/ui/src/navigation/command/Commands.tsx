@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { composing, editable, matchesStroke, strokeOf, strokeText, type Stroke } from "../core/keys";
 import { useLabels } from "../core/labels";
@@ -103,12 +104,12 @@ export function useCommand(id: string) {
 }
 
 /** A command as an item of a menu: its name, its shortcut and whether it can be done all come from the one place it is named. */
-export function MenuCommand({ id, children }: { id: string; children?: ReactNode }) {
+export function MenuCommand({ id, children, className, style }: { id: string; children?: ReactNode } & Pick<RootProps, "className" | "style">) {
   const registry = useCommandRegistry(), { command, busy, shortcut, disabled } = useCommand(id);
   if (!command) return null;
   const shared = { icon: command.icon, shortcut, disabled: disabled || busy, description: typeof command.disabled === "string" ? command.disabled : undefined, children: children ?? command.title };
   const act = () => { registry.run(id, { from: "menu" }); };
-  return command.checked === undefined ? <MenuItem {...shared} danger={command.danger} onSelect={act} /> : <MenuCheckItem {...shared} checked={command.checked} onChange={act} />;
+  return command.checked === undefined ? <MenuItem style={style} className={className} {...shared} danger={command.danger} onSelect={act} /> : <MenuCheckItem style={style} className={className} {...shared} checked={command.checked} onChange={act} />;
 }
 
 /** The same as data, for `entries` and `Toolbar`. "-" draws a line. */

@@ -9,7 +9,7 @@ import { Button } from "../../foundation/button.tsx";
 import { Avatar } from "../../foundation/avatar.tsx";
 import { useCopy } from "../../foundation/hooks.ts";
 import { Timestamp } from "../../foundation/time.tsx";
-import { cx } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import type { ReviewComment, ReviewHandlers, ReviewThread } from "../core/review.ts";
 import { useTask } from "../hooks/basics.ts";
 import { DraftContext } from "../hooks/drafts.ts";
@@ -20,7 +20,7 @@ import "../styles/base.css";
 import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
 import "../styles/review.css";
 
-export interface ThreadCardProps extends ReviewHandlers {
+export interface ThreadCardProps extends ReviewHandlers, Pick<RootProps, "className" | "style"> {
   thread: ReviewThread;
   language?: string;
   original?: readonly string[];
@@ -28,7 +28,6 @@ export interface ThreadCardProps extends ReviewHandlers {
   current?: boolean;
   /** 位置的说法；在代码行下面时不用给。 */
   place?: ReactNode;
-  className?: string;
 }
 
 export function ThreadCard(props: ThreadCardProps) {
@@ -51,7 +50,7 @@ export function ThreadCard(props: ThreadCardProps) {
 
   if (folded && first) {
     return (
-      <button type="button" className={cx("du-developer-thread-folded", className)} data-thread={thread.id} aria-expanded="false" onClick={() => setOpened(true)}>
+      <button style={props.style} type="button" className={cx("du-developer-thread-folded", className)} data-thread={thread.id} aria-expanded="false" onClick={() => setOpened(true)}>
         <Icon name="success" size="sm" />
         <span>{words.resolvedBy(thread.resolvedBy)}</span>
         <em>{first.author.name}：{first.body.replace(/\s+/g, " ").slice(0, 80)}</em>
@@ -68,7 +67,7 @@ export function ThreadCard(props: ThreadCardProps) {
   ];
 
   return (
-    <article className={cx("du-developer-thread", className)} data-thread={thread.id} data-active={current || undefined} data-resolved={thread.resolved || undefined} data-draft={draft || undefined} aria-label={words.threadBy(first?.author.name ?? "")}>
+    <article style={props.style} className={cx("du-developer-thread", className)} data-thread={thread.id} data-active={current || undefined} data-resolved={thread.resolved || undefined} data-draft={draft || undefined} aria-label={words.threadBy(first?.author.name ?? "")}>
       {(place || thread.outdated || thread.resolved || draft) && (
         <header>
           {place && <span className="du-developer-thread-place">{place}</span>}

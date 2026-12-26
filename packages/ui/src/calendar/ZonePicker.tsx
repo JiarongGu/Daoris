@@ -1,4 +1,5 @@
 /* 选时区。可以搜城市、国家、缩写、偏移，中文英文都行。 */
+import type { RootProps } from "../foundation/utils.ts";
 import { useCalendarWords } from "./words.ts";
 import { useDeferredValue, useId, useMemo, useRef, useState } from "react";
 import { Icon } from "../foundation/icon.tsx";
@@ -22,7 +23,7 @@ export type ZonePickerProps = Pick<FieldProps, "label" | "hideLabel" | "help" | 
   clock?: Clock;
   /** 没有边框，放在别的输入框下面 */
   quiet?: boolean;
-};
+} & Pick<RootProps, "style" | "ref">;
 
 export function ZonePicker(props: ZonePickerProps) {
   const w = useCalendarWords();
@@ -35,7 +36,7 @@ export function ZonePicker(props: ZonePickerProps) {
   const now = useNow();
   const instant = at ? toInstant(at, value) : now;
   return (
-    <div className={`du-calendar-field ${className}`} data-size={size} data-invalid={error ? "" : undefined}>
+    <div style={props.style} ref={props.ref} className={`du-calendar-field ${className}`} data-size={size} data-invalid={error ? "" : undefined}>
       <span id={ids.label} className={hideLabel ? "du-foundation-hidden" : "du-calendar-label"}>{label}</span>
       <button ref={button} type="button" className="du-foundation-field du-calendar-zone-button" data-size={size} data-bare={quiet || undefined} data-quiet={quiet ? "" : undefined} disabled={disabled} aria-haspopup="dialog" aria-expanded={open}
         aria-label={`${label}：${zoneCity(w, value)}，${offsetLabel(offsetAt(instant, value))}`} aria-describedby={ids.note} onClick={() => setOpen(!open)}>

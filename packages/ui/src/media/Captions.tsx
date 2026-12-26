@@ -1,7 +1,8 @@
+import type { RootProps } from "../foundation/utils.ts";
 import { Icon } from "./core/icons.tsx";
 import { Area, Input } from "../foundation/input.tsx";
 import { SearchField } from "../forms/inputs/Text.tsx";
-import { useDeferredValue, useEffect, useMemo, useRef, useState, memo, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, memo, type KeyboardEvent, type ReactNode } from "react";
 import { Button, IconButton } from "../foundation/button.tsx";
 import { cueIndexAt, cuesAt } from "./core/captions.ts";
 import { idleDeck, useDeckPick, type MediaDeck } from "./core/deck.ts";
@@ -15,7 +16,7 @@ import "./styles/captions.css";
 
 export type CaptionSize = "sm" | "md" | "lg";
 
-export interface CaptionLayerProps {
+export interface CaptionLayerProps extends RootProps {
   cues: readonly Cue[];
   /** 接上播放机，字幕自己跟着走。 */
   deck?: MediaDeck;
@@ -25,16 +26,15 @@ export interface CaptionLayerProps {
   /** 控制条出来时抬高，别被挡住。 */
   raised?: boolean;
   language?: string;
-  className?: string;
 }
 
 /** 压在画面上的字幕。父元素要有 position: relative。 */
-export function CaptionLayer({ cues, deck, time = 0, size = "md", raised, language, className }: CaptionLayerProps) {
+export function CaptionLayer({ cues, deck, time = 0, size = "md", raised, language, className, style, ref }: CaptionLayerProps) {
   // 只在换句时重画，不跟着每一帧
   const shown = useDeckPick(deck ?? idleDeck, (now) => cuesAt(cues, deck ? now : time).map((cue) => cue.id).join("\n"));
   const lines = shown ? shown.split("\n").map((id) => cues.find((cue) => cue.id === id)) : [];
   return (
-    <div className={cx("du-media-captions", className)} data-size={size} data-raised={raised ? "" : undefined} lang={language}>
+    <div style={style} ref={ref} className={cx("du-media-captions", className)} data-size={size} data-raised={raised ? "" : undefined} lang={language}>
       {lines.map((cue) => cue && (
         <p key={cue.id}><span>{cue.speaker && <b>{cue.speaker}：</b>}{cue.text}</span></p>
       ))}
@@ -42,7 +42,7 @@ export function CaptionLayer({ cues, deck, time = 0, size = "md", raised, langua
   );
 }
 
-export interface TranscriptProps {
+export interface TranscriptProps extends RootProps<HTMLElement> {
   /** 按开始时间排好的句子。 */
   cues: readonly Cue[];
   deck?: MediaDeck;
@@ -58,13 +58,11 @@ export interface TranscriptProps {
   empty?: ReactNode;
   label?: string;
   language?: string;
-  className?: string;
-  style?: CSSProperties;
 }
 
 /** 整篇字幕：跟着声音走，点一句跳过去，能查找，能当场改。高度由外面给。 */
 export function Transcript({
-  cues, deck, time = -1, onSeek, onCueChange, onCueRemove, searchable = true, actions, empty, label, language, className, style,
+  cues, deck, time = -1, onSeek, onCueChange, onCueRemove, searchable = true, actions, empty, label, language, className, style, ref,
 }: TranscriptProps) {
   const words = useMediaWords();
   const current = useDeckPick(deck ?? idleDeck, (now) => cueIndexAt(cues, deck ? now : time));
@@ -132,7 +130,7 @@ export function Transcript({
   const lost = !follow && !term && !editing && current >= 0;
 
   return (
-    <section className={cx("du-media-transcript", className)} style={style} aria-label={label ?? words.transcript} lang={language}>
+    <section ref={ref} className={cx("du-media-transcript", className)} style={style} aria-label={label ?? words.transcript} lang={language}>
       {(searchable || actions) && cues.length > 0 && (
         <div className="du-media-transcript-top">
           {searchable && (

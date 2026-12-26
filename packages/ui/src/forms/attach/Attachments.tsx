@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { useState, type ReactNode } from "react";
 import { DropZone, type FileRules } from "../../files/DropZone.tsx";
 import { splitName } from "../../files/format.ts";
@@ -196,7 +197,7 @@ export function FileButton({ onFiles, accept, multiple = true, disabled, classNa
   );
 }
 
-export interface AttachmentEditorProps extends ControlProps, Pick<FileRules, "accept" | "maxSize" | "maxFiles"> {
+export interface AttachmentEditorProps extends ControlProps, Pick<FileRules, "accept" | "maxSize" | "maxFiles">, RootProps {
   items: readonly Attachment[];
   /** list 一行一个，信息全；grid 缩略图为主 */
   layout?: "list" | "grid";
@@ -212,14 +213,13 @@ export interface AttachmentEditorProps extends ControlProps, Pick<FileRules, "ac
   onReplace?: ((id: string, file: File) => void) | undefined;
   onRetry?: ((id: string) => void) | undefined;
   onPause?: ((id: string) => void) | undefined;
-  className?: string;
 }
 
 /** 打开着的是哪一个、在看还是在改 */
 type Shown = { id: string; mode: "view" | "edit" } | null;
 
 /** 附件编辑：添加、改名、说明、排序、替换、裁图、改文本、暂停与重试。清单由外面拿着，这里只显示和报告。 */
-export function AttachmentEditor({ items, layout = "list", accept, maxSize, maxFiles, onAdd, onRemove, onRename, onCaption, onMove, onReplace, onRetry, onPause, className, ...rest }: AttachmentEditorProps) {
+export function AttachmentEditor({ items, layout = "list", accept, maxSize, maxFiles, onAdd, onRemove, onRename, onCaption, onMove, onReplace, onRetry, onPause, className, style, ref, ...rest }: AttachmentEditorProps) {
   const words = useWords();
   const control = useControl(rest);
   const [shown, setShown] = useState<Shown>(null);
@@ -229,7 +229,7 @@ export function AttachmentEditor({ items, layout = "list", accept, maxSize, maxF
   const close = () => setShown(null);
 
   return (
-    <div {...control.region} role="group" className={cx("du-forms-attach", className)} data-size={control.size} data-tone={control.tone}>
+    <div style={style} ref={ref} {...control.region} role="group" className={cx("du-forms-attach", className)} data-size={control.size} data-tone={control.tone}>
       {!still && onAdd && (
         <DropZone variant={items.length ? "strip" : "panel"} accept={accept} maxSize={maxSize} maxFiles={maxFiles} already={items.length} taken={items.map((item) => item.name)} multiple={maxFiles !== 1}
           onFiles={({ accepted }) => { if (accepted.length) onAdd(accepted); }} />

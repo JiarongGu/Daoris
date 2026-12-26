@@ -1,3 +1,5 @@
+import { cx } from "../foundation/utils.ts";
+import type { RootProps } from "../foundation/utils.ts";
 import { useWorkspaceWords } from "./words.ts";
 import { beginDrag } from "../foundation/drag.ts";
 import { Input } from "../foundation/input.tsx";
@@ -31,7 +33,7 @@ export interface BoardCardState {
   menu: ReactNode;
 }
 
-export interface BoardProps<T extends { id: string }> {
+export interface BoardProps<T extends { id: string }> extends Pick<RootProps<HTMLElement>, "className" | "ref"> {
   columns: readonly BoardColumn<T>[];
   renderCard: (card: T, state: BoardCardState) => ReactNode;
   /** 读屏和播报用的卡片名。 */
@@ -141,7 +143,7 @@ function scrollNearEdge(root: HTMLElement, column: string | null, x: number, y: 
 
 export function Board<T extends { id: string }>({
   columns, renderCard, getCardLabel, label: ownLabel, onMove, canMove, onOpen, current: selectedId, onAddCard, addLabel: ownAddLabel,
-  closed, defaultClosed = NONE, onClosedChange, columnMenu, renderEmpty, columnWidth = 288, maxColumnHeight,
+  closed, defaultClosed = NONE, onClosedChange, columnMenu, renderEmpty, columnWidth = 288, maxColumnHeight, className, ref,
 }: BoardProps<T>) {
   const w = useWorkspaceWords();
   const label = ownLabel ?? w.board;
@@ -394,7 +396,7 @@ export function Board<T extends { id: string }>({
   } as CSSProperties;
 
   return (
-    <section className="du-workspace-root du-workspace-board" aria-label={label} style={style} data-capped={maxColumnHeight !== undefined || undefined} data-dragging={pointer ? true : undefined}>
+    <section ref={ref} className={cx("du-workspace-root du-workspace-board", className)} aria-label={label} style={style} data-capped={maxColumnHeight !== undefined || undefined} data-dragging={pointer ? true : undefined}>
       {movable && <p id={helpId} hidden>{w.moveHelp}</p>}
       {failure && (
         <Callout size="sm" tone="danger" live

@@ -1,3 +1,4 @@
+import type { RootProps } from "../foundation/utils.ts";
 import { useFileWords, type FileWords } from "./words.ts";
 import { Avatar } from "../foundation/avatar.tsx";
 import { Person } from "../foundation/person.tsx";
@@ -41,7 +42,7 @@ export interface FileOperation {
   reason?: string;
 }
 
-export interface OperationHistoryProps {
+export interface OperationHistoryProps extends RootProps<HTMLElement> {
   /** 从新到旧。 */
   operations: readonly FileOperation[];
   label?: string;
@@ -58,7 +59,6 @@ export interface OperationHistoryProps {
   hasMore?: boolean;
   onLoadMore?: () => void;
   now?: FileTime;
-  className?: string;
 }
 
 const marks = (w: FileWords): Record<OperationType, { icon: FilesIconName; word: string }> => ({
@@ -191,7 +191,7 @@ export function OperationHistory(props: OperationHistoryProps) {
   };
 
   return (
-    <section aria-label={label} className={cx("du-files-root du-files-operations", className)} onKeyDown={onKeyDown}>
+    <section style={props.style} ref={props.ref} aria-label={label} className={cx("du-files-root du-files-operations", className)} onKeyDown={onKeyDown}>
       <div className="du-files-operations-bar">
         {onUndo && (
           <Button size="sm" variant="ghost" icon="undo" disabledReason={latest ? undefined : w.nothingToUndo} hint={latest && w.undoWhat(describeOperation(w, latest))} onClick={() => latest && onUndo(latest)}>

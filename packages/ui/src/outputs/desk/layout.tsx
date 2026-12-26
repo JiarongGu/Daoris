@@ -4,8 +4,8 @@
 */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { IconButton } from "../../foundation/button.tsx";
-import { useControlled, useWidth } from "../../foundation/hooks.ts";
-import { clamp } from "../../foundation/utils.ts";
+import { useControlled, useWidth, useMergedRef } from "../../foundation/hooks.ts";
+import { clamp, type RootProps, cx } from "../../foundation/utils.ts";
 import { ResizeEdge } from "../../navigation/layout/ResizeEdge";
 import type { MenuEntryList } from "../../navigation/overlay/Menu";
 import { useOutputParts, useOutputs } from "../provider.tsx";
@@ -18,7 +18,7 @@ import "../styles/desk.css";
 
 const ROOM = 380, LIST = 360;
 
-export interface OutputLayoutProps {
+export interface OutputLayoutProps extends RootProps {
   /** 对话。 */
   children: ReactNode;
   /** 看一项时面板的宽度，像素。只列清单时窄得多，另由人拖。 */
@@ -32,11 +32,12 @@ export interface OutputLayoutProps {
   empty?: ReactNode;
 }
 
-export function OutputLayout({ children, width: held, defaultWidth = 520, minWidth = 340, maxWidth = 1100, onWidthChange, narrowAt = 820, empty }: OutputLayoutProps) {
+export function OutputLayout({ children, width: held, defaultWidth = 520, minWidth = 340, maxWidth = 1100, onWidthChange, narrowAt = 820, empty, className, style, ref }: OutputLayoutProps) {
   const words = useWords();
   const { over: overlaid } = useOutputParts();
   const { view: { placement }, current, shown, place, session } = useOutputs();
   const root = useRef<HTMLDivElement>(null), panel = useRef<HTMLElement>(null);
+  const outer = useMergedRef(root, ref);
   const room = useWidth(root);
   const narrow = room > 0 && room < narrowAt;
   const [wanted, setWanted] = useControlled(held, defaultWidth, onWidthChange);
@@ -90,7 +91,7 @@ export function OutputLayout({ children, width: held, defaultWidth = 520, minWid
   ];
 
   return (
-    <div ref={root} className="du-outputs-layout" data-place={placement} data-narrow={narrow || undefined} data-reading={reading || undefined} style={{ "--_side": `${side}px`, "--_x": spot.x, "--_y": spot.y } as CSSProperties}>
+    <div ref={outer} className={cx("du-outputs-layout", className)} data-place={placement} data-narrow={narrow || undefined} data-reading={reading || undefined} style={{ "--_side": `${side}px`, "--_x": spot.x, "--_y": spot.y, ...style } as CSSProperties}>
       <div className="du-outputs-main" inert={over}>{children}</div>
       {over && <button type="button" className="du-outputs-scrim" tabIndex={-1} aria-label={words.scrim} onClick={() => place("tucked")} />}
       {placement !== "closed" && (

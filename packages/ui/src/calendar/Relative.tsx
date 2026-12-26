@@ -1,4 +1,6 @@
 /* 会走的时间：多久以前，还有多久。 */
+import { cx } from "../foundation/utils.ts";
+import type { RootProps } from "../foundation/utils.ts";
 import { useCalendarWords } from "./words.ts";
 import { useEffect, useRef } from "react";
 import { ProgressRing } from "../foundation/loading.tsx";
@@ -42,10 +44,10 @@ export type CountdownProps = {
   onDone?: () => void;
   doneText?: string;
   label?: string;
-};
+} & RootProps<HTMLSpanElement>;
 
 /** 一小时以内按秒走，再长按分钟走。读屏软件只在整分时听到。 */
-export function Countdown({ to, from, onDone, doneText: ownDoneText, label: ownLabel }: CountdownProps) {
+export function Countdown({ to, from, onDone, doneText: ownDoneText, label: ownLabel, className, style, ref }: CountdownProps) {
   const w = useCalendarWords();
   const doneText = ownDoneText ?? w.timeUp;
   const label = ownLabel ?? w.timeLeft;
@@ -64,7 +66,7 @@ export function Countdown({ to, from, onDone, doneText: ownDoneText, label: ownL
   const text = done ? doneText : left >= 86_400 ? w.daysHours(Math.floor(left / 86_400), Math.floor((left % 86_400) / 3600)) : hours ? w.hoursMinutes(hours, minutes) : `${pad(minutes)}:${pad(seconds)}`;
   const part = from === undefined || to <= from ? null : Math.max(0, Math.min(1, (now - from) / (to - from)));
   return (
-    <span className="du-calendar-countdown" data-done={done ? "" : undefined} data-urgent={!done && left <= 60 ? "" : undefined} role="timer" aria-label={`${label}：${done ? doneText : hours ? w.hoursMinutes(hours, minutes) : minutes ? w.minutes(minutes) : w.underMinute}`}>
+    <span style={style} ref={ref} className={cx("du-calendar-countdown", className)} data-done={done ? "" : undefined} data-urgent={!done && left <= 60 ? "" : undefined} role="timer" aria-label={`${label}：${done ? doneText : hours ? w.hoursMinutes(hours, minutes) : minutes ? w.minutes(minutes) : w.underMinute}`}>
       {part !== null && <ProgressRing aria-hidden label={label} value={1 - part} max={1} size={18} tone={!done && left <= 60 ? "danger" : "accent"} />}
       <span aria-hidden="true">{text}</span>
     </span>

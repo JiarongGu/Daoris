@@ -1,3 +1,4 @@
+import type { RootProps } from "../foundation/utils.ts";
 import { useFileWords } from "./words.ts";
 import { Area } from "../foundation/input.tsx";
 import { useId, useRef, useState } from "react";
@@ -36,7 +37,7 @@ function tagChange(before: readonly FileTag[], tags: readonly FileTag[]): FileTa
   };
 }
 
-export interface FileDetailsProps {
+export interface FileDetailsProps extends RootProps<HTMLElement> {
   /** 一项看明细，多项看合计，没有就看 fallback。 */
   entries: readonly FileEntry[];
   /** 所在位置的文字。 */
@@ -66,7 +67,6 @@ export interface FileDetailsProps {
   /** 一项都没选时显示什么。 */
   fallback?: ReactNode;
   onClose?: () => void;
-  className?: string;
 }
 
 /** 选中项目的明细。选了多项就看合计，标签可以一起改。 */
@@ -75,7 +75,7 @@ export function FileDetails(props: FileDetailsProps) {
   const { entries, className, onClose, fallback } = props;
   const only = entries.length === 1 ? entries[0] : undefined;
   return (
-    <section aria-label={w.facts} className={cx("du-files-root du-files-info", className)}>
+    <section style={props.style} ref={props.ref} aria-label={w.facts} className={cx("du-files-root du-files-info", className)}>
       {onClose && <IconButton icon="close" label={w.hideFacts} size="xs" className="du-files-info-close" onClick={onClose} />}
       {entries.length === 0 ? (
         (fallback ?? (
@@ -381,7 +381,7 @@ export interface StorageShare {
   bytes: number;
 }
 
-export interface StorageMeterProps {
+export interface StorageMeterProps extends RootProps<HTMLElement> {
   shares: readonly StorageShare[];
   /** 一共有多少空间。不写就只比较各类占多少。 */
   capacity?: number;
@@ -390,11 +390,10 @@ export interface StorageMeterProps {
   selectedKind?: FileKind | null;
   onSelectKind?: (kind: FileKind | null) => void;
   label?: string;
-  className?: string;
 }
 
 /** 空间用在哪了。点一类可以筛出来。 */
-export function StorageMeter({ shares, capacity, warnAt = 0.9, selectedKind = null, onSelectKind, label: ownLabel, className }: StorageMeterProps) {
+export function StorageMeter({ shares, capacity, warnAt = 0.9, selectedKind = null, onSelectKind, label: ownLabel, className, style, ref }: StorageMeterProps) {
   const w = useFileWords();
   const label = ownLabel ?? w.space;
   const used = shares.reduce((sum, share) => sum + share.bytes, 0);
@@ -407,7 +406,7 @@ export function StorageMeter({ shares, capacity, warnAt = 0.9, selectedKind = nu
   };
   const paint = (kind: FileKind) => ({ background: kind === "other" ? "var(--du-faint, var(--du-subtle))" : `var(--du-hue-${hues[kind]})` });
   return (
-    <section aria-label={label} className={cx("du-files-root du-files-meter", className)}>
+    <section style={style} ref={ref} aria-label={label} className={cx("du-files-root du-files-meter", className)}>
       <p className="du-files-meter-text">
         <strong>{formatBytes(used)}</strong>
         {capacity !== undefined && <span> / {formatBytes(capacity)}</span>}

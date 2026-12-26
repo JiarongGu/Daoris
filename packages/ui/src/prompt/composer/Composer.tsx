@@ -8,7 +8,7 @@ import { useFilePick } from "../../files/pick.tsx";
 import { announce } from "../../foundation/announce.ts";
 import { useLatest, useMedia } from "../../foundation/hooks.ts";
 import { Icon } from "../../foundation/icon.tsx";
-import { chain, cx, isApple, mergeRefs } from "../../foundation/utils.ts";
+import { chain, cx, isApple, mergeRefs, type RootProps } from "../../foundation/utils.ts";
 import { draftLength, draftOf, draftText, emptyDraft, isBlank, isToken, sliceDraft, trimDraft } from "../core/draft.ts";
 import { PromptEditor, type PromptEditorHandle, type PromptEditorProps } from "../editor/PromptEditor.tsx";
 import type { ComposerActivity, DraftMeta, DraftPoint, DraftReason, Handled, PromptAttachment, PromptDraft, PromptMode, PromptQuote, PromptSubmission, SendHow } from "../types.ts";
@@ -246,30 +246,30 @@ export function ComposerShelf({ className, ...rest }: ComponentPropsWithRef<"div
   return <div {...rest} className={cx("du-prompt-shelf", className)} />;
 }
 
-export interface ComposerBarProps { start?: ReactNode; end?: ReactNode; className?: string }
+export interface ComposerBarProps extends RootProps { start?: ReactNode; end?: ReactNode; }
 
 /** 文字下面的一排。左边选做法，右边是发送。窄了左边先收起文字。 */
-export function ComposerBar({ start, end, className }: ComposerBarProps) {
-  return <div className={cx("du-prompt-bar", className)}><div className="du-prompt-bar-start">{start}</div><div className="du-prompt-bar-end">{end}</div></div>;
+export function ComposerBar({ start, end, className, style, ref }: ComposerBarProps) {
+  return <div style={style} ref={ref} className={cx("du-prompt-bar", className)}><div className="du-prompt-bar-start">{start}</div><div className="du-prompt-bar-end">{end}</div></div>;
 }
 
 /** 标明正处在哪一种输入方式，按一下退出。 */
-export function ComposerMode() {
+export function ComposerMode({ className, style, ref }: RootProps<HTMLButtonElement>) {
   const { mode, setMode, editor } = useComposer();
   const words = usePromptWords();
   if (!mode) return null;
   return (
-    <button type="button" className="du-prompt-mode" aria-label={words.mode.leave(mode.name)} onClick={() => { setMode(null); editor.current?.focus(); }}>
+    <button style={style} ref={ref} type="button" className={cx("du-prompt-mode", className)} aria-label={words.mode.leave(mode.name)} onClick={() => { setMode(null); editor.current?.focus(); }}>
       {mode.icon && <Icon name={mode.icon} size="sm" />}<span>{mode.name}</span><Icon name="close" size="xs" />
     </button>
   );
 }
 
-export interface ComposerFootProps { children?: ReactNode; /** 左边那几枚后面的说明，放不下另起一行，总是写全。 */ description?: ReactNode; end?: ReactNode }
+export interface ComposerFootProps extends RootProps { children?: ReactNode; /** 左边那几枚后面的说明，放不下另起一行，总是写全。 */ description?: ReactNode; end?: ReactNode }
 
 /** 那一行的样子。输入框换成别的、或者根本没有输入框时，也能单独放在同一个位置。 */
-export function FootLine({ children, description, end }: ComposerFootProps) {
-  return <div className="du-prompt-foot">
+export function FootLine({ children, description, end, className, style, ref }: ComposerFootProps) {
+  return <div style={style} ref={ref} className={cx("du-prompt-foot", className)}>
     <div className="du-prompt-foot-start">{typeof children === "string" ? <span className="du-prompt-foot-label" title={children}>{children}</span> : children}{description && <span className="du-prompt-foot-note">{description}</span>}</div>
     <div className="du-prompt-foot-end">{end}</div>
   </div>;

@@ -2,6 +2,7 @@
   拼好的一整条输入栏。每样能力是一个可选的属性：给了就出现，不给就没有这块界面，也没有它的快捷键。
   排法不合用时，直接用 Composer、ComposerBox、ComposerEditor、ComposerBar 自己摆，零件是同一批。
 */
+import type { RootProps } from "../../foundation/utils.ts";
 import { isValidElement, useEffect, useRef, useState, type ReactNode } from "react";
 import { IconButton } from "../../foundation/button.tsx";
 import { GlyphDrawing } from "../../foundation/icon.tsx";
@@ -49,7 +50,7 @@ export interface DictationCapability {
 /** 通话按钮上的声波。只有这里用得上，笔画就留在这里。 */
 const wave = "M3.5 8.5v3M7 5.5v9M10.5 3v14M14 6.5v7M17 8.5v3";
 
-export interface PromptComposerProps extends Omit<ComposerProps, "children">, Pick<PromptEditorProps, "placeholder" | "sources" | "ghost" | "onGhostAccept" | "autoFocus" | "onTokenPress">, Pick<ComposerEditorProps, "onLongText" | "longText"> {
+export interface PromptComposerProps extends Omit<ComposerProps, "children">, Pick<PromptEditorProps, "placeholder" | "sources" | "ghost" | "onGhostAccept" | "autoFocus" | "onTokenPress">, Pick<ComposerEditorProps, "onLongText" | "longText">, Pick<RootProps, "style" | "ref"> {
   /** 附件上的动作。附件本身用 attachments 给。 */
   attach?: Omit<AttachmentTrayProps, "items">;
   /** 引用上的动作。引用本身用 quotes 给。 */
@@ -167,5 +168,5 @@ function Inside(props: PromptComposerProps) {
 export function PromptComposer(props: PromptComposerProps) {
   const { request, requestKey, attach, quote, to, tools, run, budget, permission, context, dictation, call, onCall, send, queue, history, library, shortcuts, notice, start, end, header, footer, footNote, footEnd, placeholder, sources, ghost, onGhostAccept, autoFocus, onTokenPress, onLongText, longText, ...composer } = props;
   const whole = <Composer {...composer}><Inside {...props} /></Composer>;
-  return <ComposerSwitch request={request} {...(requestKey === undefined ? {} : { requestKey })}>{whole}</ComposerSwitch>;
+  return <ComposerSwitch style={props.style} ref={props.ref} request={request} {...(requestKey === undefined ? {} : { requestKey })}>{whole}</ComposerSwitch>;
 }

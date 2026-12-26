@@ -4,9 +4,9 @@ import { Empty } from "../../foundation/empty.tsx";
 import { Badge } from "../../foundation/status.tsx";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { Icon } from "../../foundation/icon.tsx";
-import { cx, type Tone } from "../../foundation/utils.ts";
+import { cx, type Tone, type RootProps } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
-import type { Awaitable, RootProps } from "../core/types.ts";
+import type { Awaitable } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { Meta, Section } from "../parts/basics.tsx";
 import { layerRepositories, reach, route } from "./graph.ts";
@@ -30,7 +30,7 @@ export interface RepositoryMapProps extends RootProps {
 }
 
 /** 一个项目的几个仓库和它们的依赖。指着一个，就看到它依赖谁、改了会影响谁。 */
-export function RepositoryMap({ repositories, onAdd, onOpen, onUsesChange, onIncludedChange, onRemove, className, id }: RepositoryMapProps) {
+export function RepositoryMap({ repositories, onAdd, onOpen, onUsesChange, onIncludedChange, onRemove, className,  }: RepositoryMapProps) {
   const { list: listed } = useWords();
   const { repositories: w, common } = useContextWords();
   const [focus, setFocus] = useState<string>();
@@ -72,7 +72,7 @@ export function RepositoryMap({ repositories, onAdd, onOpen, onUsesChange, onInc
   }, [repositories]);
 
   return (
-    <Section id={id} className={className} title={w.title} description={w.hint} actions={onAdd && <Button size="sm" icon="plus" onClick={onAdd}>{w.add}</Button>}>
+    <Section className={className} title={w.title} description={w.hint} actions={onAdd && <Button size="sm" icon="plus" onClick={onAdd}>{w.add}</Button>}>
       {cycle.length > 0 && <Callout size="sm" tone="warning">{w.cycle(names(cycle))}</Callout>}
       {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       {repositories.length === 0 ? <Empty art={<Icon name="branch" size="xl" />} title={w.empty} description={w.emptyHint} actions={onAdd && <Button size="sm" icon="plus" onClick={onAdd}>{w.add}</Button>} /> : (

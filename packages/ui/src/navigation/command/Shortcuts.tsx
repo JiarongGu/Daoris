@@ -1,3 +1,5 @@
+import { useMergedRef } from "../../foundation/hooks.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import { SearchField } from "../../forms/inputs/Text.tsx";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "../../foundation/icon.tsx";
@@ -15,18 +17,18 @@ import "../core/tokens.css";
 import { Highlight } from "../../foundation/text.tsx";
 import "./command.css";
 
-export interface ShortcutRecorderProps {
+export interface ShortcutRecorderProps extends RootProps {
   label: string;
   /** Told once the keys have been let rest: a second stroke may follow the first. */
   onRecord: (keys: string) => void;
   onClear?: () => void;
   onCancel: () => void;
-  className?: string;
 }
 
 /** Takes the next keys pressed as a shortcut. While it listens nothing else in the window hears them. */
-export function ShortcutRecorder({ label, onRecord, onClear, onCancel, className }: ShortcutRecorderProps) {
+export function ShortcutRecorder({ label, onRecord, onClear, onCancel, className, style, ref }: ShortcutRecorderProps) {
   const labels = useLabels(), node = useRef<HTMLDivElement>(null), [strokes, setStrokes] = useState<Stroke[]>([]), [wrong, setWrong] = useState(false);
+  const outer = useMergedRef(node, ref);
   const text = strokes.map(stroke => strokeText(stroke)).join(" "), finish = useEvent(() => { if (text) onRecord(text); });
   useEffect(() => node.current?.focus({ preventScroll: true }), []);
   useEffect(() => {
@@ -48,15 +50,14 @@ export function ShortcutRecorder({ label, onRecord, onClear, onCancel, className
     setWrong(false);
     setStrokes([...strokes, made].slice(0, 2));
   };
-  return <div ref={node} tabIndex={0} role="textbox" aria-readonly="true" aria-label={label} aria-invalid={wrong || undefined} className={cx("du-navigation-scope du-navigation-recorder", className)} onKeyDown={press} onBlur={() => { if (text) finish(); else onCancel(); }}>
+  return <div style={style} ref={outer} tabIndex={0} role="textbox" aria-readonly="true" aria-label={label} aria-invalid={wrong || undefined} className={cx("du-navigation-scope du-navigation-recorder", className)} onKeyDown={press} onBlur={() => { if (text) finish(); else onCancel(); }}>
     {text ? <Shortcut keys={text} /> : <span>{wrong ? labels.recordInvalid : labels.record}</span>}
   </div>;
 }
 const pickKeys = ({ key, ctrlKey, metaKey, altKey, shiftKey }: KeyboardEvent) => ({ key, ctrlKey, metaKey, altKey, shiftKey });
 
-export interface ShortcutListProps {
+export interface ShortcutListProps extends RootProps {
   size?: Size;
-  className?: string;
   /** Only shows them. */
   readOnly?: boolean;
 }
@@ -66,7 +67,7 @@ const written = (keys: string, between: string, then: string) =>
   keys.trim().split(/\s+/).map(stroke => describeShortcut(stroke).map(key => key.shown).join(between)).join(then);
 
 /** Every command with its keys, to look one up by name or by keys and to choose others. */
-export function ShortcutList({ size, className, readOnly }: ShortcutListProps) {
+export function ShortcutList({ size, className, readOnly, style, ref }: ShortcutListProps) {
   const labels = useLabels(), own = useSize(size), registry = useCommandRegistry(), { commands, bindings } = useCommandSnapshot();
   const [query, setQuery] = useState(""), [writing, setWriting] = useState<string | null>(null), [clash, setClash] = useState<{ id: string; keys: string; other: string; otherId: string } | null>(null);
   const groups = useMemo(() => {
@@ -89,7 +90,7 @@ export function ShortcutList({ size, className, readOnly }: ShortcutListProps) {
     if (other) setClash({ id, keys, other: other.title, otherId: other.id }); else { registry.bind(id, [keys]); setClash(null); }
     done();
   };
-  return <div className={cx("du-navigation-scope du-navigation-keys", className)} data-size={own}>
+  return <div style={style} ref={ref} className={cx("du-navigation-scope du-navigation-keys", className)} data-size={own}>
     <div className="du-navigation-keys-head">
       <SearchField size="sm" value={query} label={labels.shortcutsSearch} onChange={setQuery} />
       {!readOnly && <Button size="sm" variant="ghost" aria-disabled={!Object.keys(bindings).length || undefined} onClick={() => { registry.resetBindings(); setClash(null); }}>{labels.resetAll}</Button>}

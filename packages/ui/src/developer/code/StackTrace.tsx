@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { Icon } from "../../foundation/icon.tsx";
 import { IconButton, CopyButton } from "../../foundation/button.tsx";
-import { cx } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import { splitPath } from "../core/text.ts";
 import { parseStack, type StackFrame } from "../core/trace.ts";
 import { FileLink, placeText, type OpenFile } from "../parts/links.tsx";
@@ -10,12 +10,11 @@ import { useWords } from "../words.ts";
 import "../styles/base.css";
 import "../styles/code.css";
 
-export interface StackTraceProps {
+export interface StackTraceProps extends RootProps<HTMLElement> {
   value: string;
   onOpen?: OpenFile;
   /** 一开始就把依赖的帧也列出来。 */
   defaultOpen?: boolean;
-  className?: string;
 }
 
 type Group = { external: boolean; frames: StackFrame[]; key: number };
@@ -30,7 +29,7 @@ function grouped(frames: readonly StackFrame[]): Group[] {
   return groups;
 }
 
-export function StackTrace({ value, onOpen, defaultOpen = false, className }: StackTraceProps) {
+export function StackTrace({ value, onOpen, defaultOpen = false, className, style, ref }: StackTraceProps) {
   const words = useWords();
   const sections = useMemo(() => parseStack(value), [value]);
   const [raw, setRaw] = useState(false);
@@ -38,7 +37,7 @@ export function StackTrace({ value, onOpen, defaultOpen = false, className }: St
   const plain = raw || !sections.length;
   const first = sections[0]?.title || value.split(/\r?\n/, 1)[0];
   return (
-    <section className={cx("du-developer-trace", className)} aria-label={words.stack}>
+    <section style={style} ref={ref} className={cx("du-developer-trace", className)} aria-label={words.stack}>
       <header>
         <Icon name="failure" size="md" />
         <strong title={first}>{first}</strong>

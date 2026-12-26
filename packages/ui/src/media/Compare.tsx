@@ -1,3 +1,4 @@
+import type { RootProps } from "../foundation/utils.ts";
 import { Badge } from "../foundation/status.tsx";
 import { Icon } from "./core/icons.tsx";
 import { useState, type CSSProperties, type KeyboardEvent } from "react";
@@ -25,7 +26,7 @@ export interface ComparePicture {
   label?: string;
 }
 
-export interface CompareProps {
+export interface CompareProps extends RootProps {
   before: ComparePicture;
   after: ComparePicture;
   mode?: CompareMode;
@@ -40,8 +41,6 @@ export interface CompareProps {
   /** 画面的宽高比；默认跟随“之前”那张。 */
   ratio?: number;
   maxZoom?: number;
-  className?: string;
-  style?: CSSProperties;
 }
 
 const icons = { slide: "slide", side: "columns", fade: "layers", difference: "difference" } as const;
@@ -50,7 +49,7 @@ const every: readonly CompareMode[] = ["slide", "side", "fade", "difference"];
 /** 两张图对着看。缩放和平移两边同步。 */
 export function Compare({
   before, after, mode, defaultMode = "slide", onModeChange, modes = every, position, defaultPosition = 50, onPositionChange,
-  ratio, maxZoom, className, style,
+  ratio, maxZoom, className, style, ref,
 }: CompareProps) {
   const words = useMediaWords();
   const [way, setWay] = useControlled<CompareMode>(mode, modes.includes(defaultMode) ? defaultMode : modes[0], onModeChange);
@@ -127,7 +126,7 @@ export function Compare({
   const percent = `${Math.round(share)}%`;
 
   return (
-    <div className={cx("du-media-compare", className)} style={style} onKeyDown={keys}>
+    <div ref={ref} className={cx("du-media-compare", className)} style={style} onKeyDown={keys}>
       <div className="du-media-compare-stage" data-mode={way} data-theme="dark" data-grab={zoom.fitted ? undefined : ""} data-held={zoom.held ? "" : undefined}
         style={{ aspectRatio: ratio ?? (natural ? natural.width / natural.height : 3 / 2) }}>
         {!failed && (way === "side" ? (

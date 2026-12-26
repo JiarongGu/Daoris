@@ -9,7 +9,7 @@ import { IconButton, TextButton } from "../../foundation/button.tsx";
 import { useNow } from "../../foundation/hooks.ts";
 import { Icon } from "../../foundation/icon.tsx";
 import { Spinner } from "../../foundation/spinner.tsx";
-import { cx, moveItem } from "../../foundation/utils.ts";
+import { cx, moveItem, type RootProps } from "../../foundation/utils.ts";
 import { untilText } from "../core/format.ts";
 import { Layer } from "../core/layer.tsx";
 import { EntryMenu } from "../parts/menu.tsx";
@@ -17,7 +17,7 @@ import type { Handled, QueuedPrompt, ToolEntry } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import "../styles/queue.css";
 
-export interface PromptQueueProps {
+export interface PromptQueueProps extends RootProps<HTMLElement> {
   items: readonly QueuedPrompt[];
   paused?: boolean;
   onPausedChange?: (paused: boolean) => void;
@@ -32,7 +32,6 @@ export interface PromptQueueProps {
   onRetry?: (id: string) => Handled;
   /** 先显示几条，默认 3。 */
   limit?: number;
-  className?: string;
 }
 
 const movable = (item: QueuedPrompt) => item.state === "waiting" || item.state === "held" || item.state === "failed";
@@ -79,7 +78,7 @@ export function PromptQueue(props: PromptQueueProps) {
   const order = useReorder<HTMLOListElement>({ count: shown.length, name: at => shown[at]!.text.slice(0, 24), movable: at => movable(shown[at]!), onMove: (from, to) => onReorder?.(moveItem(items.map(item => item.id), from, to)) });
   if (items.length === 0) return null;
   return (
-    <section className={cx("du-prompt-queue", className)} aria-label={words.queue.title(items.length)} data-paused={paused || undefined}>
+    <section style={props.style} ref={props.ref} className={cx("du-prompt-queue", className)} aria-label={words.queue.title(items.length)} data-paused={paused || undefined}>
       <header>
         <span>{words.queue.title(items.length)}{paused && <small>{words.queue.paused}</small>}</span>
         {onPausedChange && <TextButton tone="neutral" icon={paused ? "play" : "pause"} onClick={() => onPausedChange(!paused)} className="du-prompt-link">{paused ? words.queue.resume : words.queue.pause}</TextButton>}

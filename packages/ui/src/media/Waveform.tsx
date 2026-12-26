@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import type { RootProps } from "../foundation/utils.ts";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { MediaDeck } from "./core/deck.ts";
 import { useTimeline } from "./core/deck.ts";
 import { clamp } from "./core/geometry.ts";
@@ -10,7 +11,7 @@ import { useMediaWords } from "./core/words.tsx";
 import "./styles/base.css";
 import "./styles/wave.css";
 
-export interface WaveformProps {
+export interface WaveformProps extends RootProps {
   /** 0 到 1 的峰值，用 peaksFrom 或 decodePeaks 得到。 */
   peaks: Peaks;
   /** 接上播放机后，时间、总长和跳转都由它负责。 */
@@ -38,15 +39,13 @@ export interface WaveformProps {
   onZoomChange?: (zoom: number) => void;
   label?: string;
   disabled?: boolean;
-  className?: string;
-  style?: CSSProperties;
 }
 
 /** 声音的样子：点哪里播哪里，可以拖选一段、放大、拖动标记。 */
 export function Waveform({
   peaks, deck, time: givenTime, duration: givenDuration, playing: givenPlaying, onSeek, height = 72, bar = 2, gap = 2,
   markers = [], onMarkerPick, onMarkerMove, selected = null, onSelectedChange, zoom, defaultZoom = 1, maxZoom = 24, onZoomChange,
-  label, disabled = false, className, style,
+  label, disabled = false, className, style, ref,
 }: WaveformProps) {
   const words = useMediaWords();
   const { time, duration, playing, seek } = useTimeline({ deck, time: givenTime, duration: givenDuration, playing: givenPlaying, onSeek });
@@ -170,7 +169,7 @@ export function Waveform({
   );
 
   return (
-    <div className={cx("du-media-wave", className)} style={style} data-disabled={usable ? undefined : ""} data-marked={markers.length ? "" : undefined}>
+    <div ref={ref} className={cx("du-media-wave", className)} style={style} data-disabled={usable ? undefined : ""} data-marked={markers.length ? "" : undefined}>
       <div ref={frame.ref} className="du-media-wave-frame">
         <div className="du-media-wave-track" style={{ width: scale > 1 ? inner : "100%" }}>
           <div className="du-media-wave-surface" tabIndex={usable ? 0 : -1} role="slider" aria-label={label ?? words.waveform} aria-disabled={!usable || undefined}

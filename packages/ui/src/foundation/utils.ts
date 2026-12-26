@@ -1,4 +1,11 @@
-import type { Ref, RefCallback } from "react";
+import type { CSSProperties, Ref, RefCallback } from "react";
+
+/** 每个组件的最外层都收这三样，写在自己的属性里就行。 */
+export interface RootProps<E = HTMLDivElement> {
+  className?: string;
+  style?: CSSProperties;
+  ref?: Ref<E>;
+}
 
 /** 三档常用尺寸，按钮、标签、头像、提示都用同一组名字。 */
 export type Size = "sm" | "md" | "lg";

@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { useCallback, useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { cx, useLatest, useReducedMotion } from "../core/foundation.ts";
 import type { Area, ContentTarget, Rect } from "../types.ts";
@@ -42,7 +43,7 @@ export interface PreviewHandle {
   focus: () => void;
 }
 
-export interface PreviewFrameProps {
+export interface PreviewFrameProps extends Pick<RootProps, "className" | "style"> {
   /** 要显示的页面源代码。改动即重新载入。内容安全策略、点选和报错用的脚本，由宿主先写进去。 */
   html?: string | undefined;
   /** 或者一个地址，例如本机的预览服务。 */
@@ -68,7 +69,6 @@ export interface PreviewFrameProps {
    */
   onCall?: ((name: string, input: unknown) => unknown) | undefined;
   ref?: Ref<PreviewHandle> | undefined;
-  className?: string | undefined;
 }
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
@@ -89,7 +89,7 @@ function readFacts(value: unknown): ElementFacts {
 let picks = 0;
 
 /** 隔离的网页预览。页面在自己的沙箱里跑，碰不到外面；外面靠消息知道它出了什么错、用户点了哪里。 */
-export function PreviewFrame({ html, src, title, sandbox = "allow-scripts", token, picking = false, marks, vars, reloads = 0, onMessage, onCall, ref, className }: PreviewFrameProps) {
+export function PreviewFrame({ html, src, title, sandbox = "allow-scripts", token, picking = false, marks, vars, reloads = 0, onMessage, onCall, ref, className, style }: PreviewFrameProps) {
   const frame = useRef<HTMLIFrameElement>(null);
   const own = useId();
   const word = token ?? own;
@@ -180,7 +180,7 @@ export function PreviewFrame({ html, src, title, sandbox = "allow-scripts", toke
   useEffect(() => { if (ready) send({ type: "vars", values: JSON.parse(varKey) as unknown }); }, [ready, varKey, send]);
 
   return (
-    <iframe key={reloads} ref={frame} title={title} sandbox={sandbox} referrerPolicy="no-referrer" data-shown={shown === source || undefined} onLoad={() => show()} className={cx("du-artifacts-preview", className)}
+    <iframe style={style} key={reloads} ref={frame} title={title} sandbox={sandbox} referrerPolicy="no-referrer" data-shown={shown === source || undefined} onLoad={() => show()} className={cx("du-artifacts-preview", className)}
       {...(html === undefined ? { src } : { srcDoc: html })} />
   );
 }

@@ -4,12 +4,12 @@ import { Badge } from "../../foundation/status.tsx";
 import { Button } from "../../foundation/button.tsx";
 import { useNow } from "../../foundation/hooks.ts";
 import { Icon } from "../../foundation/icon.tsx";
-import { cx, type Tone } from "../../foundation/utils.ts";
+import { cx, type Tone, type RootProps } from "../../foundation/utils.ts";
 import { useWords } from "../../foundation/words.tsx";
 import { useTask } from "../core/hooks.ts";
 import { groupBy, matches } from "../core/text.ts";
 import { monthLabel, relativeTime, toTime } from "../core/time.ts";
-import type { Awaitable, Origin, RootProps } from "../core/types.ts";
+import type { Awaitable, Origin } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Fold, Load, Meta, originIcon, ScopeTag, Section } from "../parts/basics.tsx";
 import type { Decision, DecisionStatus } from "./types.ts";
@@ -35,7 +35,7 @@ export interface DecisionActions {
   onOpenOrigin?: (origin: Origin, decision: Decision) => void;
 }
 
-export interface DecisionCardProps extends RootProps, DecisionActions {
+export interface DecisionCardProps extends DecisionActions, RootProps<HTMLElement> {
   decision: Decision;
   /** 同一议题更早的几条，新的在前。 */
   earlier?: readonly Decision[];
@@ -43,7 +43,7 @@ export interface DecisionCardProps extends RootProps, DecisionActions {
 }
 
 /** 一个决定：定了什么、为什么、谁定的、当时没选什么、影响到哪里。 */
-export function DecisionCard({ decision, earlier = [], query, onChange, onQuestion, onConfirm, onWithdraw, onOpenOrigin, className, id }: DecisionCardProps) {
+export function DecisionCard({ decision, earlier = [], query, onChange, onQuestion, onConfirm, onWithdraw, onOpenOrigin, className, style, ref }: DecisionCardProps) {
   const { list: listed } = useWords();
   const { decisions: w, common } = useContextWords();
   const [asking, setAsking] = useState(false);
@@ -51,7 +51,7 @@ export function DecisionCard({ decision, earlier = [], query, onChange, onQuesti
   const status = decision.status ?? "standing";
   const live = status !== "superseded" && status !== "withdrawn";
   return (
-    <article id={id} className={cx("du-context", "du-context-decision", className)} data-status={status}>
+    <article style={style} ref={ref} className={cx("du-context", "du-context-decision", className)} data-status={status}>
       <header className="du-context-row du-context-wrap">
         <span className="du-context-label"><Highlight query={query}>{decision.topic}</Highlight></span>
         {status !== "standing" && <Badge tone={statusTone[status]}>{w.states[status]}</Badge>}
@@ -100,7 +100,7 @@ export interface DecisionLogProps extends RootProps, DecisionActions {
 }
 
 /** 长期项目的决定簿。默认只看现在有效的；同一议题的旧决定收在新的下面，不会当成两件事。 */
-export function DecisionLog({ decisions, loading, error, onRetry, onAdd, className, id, ...actions }: DecisionLogProps) {
+export function DecisionLog({ decisions, loading, error, onRetry, onAdd, className, ...actions }: DecisionLogProps) {
   const { decisions: w, common } = useContextWords();
   const { locale } = useWords();
   const [query, setQuery] = useState("");
@@ -118,7 +118,7 @@ export function DecisionLog({ decisions, loading, error, onRetry, onAdd, classNa
   };
   const waiting = decisions.filter(open).length;
   return (
-    <Section id={id} className={className} title={w.title} description={w.hint} actions={onAdd && <Button size="sm" icon="plus" onClick={onAdd}>{w.add}</Button>}>
+    <Section className={className} title={w.title} description={w.hint} actions={onAdd && <Button size="sm" icon="plus" onClick={onAdd}>{w.add}</Button>}>
       {decisions.length > 0 && (
         <div className="du-context-toolbar">
           <SearchField label={w.search} value={query} onChange={setQuery} />
@@ -141,7 +141,7 @@ export function DecisionLog({ decisions, loading, error, onRetry, onAdd, classNa
   );
 }
 
-export interface DecisionNoticeProps extends RootProps {
+export interface DecisionNoticeProps extends RootProps<HTMLElement> {
   decision: Decision;
   /** 现在正要做的、与它不一致的事。 */
   proposal: string;
@@ -152,13 +152,13 @@ export interface DecisionNoticeProps extends RootProps {
 }
 
 /** 正要做的事和以前定的不一样，动手之前拦一下。三种答法都只要按一下。 */
-export function DecisionNotice({ decision, proposal, onFollow, onChange, onOnce, onOpen, className, id }: DecisionNoticeProps) {
+export function DecisionNotice({ decision, proposal, onFollow, onChange, onOnce, onOpen, className, style, ref }: DecisionNoticeProps) {
   const { decisions: w } = useContextWords();
   const { locale, justNow } = useWords();
   const now = useNow(60_000);
   const task = useTask();
   return (
-    <section id={id} role="group" aria-label={w.noticeTitle} className={cx("du-context", "du-context-panel", "du-context-pad", "du-context-stack", className)}>
+    <section style={style} ref={ref} role="group" aria-label={w.noticeTitle} className={cx("du-context", "du-context-panel", "du-context-pad", "du-context-stack", className)}>
       <div className="du-context-row"><Icon name="flag" size="md" className="du-context-warn" /><h3 className="du-context-strong">{w.noticeTitle}</h3></div>
       <dl className="du-context-versus">
         <div><dt>{w.noticeNow}</dt><dd>{proposal}</dd></div>

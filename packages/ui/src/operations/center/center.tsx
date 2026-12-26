@@ -1,4 +1,5 @@
 // 调度中心的架子：左边几处，中间一处的内容，右边看细节。里面放什么由外面组合。
+import type { RootProps } from "../../foundation/utils.ts";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { useWords } from "../settings.tsx";
 import { cx, Icon, IconButton, useControlled, useRoving, type IconName } from "../parts/shared.ts";
@@ -17,7 +18,7 @@ export interface CenterSection {
   content: () => ReactNode;
 }
 
-export interface OperationsCenterProps {
+export interface OperationsCenterProps extends RootProps {
   title?: ReactNode;
   sections: readonly CenterSection[];
   section?: string;
@@ -36,7 +37,7 @@ export interface OperationsCenterProps {
   footer?: ReactNode;
 }
 
-export function OperationsCenter({ title, sections, section, defaultSection, onSectionChange, tools, banner, aside, asideLabel, onAsideClose, footer }: OperationsCenterProps) {
+export function OperationsCenter({ title, sections, section, defaultSection, onSectionChange, tools, banner, aside, asideLabel, onAsideClose, footer, className, style, ref }: OperationsCenterProps) {
   const words = useWords(), w = words.center, id = useId(), body = useRef<HTMLDivElement>(null), detail = useRef<HTMLElement>(null), opener = useRef<HTMLElement>(null);
   const [now, setNow] = useControlled(section, defaultSection ?? sections[0]?.id ?? "", onSectionChange);
   const move = useRoving({ selector: "[data-section]", orientation: "both", onMove: (element) => setNow(element.dataset.section!) });
@@ -52,7 +53,7 @@ export function OperationsCenter({ title, sections, section, defaultSection, onS
     return () => opener.current?.focus({ preventScroll: true });
   }, [open]);
   return (
-    <div className="du-operations du-operations-center">
+    <div style={style} ref={ref} className={cx("du-operations du-operations-center", className)}>
       <div className={cx("du-operations-center-grid", open && "has-aside")}>
         <header className="du-operations-center-top"><h2>{title ?? w.title}</h2><div>{tools}</div></header>
         <nav className="du-operations-center-nav" aria-label={w.sections}>

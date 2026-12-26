@@ -4,7 +4,7 @@ import { CheckInput } from "../../foundation/check.tsx";
 import { useId, useState, type KeyboardEvent } from "react";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
 import { Button } from "../../foundation/button.tsx";
-import { isComposing } from "../../foundation/utils.ts";
+import { isComposing, type RootProps, cx } from "../../foundation/utils.ts";
 import type { ReviewVerdict } from "../core/review.ts";
 import { useTask } from "../hooks/basics.ts";
 import { useWords } from "../words.ts";
@@ -13,7 +13,7 @@ import "../styles/review.css";
 
 export interface ReviewSubmission { verdict: ReviewVerdict; summary: string }
 
-export interface ReviewSubmitProps {
+export interface ReviewSubmitProps extends RootProps<HTMLFormElement> {
   onSubmit: (review: ReviewSubmission) => unknown;
   onDone?: () => void;
   /** 攒着还没发的评论条数。 */
@@ -28,7 +28,7 @@ export interface ReviewSubmitProps {
 const ICONS: Record<ReviewVerdict, IconName> = { approve: "success", "request-changes": "undo", comment: "chat" };
 const ALL: readonly ReviewVerdict[] = ["approve", "request-changes", "comment"];
 
-export function ReviewSubmit({ onSubmit, onDone, drafts = 0, unviewed = 0, open = 0, verdicts = ALL }: ReviewSubmitProps) {
+export function ReviewSubmit({ onSubmit, onDone, drafts = 0, unviewed = 0, open = 0, verdicts = ALL, className, style, ref }: ReviewSubmitProps) {
   const words = useWords();
   const id = useId();
   const [verdict, setVerdict] = useState<ReviewVerdict>(verdicts[0]);
@@ -49,7 +49,7 @@ export function ReviewSubmit({ onSubmit, onDone, drafts = 0, unviewed = 0, open 
     verdict === "approve" && open > 0 && words.openLeft(open),
   ].filter((note): note is string => !!note);
   return (
-    <form className="du-developer-submit" onKeyDown={press} onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+    <form style={style} ref={ref} className={cx("du-developer-submit", className)} onKeyDown={press} onSubmit={(event) => { event.preventDefault(); void submit(); }}>
       <fieldset disabled={busy}>
         <legend>{words.verdict}</legend>
         {verdicts.map((item, index) => (

@@ -1,4 +1,5 @@
 // What is going on: one line above the box, the plan and the steps behind it, and one line when the turn is over.
+import type { RootProps } from "../foundation/utils.ts";
 import { useId, useState, type ReactNode } from "react";
 import { ProgressRing } from "../foundation/loading.tsx";
 import { Icon } from "../foundation/icon.tsx";
@@ -21,9 +22,9 @@ import "./activity.css";
 import "./flow.css";
 import "./reasoning.css";
 
-export function PlanList({ plan, label, size }: { plan: PlanItem[]; label?: string; size?: ConversationSize }) {
+export function PlanList({ plan, label, size, className, style, ref }: { plan: PlanItem[]; label?: string; size?: ConversationSize } & RootProps<HTMLOListElement>) {
   const words = useWords(), scale = useSize(size);
-  return <ol className="du-conversation du-conversation-plan" data-size={scale} aria-label={label ?? words.activity.plan}>{plan.map(item => <li key={item.id} data-state={item.state} aria-current={item.state === "running" ? "step" : undefined}>
+  return <ol style={style} ref={ref} className={cx("du-conversation du-conversation-plan", className)} data-size={scale} aria-label={label ?? words.activity.plan}>{plan.map(item => <li key={item.id} data-state={item.state} aria-current={item.state === "running" ? "step" : undefined}>
     <StateMark state={item.state} size="md" label /><span><span>{item.title}</span>{item.now && item.state === "running" && <small>{item.now}</small>}</span></li>)}</ol>;
 }
 
@@ -45,12 +46,12 @@ function Steps({ steps, onOpen, fold, label }: { steps: ActivityStep[]; onOpen?:
     {steps.slice(hidden).map(step => <Step key={step.id} step={step} onOpen={onOpen} />)}</ol>;
 }
 
-export function ActivityTimeline({ steps, onOpen, fold = true, size }: { steps: ActivityStep[]; onOpen?: (step: ActivityStep) => void; /** 把开头已经做完的步骤收成一行。 */ fold?: boolean; size?: ConversationSize }) {
+export function ActivityTimeline({ steps, onOpen, fold = true, size, className, style, ref }: { steps: ActivityStep[]; onOpen?: (step: ActivityStep) => void; /** 把开头已经做完的步骤收成一行。 */ fold?: boolean; size?: ConversationSize } & RootProps) {
   const words = useWords(), scale = useSize(size);
-  return <div className="du-conversation" data-size={scale}><Steps steps={steps} onOpen={onOpen} fold={fold} label={words.activity.steps} /></div>;
+  return <div style={style} ref={ref} className={cx("du-conversation", className)} data-size={scale}><Steps steps={steps} onOpen={onOpen} fold={fold} label={words.activity.steps} /></div>;
 }
 
-export interface ActivityBarProps {
+export interface ActivityBarProps extends RootProps<HTMLElement> {
   activity: ActivityData;
   onStop?: () => Handled;
   onRetry?: () => Handled;
@@ -67,7 +68,7 @@ export interface ActivityBarProps {
 
 const shown: Record<ActivityData["state"], RunState> = { running: "running", stopping: "running", reconnecting: "waiting", waiting: "waiting", "needs-you": "needs-you", done: "done", failed: "failed", stopped: "stopped" };
 
-export function ActivityBar({ activity, onStop, onRetry, onAnswer, onOpenStep, onShow, open: held, defaultOpen = false, onOpenChange, size }: ActivityBarProps) {
+export function ActivityBar({ activity, onStop, onRetry, onAnswer, onOpenStep, onShow, open: held, defaultOpen = false, onOpenChange, size, className, style, ref }: ActivityBarProps) {
   const words = useWords(), reading = useReadingWords(), scale = useSize(size), say = words.activity, id = useId(), [open, setOpen] = useControlled(held, defaultOpen, onOpenChange), stop = useAction(onStop), retry = useAction(onRetry);
   const { who, state, now, startedAt, endedAt, plan = [], steps = [], queued = 0, error } = activity, live = state === "running" || state === "waiting" || state === "stopping" || state === "reconnecting" || state === "needs-you", ended = !live;
   const more = plan.length > 0 || steps.length > 0, done = plan.filter(({ state }) => state === "done").length, stopping = state === "stopping" || stop.busy, said = stopping ? words.stopping : state === "reconnecting" ? say.reconnecting : now;
@@ -75,7 +76,7 @@ export function ActivityBar({ activity, onStop, onRetry, onAnswer, onOpenStep, o
     <span key={said} className="du-conversation-activity-now" title={said}><span className={cx(state === "running" && !stopping && "du-conversation-shimmer")}>{said}</span></span>
     {plan.length > 0 && <span className="du-conversation-activity-plan"><ProgressRing label={words.activity.progress(done, plan.length)} value={done} max={plan.length} size={16} />{words.of(done, plan.length)}</span>}
     {ended ? <Elapsed from={startedAt} to={endedAt} prefix={say.took} /> : <Elapsed from={startedAt} live />}</>;
-  return <section className="du-conversation du-conversation-activity" data-state={state} data-size={scale} data-open={open && more || undefined} aria-label={words.tools.working}>
+  return <section style={style} ref={ref} className={cx("du-conversation du-conversation-activity", className)} data-state={state} data-size={scale} data-open={open && more || undefined} aria-label={words.tools.working}>
     <div className="du-conversation-activity-head">
       {more ? <button type="button" className="du-conversation-activity-line" aria-expanded={open} aria-controls={id} title={say.details} onClick={() => setOpen(!open)}>{line}<span className="du-conversation-turning"><Icon name="chevronRight" size="sm" /></span></button> : <div className="du-conversation-activity-line">{line}</div>}
       {live && onShow && state !== "needs-you" && <IconButton size="sm" icon="target" label={reading.show} onClick={onShow} />}
@@ -99,20 +100,20 @@ function FactList({ facts }: { facts: NonNullable<TurnData["facts"]> }) {
 }
 
 /** 对话里单独一行的事。 */
-export function StepLine({ title, state, error, facts = [], size }: StepData & { size?: ConversationSize }) {
+export function StepLine({ title, state, error, facts = [], size, className, style, ref }: StepData & { size?: ConversationSize } & RootProps) {
   const scale = useSize(size), id = useId(), [open, toggle] = useFoldable("facts", ({ part }) => part === "facts");
   const line = <>{state && <StateMark state={state} size="sm" />}<span data-part="title">{title}</span></>;
-  return <div className="du-conversation" data-size={scale}>
+  return <div style={style} ref={ref} className={cx("du-conversation", className)} data-size={scale}>
     <div className="du-conversation-flow-step">{facts.length > 0 ? <button type="button" aria-expanded={open} aria-controls={id} onClick={toggle}>{line}<span className="du-conversation-turning"><Icon name="chevronRight" size="sm" /></span></button> : <span>{line}</span>}</div>
     {error && <div data-part="problem"><Problem>{error}</Problem></div>}
     {facts.length > 0 && <Fold open={open} id={id}><div className="du-conversation-turn-detail"><FactList facts={facts} /></div></Fold>}
   </div>;
 }
 
-export interface TurnSummaryProps { turn: TurnData; /** 画在这一行开头的内容，例如对回答能做的事。做完的一轮有了它，就不再写“完成”。 */ start?: ReactNode; /** 画在这一行末尾的内容，例如去后来的回答。 */ tail?: ReactNode; /** 上一轮也是这个模型跑的。名字收进提示和记录里，行上只在换了的时候写。 */ again?: boolean; onOpenChange?: (path: string) => void; onRetry?: () => Handled; defaultOpen?: boolean; size?: ConversationSize }
+export interface TurnSummaryProps extends RootProps { turn: TurnData; /** 画在这一行开头的内容，例如对回答能做的事。做完的一轮有了它，就不再写“完成”。 */ start?: ReactNode; /** 画在这一行末尾的内容，例如去后来的回答。 */ tail?: ReactNode; /** 上一轮也是这个模型跑的。名字收进提示和记录里，行上只在换了的时候写。 */ again?: boolean; onOpenChange?: (path: string) => void; onRetry?: () => Handled; defaultOpen?: boolean; size?: ConversationSize }
 
 /** 一轮结束时的一行：怎么结束的、用了多久、实际运行的模型和改动的文件。 */
-export function TurnSummary({ turn, start, tail, again, onOpenChange, onRetry, defaultOpen = false, size }: TurnSummaryProps) {
+export function TurnSummary({ turn, start, tail, again, onOpenChange, onRetry, defaultOpen = false, size, className, style, ref }: TurnSummaryProps) {
   const words = useWords(), scale = useSize(size), id = useId(), [open, toggle] = useFoldable("facts", ({ part }) => part === "changes" || part === "facts", undefined, defaultOpen), retry = useAction(onRetry), { state, startedAt, endedAt, ran, wanted, changes = [], facts = [], error } = turn;
   const quiet = state === "done" && !!start, length = elapsed(startedAt, endedAt, 0), took = endedAt === undefined || quiet && (length ?? 0) < 1000 ? undefined : length, more = changes.length > 0 || facts.length > 0;
   const added = changes.reduce((sum, change) => sum + change.added, 0), removed = changes.reduce((sum, change) => sum + change.removed, 0);
@@ -120,7 +121,7 @@ export function TurnSummary({ turn, start, tail, again, onOpenChange, onRetry, d
   const named = ran && !(again && !wanted && quiet && took !== undefined), bare = took === undefined && !named && !changes.length, title = ran && !named ? words.turn.ranOn(ran) : undefined;
   const line = <>{quiet ? <span className={bare && more ? undefined : "du-foundation-hidden"}>{bare && more ? words.turn.facts : words.turn.done}</span> : <><StateMark state={state} />{words.turn[state]}</>}{took !== undefined && <span className="du-conversation-time">{duration(took, words)}</span>}{named && <span title={words.turn.ran}>{ran}</span>}{named && wanted && <span className="du-conversation-turn-wanted">{words.turn.wanted(wanted)}</span>}
     {changes.length > 0 && <span className="du-conversation-turn-changed">{changes.length === 1 ? <span className="du-conversation-path" title={changes[0]!.path}>{changes[0]!.path.split(/[\\/]/).at(-1)}</span> : words.turn.changed(changes.length)}<Delta added={added} removed={removed} /></span>}</>;
-  return <div className="du-conversation du-conversation-turn" data-state={state} data-size={scale}>
+  return <div style={style} ref={ref} className={cx("du-conversation du-conversation-turn", className)} data-state={state} data-size={scale}>
     <div className="du-conversation-turn-head">{start}{more ? <button type="button" className="du-conversation-turn-line" title={title} aria-expanded={open} aria-controls={id} onClick={toggle}>{line}<span className="du-conversation-turning"><Icon name="chevronRight" size="sm" /></span></button> : <p className="du-conversation-turn-line" title={title}>{line}</p>}
       {onRetry && state !== "done" && <Button size="xs" variant="ghost" busy={retry.busy} onClick={() => void retry.run()}>{words.retry}</Button>}{tail}</div>
     {error ? <div data-part="problem"><Problem>{error}</Problem></div> : <Problem>{retry.error}</Problem>}

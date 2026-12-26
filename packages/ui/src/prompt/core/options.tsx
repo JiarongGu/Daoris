@@ -10,7 +10,7 @@ import { stride } from "../../foundation/focus.ts";
 import { useLatest, useTypeahead } from "../../foundation/hooks.ts";
 import { Icon, renderIcon, type IconSource } from "../../foundation/icon.tsx";
 import { findByPrefix } from "../../foundation/search.ts";
-import { clamp, cx, isComposing } from "../../foundation/utils.ts";
+import { clamp, cx, isComposing, type RootProps } from "../../foundation/utils.ts";
 import { usePromptWords } from "../words.tsx";
 import "../styles/options.css";
 
@@ -141,7 +141,7 @@ export function OptionRow({ item, id, active, selected, multiple, onSelect, onAl
   );
 }
 
-export interface OptionListProps {
+export interface OptionListProps extends RootProps {
   label: string;
   items: readonly OptionItem[];
   value?: string | readonly string[] | null | undefined;
@@ -160,10 +160,9 @@ export interface OptionListProps {
   /** 列表与搜索之间固定不动的内容。 */
   header?: ReactNode;
   footer?: ReactNode;
-  className?: string;
 }
 
-export function OptionList({ label, items, value, onSelect, onAlso, multiple, search, query, onQueryChange, filter = true, empty, busy, header, footer, className }: OptionListProps) {
+export function OptionList({ label, items, value, onSelect, onAlso, multiple, search, query, onQueryChange, filter = true, empty, busy, header, footer, className, style, ref }: OptionListProps) {
   const words = usePromptWords();
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
@@ -202,7 +201,7 @@ export function OptionList({ label, items, value, onSelect, onAlso, multiple, se
   const current = cursor.active >= 0 ? `${id}-${cursor.active}` : undefined;
   let group: string | undefined;
   return (
-    <div className={cx("du-prompt-options", className)}>
+    <div style={style} ref={ref} className={cx("du-prompt-options", className)}>
       {search !== undefined && (
         <label className="du-prompt-search">
           <Icon name="search" size="md" />

@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { NumberField } from "../../forms/inputs/Number.tsx";
 import { RangeInput, Area, Input, NativeSelect } from "../../foundation/input.tsx";
 import { Switch } from "../../forms/choice/Choice.tsx";
@@ -45,7 +46,7 @@ export const controlDefault = (control: Control): ControlValue =>
 export const missingControls = (controls: readonly Control[], values: ControlValues): Control[] =>
   controls.filter((control) => control.type === "text" && control.required && (control.when?.(values) ?? true) && !String(values[control.id] ?? "").trim());
 
-export interface ControlListProps {
+export interface ControlListProps extends RootProps {
   controls: readonly Control[];
   values: ControlValues;
   /** 每动一下都会报告，适合实时预览。 */
@@ -57,10 +58,9 @@ export interface ControlListProps {
   disabled?: boolean | undefined;
   /** 指出哪些必填项还空着。 */
   showMissing?: boolean | undefined;
-  className?: string | undefined;
 }
 
-export function ControlList({ controls, values, onChange, onCommit, initial, disabled, showMissing, className }: ControlListProps) {
+export function ControlList({ controls, values, onChange, onCommit, initial, disabled, showMissing, className, style, ref }: ControlListProps) {
   const groups: { name: string | undefined; items: Control[] }[] = [];
   for (const control of controls) {
     if (control.when && !control.when(values)) continue;
@@ -69,7 +69,7 @@ export function ControlList({ controls, values, onChange, onCommit, initial, dis
     else groups.push({ name: control.group, items: [control] });
   }
   return (
-    <div className={cx("du-artifacts-controls", className)}>
+    <div style={style} ref={ref} className={cx("du-artifacts-controls", className)}>
       {groups.map((group, index) => (
         <div key={`${group.name ?? ""}-${index}`} role="group" {...(group.name ? { "aria-label": group.name } : {})} className="du-artifacts-controls-group">
           {group.name && <h4>{group.name}</h4>}

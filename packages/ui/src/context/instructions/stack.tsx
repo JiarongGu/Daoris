@@ -3,10 +3,10 @@ import { Empty } from "../../foundation/empty.tsx";
 import { Badge } from "../../foundation/status.tsx";
 import { Button } from "../../foundation/button.tsx";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
-import { cx } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
 import { compactNumber } from "../core/text.ts";
-import type { Actor, Awaitable, RootProps, TimeInput } from "../core/types.ts";
+import type { Actor, Awaitable, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Load, Meta, Section } from "../parts/basics.tsx";
 import type { LayerKind } from "./words.ts";
@@ -70,7 +70,7 @@ export interface InstructionStackProps extends RootProps {
 }
 
 /** 现在生效的指令由哪几层合成，每句来自哪里，哪句被更具体的说法取代了。 */
-export function InstructionStack({ layers, loading, error, onRetry, onToggle, onEdit, onAdd, className, id }: InstructionStackProps) {
+export function InstructionStack({ layers, loading, error, onRetry, onToggle, onEdit, onAdd, className,  }: InstructionStackProps) {
   const { layers: w, common } = useContextWords();
   const [merged, setMerged] = useState(false);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
@@ -88,7 +88,7 @@ export function InstructionStack({ layers, loading, error, onRetry, onToggle, on
     </div>
   ) : <p className="du-context-note">{w.emptyLayer}</p>;
   return (
-    <Section id={id} className={className} title={w.title} description={w.hint} actions={(
+    <Section className={className} title={w.title} description={w.hint} actions={(
       <>
         {layers.length > 0 && <Segments label={w.view} value={merged ? "merged" : "layers"} onChange={(value) => setMerged(value === "merged")} options={[{ value: "layers", label: w.byLayer }, { value: "merged", label: w.merged }]} />}
         {onAdd && <Button size="sm" icon="plus" onClick={onAdd}>{w.add}</Button>}

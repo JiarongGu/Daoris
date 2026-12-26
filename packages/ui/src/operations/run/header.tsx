@@ -1,4 +1,6 @@
 // 会话细节的头部：这是什么事、谁在哪里做、做了多久、现在能对它做什么。
+import { cx } from "../../foundation/utils.ts";
+import type { RootProps } from "../../foundation/utils.ts";
 import type { ReactNode } from "react";
 import { MeterTrack } from "../../foundation/meter.tsx";
 import { isLive } from "../core/lifecycle.ts";
@@ -12,7 +14,7 @@ import { PhaseTag, RunNotice } from "./phase.tsx";
 import "../base.css";
 import "./run.css";
 
-export interface RunHeaderProps extends RunHandlers {
+export interface RunHeaderProps extends RunHandlers, RootProps<HTMLElement> {
   run: RunData;
   /** 给了就能就地改名。 */
   onRename?: (run: string, title: string) => Handled;
@@ -26,11 +28,11 @@ export interface RunHeaderProps extends RunHandlers {
   end?: ReactNode;
 }
 
-export function RunHeader({ run, onRename, onOpenPlace, onOpenChanges, noticeAction, above, end, ...on }: RunHeaderProps) {
+export function RunHeader({ run, onRename, onOpenPlace, onOpenChanges, noticeAction, above, end, className, style, ref, ...on }: RunHeaderProps) {
   const words = useWords(), { place, changes, progress } = run, live = isLive(run.phase);
   const where = place && <><Icon name={placeIcon[place.kind]} size="sm" />{place.name}{run.branch && <span className="du-operations-mono">{run.branch}</span>}</>;
   return (
-    <header className="du-operations du-operations-header">
+    <header style={style} ref={ref} className={cx("du-operations du-operations-header", className)}>
       {above && <div className="du-operations-header-above">{above}</div>}
       <div className="du-operations-header-main">
         <div className="du-operations-header-words">

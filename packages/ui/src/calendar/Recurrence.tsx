@@ -1,4 +1,6 @@
 /* 重复规则：常用的一点就有，其余的展开来改，下面随时列出接下来是哪几天。 */
+import { cx } from "../foundation/utils.ts";
+import type { RootProps } from "../foundation/utils.ts";
 import { useCalendarWords, type CalendarWords } from "./words.ts";
 import { NumberField } from "../forms/inputs/Number.tsx";
 import { Chip } from "../foundation/chip.tsx";
@@ -28,12 +30,12 @@ export type RecurrenceEditorProps = {
   /** 列出接下来几次，默认 5，写 0 就不列 */
   preview?: number;
   disabled?: boolean;
-};
+} & RootProps;
 
 const UNITS = (w: CalendarWords) => ((["day", "week", "month", "year"] as const).map((value) => ({ value, label: w.units[value] })));
 const POSITIONS: NthPosition[] = [1, 2, 3, 4, -1];
 
-export function RecurrenceEditor({ value, onChange, start, preview = 5, disabled }: RecurrenceEditorProps) {
+export function RecurrenceEditor({ value, onChange, start, preview = 5, disabled, className, style, ref }: RecurrenceEditorProps) {
   const w = useCalendarWords();
   const id = useId();
   const settings = useCalendarSettings();
@@ -56,7 +58,7 @@ export function RecurrenceEditor({ value, onChange, start, preview = 5, disabled
   const byWeekday = !!value.nth;
 
   return (
-    <div className="du-calendar-rule" role="group" aria-label={w.repeatRule}>
+    <div style={style} ref={ref} className={cx("du-calendar-rule", className)} role="group" aria-label={w.repeatRule}>
       <div className="du-calendar-rule-row">
         <span className="du-calendar-rule-name">{w.every}</span>
         <NumberField size="sm" steppers="split" className="du-calendar-count" aria-label={w.interval} value={value.interval ?? 1} min={1} max={99} precision={0} disabled={disabled} onChange={(interval) => change({ interval: interval ?? 1 })} />
@@ -185,7 +187,7 @@ export type RecurrenceFieldProps = {
   hideLabel?: boolean;
   disabled?: boolean;
   preview?: number;
-};
+} & RootProps;
 
 export function RecurrenceField(props: RecurrenceFieldProps) {
   const w = useCalendarWords();
@@ -197,7 +199,7 @@ export function RecurrenceField(props: RecurrenceFieldProps) {
   const [custom, setCustom] = useState(false);
   const editing = !!value && (custom || !match);
   return (
-    <div className="du-calendar-field">
+    <div style={props.style} ref={props.ref} className={cx("du-calendar-field", props.className)}>
       <label htmlFor={id} className={hideLabel ? "du-foundation-hidden" : "du-calendar-label"}>{label}</label>
       <NativeSelect size="sm" id={id} block disabled={disabled} value={editing ? "custom" : match?.key ?? "none"}
         onChange={(key) => {
