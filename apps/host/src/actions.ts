@@ -1,7 +1,7 @@
 // All a window can ask of the host, by name, and all the host says by itself. A window takes its types from here, so both sides
 // have one way to say a thing.
 import type { Waiting } from '@daoris/character'
-import { openLocalRegularFile, readLocalFileBounded, type ConversationEvent, type ConversationStatus } from '@daoris/refs/orca'
+import { openLocalRegularFile, readFileHandleRange, readLocalFileBounded, type ConversationEvent, type ConversationStatus } from '@daoris/refs/orca'
 import { writeFileSync } from 'node:fs'
 import type { Accounts } from './accounts.ts'
 import { onComputer, type Conversations } from './conversations.ts'
@@ -11,6 +11,8 @@ import type { Waiting as Waits, Writing } from './turns.ts'
 
 /** A larger file is for the program it belongs to. */
 const READABLE = 20 * 1024 * 1024
+/** So much of a file that is still being written is read at once. */
+const LATELY = 512 * 1024
 
 /** What the host says by itself. */
 export type Notices = {
@@ -48,6 +50,17 @@ export function actionsOf({ conversations, rooms, notify, file, commands, comput
       const { handle, stats } = await openLocalRegularFile(path)
       try {
         return { base64: (await readLocalFileBounded(handle, READABLE, stats.size)).toString('base64') }
+      } finally {
+        await handle.close()
+      }
+    },
+    /** What was added to a file since it was read up to `from`. The last of it where that is too much, or the file begins anew. */
+    async 'file.readOn'({ path, from }: { path: string; from?: number }) {
+      const { handle, stats: { size } } = await openLocalRegularFile(path)
+      try {
+        const at = from !== undefined && from <= size && size - from <= LATELY ? from : Math.max(0, size - LATELY)
+        const { contentBase64: base64, bytesRead } = await readFileHandleRange(handle, size, at, LATELY)
+        return { base64, from: at, to: at + bytesRead, size }
       } finally {
         await handle.close()
       }

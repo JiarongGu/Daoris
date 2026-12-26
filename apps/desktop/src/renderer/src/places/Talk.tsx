@@ -65,6 +65,8 @@ export function Talk({ room, entries, flow, entry }: { room: Room; entries: Conv
     if (!was) return;
     setDraft(draftId, [[was.text, ...draft?.length ? ["\n"] : []].join(""), ...draft ?? []]);
     giveFiles(draftId, was.files ?? []);
+    // It goes to whom it was for.
+    choose([...was.to ?? []]);
     editor.current?.focus("end");
   };
   const show = (call: string | undefined, target: string) => { const item = call && outputOfCall(items, call); if (item) open(item.id, target); };

@@ -39,8 +39,8 @@ export interface Characters {
   bring(room: Id, who: Partial<Usual>): Id
 
   say(room: Id, text: string, to?: readonly Id[], files?: readonly string[]): Message
-  /** To be said once those it is for are done with what they are at, one thing after another. After somebody was stopped or failed
-   *  it goes on waiting until the person has said something else, or this. */
+  /** To be said once those it is for are done with what they are at, one thing after another. Where one of them was stopped or failed
+   *  meanwhile it goes on waiting until the person has said something else to them, or this. */
   sayLater(room: Id, words: Pick<Later, 'text' | 'to' | 'files'>): void
   /** Takes back what waits, for good or to put it another way. */
   takeBack(room: Id, id: string): Later | undefined
@@ -97,10 +97,12 @@ export function openCharacters({ file, run, memory, clock = systemClock }: Chara
   function rested(seat: Id): void {
     const { room } = get(kernel, 'seat', seat)
     const { queue = [] } = get(kernel, 'room', room)
-    const next = queue.find(({ to }) => those(room, to).every(id => !atWork.has(id)))
-    if (!next) return
-    const { stopped, failed } = (kernel.messages(room).findLast(({ kind, from }) => kind === 'said' && from === seat)?.body ?? {}) as Partial<Said>
-    if (!stopped && !failed) sayNow(room, next.id)
+    if (!queue.length) return
+    const said = kernel.messages(room).filter(({ kind }) => kind === 'said')
+    /** Whether it was stopped or failed since then, and has done nothing after that. */
+    const cutOff = (id: Id, since: number) => { const last = said.findLast(({ from }) => from === id), { stopped, failed } = (last?.body ?? {}) as Partial<Said>; return !!last && last.at >= since && !!(stopped || failed) }
+    const next = queue.find(({ to, at }) => those(room, to).every(id => !atWork.has(id) && !cutOff(id, at)))
+    if (next) sayNow(room, next.id)
   }
 
   function seat(room: Id, { companion, role, choice }: Partial<Usual> & { choice?: Choice | undefined }): Id {

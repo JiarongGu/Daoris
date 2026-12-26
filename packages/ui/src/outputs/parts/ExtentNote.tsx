@@ -37,7 +37,7 @@ export function ExtentNote({ extent, place, onOpenPlace, onWhole, busy, live, er
           {cut && share !== undefined && <span aria-hidden="true" className="du-outputs-extent-scale"><i style={{ width: `${share * 100}%`, marginInlineStart: tail ? "auto" : undefined }} /></span>}
           <span>{!cut ? live ? words.growing(extent.shown, extent.unit) : words.all(extent.shown, extent.unit)
             : <><b>{(tail ? words.shownTail : words.shownHead)(extent.shown, extent.unit)}</b>{extent.total === undefined ? `（${words.unknownTotal}）` : ` / ${words.ofTotal(extent.total, extent.unit)}`}</>}</span>
-          {cut && extent.dropped && <span className="du-outputs-quiet">{tail ? words.dropped : words.droppedTail}</span>}
+          {cut && (extent.dropped || extent.tooLarge) && <span className="du-outputs-quiet">{extent.tooLarge ? words.tooLarge : tail ? words.dropped : words.droppedTail}</span>}
         </span>
       )}
       {place && (
@@ -48,7 +48,7 @@ export function ExtentNote({ extent, place, onOpenPlace, onWhole, busy, live, er
         </span>
       )}
       {error && <InlineMessage tone="danger">{error}</InlineMessage>}
-      {cut && !extent?.dropped && (onWhole ? <Button size="xs" variant="soft" icon="unfold" busy={busy} onClick={() => void onWhole()}>{error ? words.retry : busy ? words.wholeBusy : words.whole}</Button> : live && <span className="du-outputs-quiet">{words.wholeAfter}</span>)}
+      {cut && !extent?.dropped && !extent?.tooLarge && (onWhole ? <Button size="xs" variant="soft" icon="unfold" busy={busy} onClick={() => void onWhole()}>{error ? words.retry : busy ? words.wholeBusy : words.whole}</Button> : live && <span className="du-outputs-quiet">{words.wholeAfter}</span>)}
     </div>
   );
 }

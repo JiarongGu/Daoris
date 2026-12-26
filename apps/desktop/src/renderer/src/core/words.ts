@@ -16,10 +16,10 @@ const zh = {
   people: { title: "伙伴与角色", search: "搜索名字、职责、厂家或模型", all: "全部", companions: "伙伴", roles: "角色", team: "交给团队", done: "完成", manage: "管理", none: "没有找到。", companion: "伙伴", addCompanion: "添加伙伴", addRole: "新建角色" },
   talk: {
     search: "在对话里查找", results: "产出", overview: "概览", files: "产物与文件", beside: "概览", closeBeside: "关上", placeholder: "输入消息", bring: "请一位进来", everyone: "所有人", writing: "正在写", thinking: "正在想", remembered: (what: string) => `记下了：${what}`, waits: (until: string) => `额度用完了，${until}接着做`, waitsAny: "额度用完了，有别的账号可用时接着做",
-    unheard: (n: number) => `停下之前说的 ${n} 句它还没听到，下次说话时一起告诉它。`, leftToYou: "留给你决定。", empty: "从这里开始", archive: "归档", unarchive: "取消归档", unread: "标为未读", folder: "打开文件夹", reveal: "在文件夹里看",
+    unheard: (n: number) => `停下之前说的 ${n} 句它还没听到，下次说话时一起告诉它。`, leftToYou: "留给你决定。", empty: "从这里开始", archive: "归档", unarchive: "取消归档", unread: "标为未读", folder: "打开文件夹", open: "用它自己的程序打开",
   },
   leave: {
-    may: { command: "可以运行这条命令吗？", edit: "可以改这个文件吗？", read: "可以读这个文件吗？", tool: "可以这样做吗？" },
+    may: { command: "可以运行这条命令吗？", edit: "可以改这个文件吗？", read: "可以读这个文件吗？", tool: "可以用这个工具吗？" },
     line: { command: (what: string) => `运行 ${what}`, edit: (what: string) => `改 ${what}`, read: (what: string) => `读 ${what}`, tool: (what: string) => `用 ${what}` },
     /** What the makers' programs call the ways to answer. What is not here is shown as it came. */
     answers: { Allow: "允许", "Allow for this session": "这段对话里都允许", Deny: "拒绝", Reject: "拒绝", Stop: "停下", "Approve plan": "照这份计划做", Accept: "同意", Decline: "不同意", Yes: "是", No: "不" } as Record<string, string>,
@@ -31,7 +31,10 @@ const zh = {
     parts: { messages: "对话", "system prompt": "系统提示", "system tools": "自带工具", "mcp tools": "外接工具", "memory files": "说明文件", "custom agents": "下手", skills: "技能", "mcp tools (deferred)": "外接工具", "system tools (deferred)": "自带工具" } as Record<string, string>,
     blind: "这一家不看图，会告诉它文件在哪", tooLarge: "超过 20 MB，放不进来", full: { title: "完全放行？", description: "它做什么都不再问你，也没有什么拦着它。只管这段对话。", action: "完全放行" },
   },
-  waiting: { title: "等你决定", none: "没有等你决定的事。", said: (who: string) => `${who} 的意见`, unsure: "说不准是哪一步，可能是下面这几件：" },
+  waiting: { title: "等你决定", none: "没有等你决定的事。", said: (who: string) => `${who} 的意见`, unsure: "说不准是哪一步，可能是下面这几件：", all: "内容", cut: (bytes: number) => `太长了，那一家只交来开头这一段，全的有 ${bytes} 字节。`,
+    /** What the makers' programs call what they give a step. What is not here is shown as it came. */
+    given: { tool: "工具", description: "说明", timeout: "时限（毫秒）", run_in_background: "放到后台", replace_all: "全部替换", dangerouslyDisableSandbox: "不进沙箱" } as Record<string, string>,
+  },
   overview: { title: "概览", steps: "步骤", tasks: "后台", silent: "它没有说输出写在哪里，这里看不到内容。", place: "文件夹", people: "谁在做", asked: "问过谁", ownFolder: "会话文件", made: "产出", bring: "请一位进来", noFolder: "它自己的目录" },
   members: { title: "成员", companions: "伙伴", roles: "角色", resting: "没有在做的事", none: "还没有伙伴。伙伴有自己的名字和性子，记得自己的经历，在哪个项目里都是同一位。" },
   settings: {
@@ -70,10 +73,10 @@ const en: typeof zh = {
   people: { title: "Companions and roles", search: "Search names, duties, makers or models", all: "All", companions: "Companions", roles: "Roles", team: "Give it to the team", done: "Done", manage: "Manage", none: "Nobody found.", companion: "Companion", addCompanion: "Add a companion", addRole: "New role" },
   talk: {
     search: "Find in this conversation", results: "Results", overview: "Overview", files: "Results & files", beside: "Overview", closeBeside: "Close", placeholder: "Write a message", bring: "Ask someone in", everyone: "Everyone", writing: "Writing", thinking: "Thinking", remembered: what => `Noted: ${what}`, waits: until => `Used up. Goes on at ${until}`, waitsAny: "Used up. Goes on when another account has room",
-    unheard: n => `It had not heard ${n === 1 ? "the last thing" : `the last ${n} things`} you said before it was stopped. It will with your next words.`, leftToYou: "Left to you.", empty: "Begin here", archive: "Archive", unarchive: "Take out of the archive", unread: "Mark as unread", folder: "Open the folder", reveal: "Show in its folder",
+    unheard: n => `It had not heard ${n === 1 ? "the last thing" : `the last ${n} things`} you said before it was stopped. It will with your next words.`, leftToYou: "Left to you.", empty: "Begin here", archive: "Archive", unarchive: "Take out of the archive", unread: "Mark as unread", folder: "Open the folder", open: "Open in its own program",
   },
   leave: {
-    may: { command: "May this command be run?", edit: "May this file be changed?", read: "May this file be read?", tool: "May this be done?" },
+    may: { command: "May this command be run?", edit: "May this file be changed?", read: "May this file be read?", tool: "May this tool be used?" },
     line: { command: what => `Run ${what}`, edit: what => `Change ${what}`, read: what => `Read ${what}`, tool: what => `Use ${what}` },
     answers: {},
   },
@@ -81,7 +84,7 @@ const en: typeof zh = {
     label: who => `The model and effort of ${who}`, title: who => `A model for ${who}`, usual: "Default model", reading: "Asking for its models. The first time takes a moment", next: "The turn under way ends first. From then on this holds.",
     efforts: {}, parts: {}, blind: "This maker's agent is shown no pictures. It is told where the file is", tooLarge: "Over 20 MB, too large to add", full: { title: "Full access?", description: "It asks you nothing any more, and nothing is held back. For this conversation only.", action: "Full access" },
   },
-  waiting: { title: "Waiting for you", none: "Nothing is waiting for you.", said: who => `What ${who} thinks`, unsure: "Which step this is about is not certain. It may be one of these:" },
+  waiting: { title: "Waiting for you", none: "Nothing is waiting for you.", said: who => `What ${who} thinks`, unsure: "Which step this is about is not certain. It may be one of these:", all: "What it was given", cut: bytes => `Too long: only this beginning was handed over, of ${bytes} bytes.`, given: {} },
   overview: { title: "Overview", steps: "Steps", tasks: "In the background", silent: "It has not said where its output goes, so there is nothing to see here.", place: "Folder", people: "Who is on it", asked: "Asked", ownFolder: "Conversation files", made: "Results", bring: "Ask someone in", noFolder: "A folder of its own" },
   members: { title: "Members", companions: "Companions", roles: "Roles", resting: "At rest", none: "There are no companions yet. A companion has a name and a nature, keeps its own experience and is the same one in every project." },
   settings: {

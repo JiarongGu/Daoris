@@ -167,6 +167,13 @@ for (const maker of ['claude', 'codex']) test(`what the person chooses for one r
   assert.deepEqual([after.session, after.choice], [session, { model: 'mini', effort: 'high', permissions: 'full-access' }])
   const { model, effort, permission } = await host.call('agentSession.options', { sessionId: session })
   assert.deepEqual([model, effort, permission], ['mini', 'high', 'full-access'])
+
+  // Given to another maker, and back to this one with no word on it: neither is left with what was allowed before.
+  const may = async () => (await host.call('agentSession.options', { sessionId: session })).permission
+  await host.call('room.choose', { seat, maker: maker === 'claude' ? 'codex' : 'claude' })
+  assert.equal(await may(), 'ask')
+  for (const choice of [{ permissions: 'full-access' }, { model: 'mini' }]) await host.call('room.choose', { seat, ...choice })
+  assert.equal(await may(), 'ask')
   await host.close()
 })
 

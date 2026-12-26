@@ -221,9 +221,12 @@ export function openRooms({ data, conversations, notify }: { data: string; conve
       /** All that is chosen for one of them here from now on. It goes on in the conversation it has, unless with another maker. */
       async 'room.choose'({ seat: id, ...choice }: Choice & { seat: number }) {
         const { room, session, ...mine } = seat(id)
-        const { maker } = roleOf(kernel, { ...mine, room, choice })
+        const { maker, model, permissions } = roleOf(kernel, { ...mine, room, choice })
         if (choice.model) await conversations.mustHaveModel(maker, choice.model)
-        if (session?.role.maker === maker) await conversations.setOptions(session.id, { ...choice, permission: choice.permissions as PermissionMode | undefined })
+        const permission = (choice.permissions ?? permissions) as PermissionMode | undefined
+        if (session?.role.maker === maker) await conversations.setOptions(session.id, { model: choice.model ?? model, effort: choice.effort, permission })
+        // The one before may still be at its turn, and does as is said here too, where it knows of such a thing.
+        else if (session) await conversations.setOptions(session.id, { permission: conversations.makers().find(({ agent }) => agent === session.role.maker)?.permissions.find((mode) => mode === permission) })
         characters.change('seat', id, { choice })
         changed(room)
       },

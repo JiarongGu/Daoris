@@ -30,6 +30,8 @@ export interface OutputExtent {
   part?: "head" | "tail";
   /** 没给的那部分没有保留，载入全部也没有。 */
   dropped?: boolean;
+  /** 都还在，只是太大，不能在这里全部载入。 */
+  tooLarge?: boolean;
 }
 
 export interface OutputColumn {

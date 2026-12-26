@@ -4,6 +4,7 @@
 export declare function nativeChatToolCategory(name: string, server?: undefined, input?: unknown):
   | 'read' | 'search' | 'listFiles' | 'unknown' | 'fileChange' | 'webSearch' | 'browser' | 'mcpToolCall' | 'subAgentActivity' | 'todoList' | 'other' | null
 
+export declare function isCommandToolName(name: string): boolean
 export declare function isAskUserQuestionTool(name: string | undefined): boolean
 export declare function isStructuredAgentSessionStopNote(itemId: string): boolean
 

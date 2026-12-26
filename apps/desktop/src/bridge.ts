@@ -10,6 +10,10 @@ export type HostState = { phase: "starting" | "ready" } | { phase: "gone"; why: 
 
 export type Edit = "undo" | "redo" | "cut" | "copy" | "paste" | "selectAll";
 
+/** What is only looked at, and may be opened in its own program. Agents write files too, and whatever is not known to be one of these
+ *  could be run by the system: that is only pointed out in its folder. */
+export const canOpen = (path: string) => /\.(pdf|docx?|xlsx?|pptx?|odt|ods|odp|rtf|txt|md|markdown|csv|tsv|png|jpe?g|gif|webp|bmp|tiff?|heic)$/i.test(path);
+
 export interface Bridge {
   platform: NodeJS.Platform;
   host: {
@@ -30,7 +34,7 @@ export interface Bridge {
   };
   /** Undefined where nobody chose one. */
   chooseFolder(): Promise<string | undefined>;
-  /** In the program the system has for it, or shown in its folder. */
+  /** A folder, or a file that `canOpen`. Any other file is pointed out in its folder. */
   open(path: string): Promise<void>;
   reveal(path: string): void;
 }

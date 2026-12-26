@@ -223,6 +223,9 @@ export interface QuestionRequestProps extends RootProps<HTMLElement> {
   questions: readonly QuestionData[];
   /** 不给就只看。 */
   onSubmit?: ((answers: Record<string, QuestionAnswer>) => Handled) | undefined;
+  /** 答到哪了由应用留着时给，按题目的编号，这件事暂时收起再回来，写了一半的还在。 */
+  answers?: Record<string, QuestionAnswer> | undefined;
+  onAnswersChange?: ((answers: Record<string, QuestionAnswer>) => void) | undefined;
   /** 怎样画题目下面的说明，例如里面的链接交给谁。不给就按 Markdown 画。 */
   renderDetail?: ((detail: string) => ReactNode) | undefined;
   /** 同 `PermissionRequest`。 */
@@ -232,10 +235,10 @@ export interface QuestionRequestProps extends RootProps<HTMLElement> {
 const none: QuestionAnswer = { options: [] };
 const answered = (answer: QuestionAnswer | undefined) => !!answer && (answer.delegated || answer.options.length > 0 || !!answer.text?.trim());
 
-export function QuestionRequest({ questions, onSubmit, renderDetail = (detail) => <Markdown measure="full" pictures="ask" text={detail} />, overComposer = true, ref, className, style }: QuestionRequestProps) {
+export function QuestionRequest({ questions, onSubmit, answers: given, onAnswersChange, renderDetail = (detail) => <Markdown measure="full" pictures="ask" text={detail} />, overComposer = true, ref, className, style }: QuestionRequestProps) {
   const words = usePromptWords();
   const [step, setStep] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, QuestionAnswer>>({});
+  const [answers, setAnswers] = useControlled<Record<string, QuestionAnswer>>(given, {}, onAnswersChange);
   const { pending, error, run } = useAct();
   const at = Math.min(step, questions.length - 1);
   const question = questions[at];

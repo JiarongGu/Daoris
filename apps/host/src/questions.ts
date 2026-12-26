@@ -1,6 +1,7 @@
 // What an agent's open questions are about. A question holds what its maker shows a person, which may be no more than a
 // title in the agent's own words. The command itself is in the row of the call, which Orca does not tie to the question.
 import { normalizeToolInput, toolCallHasSideEffects, type ConversationEvent, type Item, type ItemBody } from '@daoris/refs/orca'
+import { isCommand } from './commands.ts'
 
 export type Asking = {
   /** The open questions about a call that may change something, or whose call cannot be told. */
@@ -70,8 +71,8 @@ function fits(input: unknown, shown: string): boolean {
 function judged(certain: boolean, calls: Call[], shown?: string): Asked {
   const commands = new Set(calls.map(({ input }) => record(input).command))
   const [only] = commands
-  const command = commands.size === 1 && typeof only === 'string' ? only : undefined
-  // Whatever a maker calls it, what it shows as a command is one.
+  // Whatever a maker calls it, what it shows as a command is one. Another tool can have something it calls a command, and is none.
+  const command = commands.size === 1 && typeof only === 'string' && (only === shown || calls.every(({ name, input }) => isCommand(name, input))) ? only : undefined
   const harmful = ({ name, input }: Call) => toolCallHasSideEffects(command !== undefined && command === shown ? 'Bash' : name, input)
   return { certain, calls, command, mayChange: !certain || calls.some(harmful) }
 }

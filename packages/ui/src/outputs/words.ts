@@ -43,7 +43,7 @@ const outputsChinese = {
   /* 截短 */
   shownHead: (shown: number, unit: Unit) => `前 ${count(shown, unit)}`, shownTail: (shown: number, unit: Unit) => `末尾 ${count(shown, unit)}`,
   ofTotal: (total: number, unit: Unit) => `共 ${count(total, unit)}`, unknownTotal: "总数还不知道", all: (total: number, unit: Unit) => `全部 ${count(total, unit)}`, growing: (shown: number, unit: Unit) => `已有 ${count(shown, unit)}，还在增加`,
-  whole: "载入全部", wholeBusy: "正在载入", wholeAt: "完整结果", dropped: "前面的没有保留", droppedTail: "后面的没有保留", wholeAfter: "结束后可以载入全部",
+  whole: "载入全部", wholeBusy: "正在载入", wholeAt: "完整结果", dropped: "前面的没有保留", droppedTail: "后面的没有保留", tooLarge: "太大，这里不能全部载入", wholeAfter: "结束后可以载入全部",
 
   /* 改动 */
   review: "看改动", reviewFile: (path: string) => `看 ${path} 的改动`, changes: (added: number, removed: number) => `增加 ${n(added)} 行，删除 ${n(removed)} 行`, moreFiles: (total: number) => `另外 ${total} 个文件`,
@@ -85,7 +85,7 @@ const outputsEnglish: OutputsWords = {
 
   shownHead: (shown, unit) => `First ${counted(shown, unit)}`, shownTail: (shown, unit) => `Last ${counted(shown, unit)}`,
   ofTotal: (total) => `of ${n(total)}`, unknownTotal: "total not known yet", all: (total, unit) => `All ${counted(total, unit)}`, growing: (shown, unit) => `${counted(shown, unit)} so far`,
-  whole: "Load everything", wholeBusy: "Loading", wholeAt: "Full result", dropped: "Earlier output was not kept", droppedTail: "The rest was not kept", wholeAfter: "Everything can be loaded once it ends",
+  whole: "Load everything", wholeBusy: "Loading", wholeAt: "Full result", dropped: "Earlier output was not kept", droppedTail: "The rest was not kept", tooLarge: "Too large to load all of it here", wholeAfter: "Everything can be loaded once it ends",
 
   review: "Review", reviewFile: (path) => `Review ${path}`, changes: (added, removed) => `${n(added)} added, ${n(removed)} removed`, moreFiles: (total) => many(total, "more file"),
 

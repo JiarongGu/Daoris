@@ -196,10 +196,13 @@ export async function openConversations({ data, state, commands, computer }: Ope
       const { current, contextUsage } = await host.readOptions(sessionId)
       return { model: current.fallbackModel ?? current.model, effort: current.effort, permission: current.permissionMode, filling: contextUsage?.current }
     },
-    /** What it runs on from its next turn. What it may do holds at once. What is left out stays as it is. */
-    async setOptions(sessionId: string, { model, effort, permission }: { model?: string | undefined; effort?: string | undefined; permission?: PermissionMode | undefined }) {
+    /** What it runs on from its next turn. A model or an effort that is left out stays as it is. What it may do holds at once, and is
+     *  never left over from before: where nobody says, it asks, as a new conversation does. */
+    async setOptions(sessionId: string, { model, effort, permission = 'ask' }: { model?: string | undefined; effort?: string | undefined; permission?: PermissionMode | undefined }) {
       const { options = {}, permissionMode } = host.deps.store.getRecord(sessionId) ?? {}
-      for (const [key, before, wanted] of [['model', options.model, model], ['effort', options.effort, effort], [AGENT_CHAT_PERMISSION_MODE_OPTION_ID, permissionMode, permission]] as const) {
+      const { provider = '' } = host.deps.store.getConversation(sessionId) ?? {}
+      const may = agentChatPermissionModes(provider) ? permission : undefined
+      for (const [key, before, wanted] of [['model', options.model, model], ['effort', options.effort, effort], [AGENT_CHAT_PERMISSION_MODE_OPTION_ID, permissionMode, may]] as const) {
         if (wanted === undefined || wanted === before) continue
         const fields = { key, value: wanted }
         value(await host.setOption(CALLER, { envelope: envelope(sessionId, 'agentSession.setOption', fields), ...fields }))

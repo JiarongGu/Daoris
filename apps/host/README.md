@@ -14,12 +14,13 @@ node apps/host/dist/main.js --data <放数据的目录，写绝对路径>
 
 标准输入输出上走 JSON-RPC，一行一条。它准备好时发来 `ready`；输入一关，或者输出没有人收了，它就停下 agent，存好，以退出码 0 退出。最多等 15 秒存盘，再等 2 秒让它启动的程序结束，到时候还没完就强行结束自己，这时退出码不是 0。
 
-名字和 Orca 的一样，`accounts.` 开头的和 `agentSession.keepWaiting` 是道衍的。没有东西可答的方法答 `{}`，做不到的答一个写明原因的错误。全部名字、参数和答复的类型在 [`src/actions.ts`](src/actions.ts)，窗口直接用它。
+名字和 Orca 的一样，`accounts.` 开头的和 `agentSession.keepWaiting`、`stopTask`、`list` 是道衍的。没有东西可答的方法答 `{}`，做不到的答一个写明原因的错误。全部名字、参数和答复的类型在 [`src/actions.ts`](src/actions.ts)，窗口直接用它。
 
 | 方法 | 参数 | 做什么 |
 | --- | --- | --- |
-| `makers.list` | 无 | 有哪几家的 agent：`agent`、叫什么 `name`、有哪几种许可 `permissions`，空的是从来不问的，看不看图 `pictures` |
+| `makers.list` | 无 | 有哪几家的 agent：`agent`、叫什么 `name`、有哪几种许可 `permissions`，空的是从来不问的，账号是不是由道衍管几个 `accounts`，看不看图 `pictures` |
 | `file.read` | `path`（绝对路径） | 一个文件的全部内容，答 `base64`。超过 20 MB 不读 |
+| `file.readOn` | `path`，可省的 `from`（上次读到哪） | 还在写的文件里新添的，答 `base64`、从哪读到哪 `from` 和 `to`、一共多大 `size`。第一次、一次添了超过 512 KB，或者文件重新写过，就只读末尾那 512 KB |
 | `file.keep` | `name`、`base64` | 存下一份要跟话一起给的附件，答 `path`，放进 `room.say` 的 `files` |
 
 ### 对话
@@ -28,7 +29,7 @@ node apps/host/dist/main.js --data <放数据的目录，写绝对路径>
 | --- | --- | --- |
 | `agentSession.create` | `agent`、`workspace`，可省的 `permission`、`model`、`effort`、`account` | 开一个会话，答 `sessionId` |
 | `agentSession.modelCatalog` | `agent`，可省的 `workspace` | 那一家有哪些模型：`models` 里每个有 `id`、`label`、`isDefault`，有的还有 `description`、能调的力度 `efforts` 和默认的 `defaultEffort`。`efforts` 没有是那一家不说，空的是不能调。没有现成的单子就启动它的程序去问，最多等 30 秒，问不出来是空的 |
-| `agentSession.send` | `sessionId`、`text` | 发一句话 |
+| `agentSession.send` | `sessionId`、`text`，可省的 `pictures`（图的路径） | 发一句话 |
 | `agentSession.subscribe`、`unsubscribe` | `sessionId` | 开始或停止收 `agentSession.event`：回答、问话、一轮的开始和结束。`mayChange` 和 `commands` 说的是眼下所有没答的许可询问，见下面 |
 | `agentSession.respondToApproval`、`respondToQuestion` | `sessionId`、`itemId`、`expectedRevision` 和答复 | 答复它的许可询问，或者它提的选择题 |
 | `agentSession.cancel` | `sessionId` | 中途停下。用完了在等的，停下后到点也不再接着做 |
@@ -81,7 +82,7 @@ Claude 和 Codex 可以各有几个账号。`agent` 写 `claude` 或 `codex`，`
 | `room.open` | 可省的 `name`、`project`、`seats`（`[{ companion, role, choice }]`） | 开房间，返回 `{ id, seats }`。不写 `seats` 就请项目常来的伙伴 |
 | `room.change` | `id`，要改的 `name`、`pinned`、`archived`、`read`（人看到第几号） | 改房间的名字，和它在人的列表里怎么放 |
 | `room.bring` | `room`、`companion`，可省的 `role` | 请一位进来，已经在的换职责 |
-| `room.choose` | `seat`，可省的 `maker`、`model`、`effort`、`permissions` | 这一位在这间房里改用什么，盖过职责写的，别的房间不变。每次给全，没写的照职责。同一家就在原来的会话里从下一轮起用，许可马上生效；换了一家就开新会话，说过的话都带过去 |
+| `room.choose` | `seat`，可省的 `maker`、`model`、`effort`、`permissions` | 这一位在这间房里改用什么，盖过职责写的，别的房间不变。每次给全，没写的照职责。许可职责也没写的，就是每次都问；模型和力度职责也没写的，会话里现在是什么就还是什么。同一家就在原来的会话里从下一轮起用，许可马上生效；换了一家就开新会话，说过的话都带过去，原来那一家手上还没做完的也照这时说的许可 |
 | `room.read` | `room` | 在座的几位，说过的话，和他们互相问过的事 `asked`：谁问谁、问什么、怎么答的，`passed` 是留给了人，`until` 是到什么时候，要许可的还有 `leave`，和它在问的那位的会话里是哪一条 `mark`。哪一位在等额度，它的 `waits` 里写着 |
 | `room.say` | `room`、`text`，可省的 `to`（座位编号的列表）、`files`（附件的路径）、`later` | 人说话。图给看图的那几家直接看，别的附件告诉它在哪。`later` 为 `true` 时，要听的几位都做完手上的再说；都闲着就马上说。不写 `to`，在座的都答。对方正干着活，话就插进它这一轮，怎么插由 Orca 照各家的做法定 |
 | `room.takeBack`、`sayNow` | `room`、`id` | 排着的一句：拿回来，答 `was`；或者不排了，现在就说。有人被停下或者没做成，排着的就不自己往下送，等人再说一句或者按 `sayNow`。后台重开以后也一样 |
@@ -107,7 +108,7 @@ Claude 和 Codex 可以各有几个账号。`agent` 写 `claude` 或 `codex`，`
 - **自己做起来。** agent 有时没人叫也会开一轮，例如 Claude 留在后台的命令跑完了，它醒来接着做。后台照 Orca 记的认：这样的一轮，`userItemId` 是它自己。一有动作或者话，就算这一位的一轮，和被叫起来的一样。它正干着房间的活时冒出来的，并进手上这一轮一起答复。重开以后它只是记下“上次的命令没跑完”，什么也没说没做的，房间里不提；人的话正赶上这时候，答在它的下一轮里，也只进房间一次。哪一家会这样，Orca 报了就算，不按厂家分。
 - **工具。** 每一位多两样 MCP 工具：`ask_colleague` 问在座的同事，`remember` 记住一件事。它们由后台在本机回环地址上提供，agent 问能不能用时后台直接答应，不问人。Claude 的询问写着工具的全名，照它认；别家的看同一轮里正在进行的那次调用，名字和参数都对得上才算。分不清时照常问人，别的服务里同名的工具也一样。同事 45 秒内没答完，或者人开口了，工具先交回，agent 在同一轮里用原话再问一次就接着等，不会问成两件事。那一轮结束以后再问，同事会被问第二次。后台重开以后，窗口先直接对它的会话说话，它也带着这两样；但这两样要在房间的一轮里才能用，平时用会答一句现在不在干活。
 - **许可。** 职责写了 `askFirst`，就先问那位同事。同事只能批这一次，长期有效的和标了只有人能答的都到人这里。同事和人看到的是同一件事：
-  - `detail.calls` 是要许可的那次调用，每个写着工具名 `name` 和原样的参数 `input`，例如哪个文件、写什么进去。怎么显示由窗口定。`tool`、`command`、`file`、`mayChange` 是其中看得出来的几样，`reason` 是为什么要问，`refusals` 是哪几个选项等于不准。提选择题时 `detail.kind` 是 `choice`，`open` 说能不能用自己的话答。
+  - `detail.calls` 是要许可的那次调用，每个写着工具名 `name` 和原样的参数 `input`，例如哪个文件、写什么进去。怎么显示由窗口定。`tool`、`command`、`file`、`mayChange` 是其中看得出来的几样，`command` 只有真是运行命令的才有，别的工具的参数碰巧叫这个名字不算，`reason` 是为什么要问，`refusals` 是哪几个选项等于不准。提选择题时 `detail.kind` 是 `choice`，`open` 说能不能用自己的话答。
   - `certain` 为 `false` 表示认不准是哪一次，例如询问只写着文件名，同一轮又有别的调用在进行。这时 `calls` 是可能的几次，全部列出，`mayChange` 一定是 `true`，`shown` 是那一家自己的说明。
   - 同事读到的也是整份参数。单段超过 20000 字的从那里截断，写明一共多少字、全文在人这里。
   - 走 ACP 的几家，参数超过 16 KB 时 Orca 在做完以前只留开头，`input` 就成了 `{ truncated, byteLength, head }`，人这里也没有全文。

@@ -365,6 +365,8 @@ export declare function toolFilePath(input: unknown): string | null
 export declare function openLocalRegularFile(path: string): Promise<{ handle: FileHandle; stats: Stats }>
 /** Throws once there is more than `limit` bytes. */
 export declare function readLocalFileBounded(handle: FileHandle, limit: number, expectedSize?: number): Promise<Buffer>
+/** No more than 512 KiB at once. */
+export declare function readFileHandleRange(handle: FileHandle, size: number, offset: number, length: number): Promise<{ contentBase64: string; bytesRead: number }>
 /** Null for an agent that never asks. */
 export declare function agentChatPermissionModes(agent: string): { modes: readonly PermissionMode[] } | null
 export declare const AGENT_CHAT_PERMISSION_MODE_OPTION_ID: string

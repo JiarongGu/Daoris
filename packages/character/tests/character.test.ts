@@ -441,6 +441,27 @@ test('words that are to wait are said one after another once somebody is done, n
   await again.characters.close()
 })
 
+test('words that wait for somebody who was stopped are not said because the colleague they had asked came to rest later', async () => {
+  const { characters, turns } = stage(newFile(), {
+    anthropic: ({ colleagues: [kai], signal }, hands) => new Promise(resolve => {
+      hands.ask(kai!.id, 'Is 12 right?').catch(() => {})
+      signal.addEventListener('abort', () => resolve({ text: 'As far as' }))
+    }),
+    openai: ({ signal }) => new Promise(resolve => signal.addEventListener('abort', () => setTimeout(() => resolve({ text: '' }), 20))),
+  })
+  const { shop, wren, kai, seatOf } = theShop(characters)
+  const room = characters.openRoom({ project: shop })
+  const to = [seatOf(room, wren)]
+  characters.say(room, 'Announce it.', to)
+  await until(() => turns.length === 2)
+  characters.sayLater(room, { text: 'Throw the old one away.', to })
+  for (const seat of [...to, seatOf(room, kai)]) characters.stop(seat)
+  await until(() => said(characters, room).includes('As far as'))
+  await new Promise(resolve => setTimeout(resolve, 60))
+  assert.deepEqual([turns.length, characters.list('room')[0]!.queue?.map(({ text }) => text)], [2, ['Throw the old one away.']])
+  await characters.close()
+})
+
 test('what the person chose for somebody in one room wins over the role there, and with another maker everything is told again', async () => {
   const { characters, turns } = stage(newFile(), {
     anthropic(_, hands) { hands.session('native-1'); return { text: 'done' } },

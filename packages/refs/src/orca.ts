@@ -55,6 +55,7 @@ export { readAgentSessionFailureFact } from '../../../refs/orca/src/shared/agent
 export { toolCallHasSideEffects } from '../../../refs/orca/src/shared/agent-session/requests/tool-call-side-effects'
 /** Opens a file only if it is one, and reads no more of it than is allowed. */
 export { openLocalRegularFile, readLocalFileBounded } from '../../../refs/orca/src/main/filesystem/local-file-io/local-regular-file-read'
+export { readFileHandleRange } from '../../../refs/orca/src/main/filesystem/local-file-io/local-file-range-read'
 /** What a tool was given, out of the text some makers wrap it in, and the file that is about. */
 export { normalizeToolInput, toolFilePath } from '../../../refs/orca/src/shared/native-chat/tools/native-chat-tool-summary'
 /** The permission modes each agent has, and which agents never ask. */

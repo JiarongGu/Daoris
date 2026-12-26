@@ -9,6 +9,8 @@
 
 /** What kind of thing a tool call does, whichever maker names it. */
 export { nativeChatToolCategory } from '../../../refs/orca/src/shared/native-chat/tools/native-chat-tool-icon'
+/** Whether a tool of this name runs commands, whichever maker names it. */
+export { isCommandToolName } from '../../../refs/orca/src/shared/native-chat/tools/native-chat-tool-activity'
 /** Whether a call only puts a question to the person, which stands for itself in the conversation. */
 export { isAskUserQuestionTool } from '../../../refs/orca/src/shared/agent-status/lifecycle/agent-question-answered-intent'
 /** Whether a row only says that somebody asked for a stop. */

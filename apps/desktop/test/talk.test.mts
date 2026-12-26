@@ -10,7 +10,7 @@ after(() => vite.close());
 // The page's store listens to the host as soon as it is loaded.
 Object.assign(globalThis, { window: { daoris: { host: { onNotice() {}, onState() {}, state: () => new Promise(() => {}) } } } });
 const load = (name: string) => vite.ssrLoadModule(`/src/renderer/src/core/${name}.ts`);
-const { entriesOf } = await load("talk"), { madeIn } = await load("results"), { stepsIn } = await load("steps");
+const { entriesOf } = await load("talk"), { madeIn } = await load("results"), { stepsIn } = await load("steps"), { givenTo } = await load("calls");
 
 const PERSON = 1, WRITER = 2, CHECKER = 3;
 const seats = [{ id: WRITER, name: "Writer", role: 8, session: "w" }, { id: CHECKER, name: "Checker", role: 9, session: "c" }];
@@ -83,6 +83,16 @@ test("a step that leave is still asked for is not told as running, and what is a
   const run = (command: string) => ({ kind: "tool-call", name: "Bash", input: { command }, state: "running" }) as unknown as ItemBody, asks = { ...leave, title: "Allow Bash?", detail: JSON.stringify({ command: "publish" }, null, 2), resolution: { state: "pending" } } as unknown as ItemBody;
   const entries = read({ said: [line(10, 100, PERSON, "Go on.")] }, { w: [turn("a", 110, "running"), row("a", 115, write("completed")), row("a", 120, run("build")), row("a", 130, asks), row("a", 140, run("publish"))] });
   assert.deepEqual(entries.flatMap(entry => entry.kind === "work" ? entry.work.calls.map(({ target, state }) => [target, state]) : []), [["notice.md", "done"], ["build", "running"], ["publish", "queued"]]);
+});
+
+test("whoever has to allow a step is shown all it was given, whatever it is called and however long", () => {
+  const told = (tool: string, input: object) => { const { kind, target, changes, rest, cut } = givenTo(tool, input, "D:/work"); return [kind, target, changes.length, rest.map(({ name, value }: { name: string; value: string }) => `${name}: ${value}`), cut]; };
+  assert.deepEqual(told("mcp__deploy__run", { command: "status", target: "production", force: true }), ["tool", "deploy run", 0, ["command: status", "target: production", "force: true"], undefined]);
+  assert.deepEqual(told("Bash", { command: "ls", dangerouslyDisableSandbox: true }), ["command", "ls", 0, ["dangerouslyDisableSandbox: true"], undefined]);
+  assert.deepEqual(told("Edit", { file_path: "D:\\work\\price.ts", old_string: "1", new_string: "2", replace_all: true }), ["edit", "price.ts", 1, ["replace_all: true"], undefined]);
+  assert.deepEqual(told("deploy/run", { truncated: true, byteLength: 90_000, head: "{\"target\"" }).slice(3), [[": {\"target\""], 90_000]);
+  const long = Array.from({ length: 3000 }, (_, n) => `Line ${n}`).join("\n");
+  assert.equal(givenTo("Write", { file_path: "D:\\work\\long.md", content: long }, "D:/work").changes[0].after, long);
 });
 
 test("a file written and then changed counts by what is different in the end", () => {

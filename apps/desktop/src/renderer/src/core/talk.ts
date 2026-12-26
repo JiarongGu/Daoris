@@ -2,6 +2,7 @@
 // in the conversation each one works in: that is put in where the room says who was asked. Longer ago than a conversation goes
 // back, the room's words stand alone.
 import type { Item, ItemBody } from "@daoris/refs/orca";
+import { ownTool } from "../../../../../host/src/own-tools.ts";
 import { actWords, type ConversationEntry, type ConversationWords, type HandoffData, type Participant } from "@daoris/ui/conversation";
 import { isAskUserQuestionTool, isStructuredAgentSessionStopNote, normalizeToolInput } from "@daoris/refs/orca-tools";
 import { answerOf, callOf, gistOf, heldBy, isCall, leaveIn, type CallItem } from "./calls.ts";
@@ -19,8 +20,13 @@ interface Stretch { at: number; entries: Placed[] }
 interface Turn { id: string; at: number; running: boolean; rows: Item[] }
 
 export const lineId = (seq: number) => `said-${seq}`;
-/** The room's own two tools. Each maker writes the server and the tool as one name in its own way. */
-const own = (tool: string, item: Item) => (is(item, "tool-call") || is(item, "approval")) && /daoris/i.test(JSON.stringify(item.body)) && JSON.stringify(item.body).includes(tool);
+/** Which of the room's own two tools a call is of, or a question is about: the one it names, or the one that was given just that. */
+function ownOf(item: Item, rows: readonly Item[] = []): string | undefined {
+  if (is(item, "tool-call")) return ownTool(item.body.name, normalizeToolInput(item.body.input));
+  if (!is(item, "approval")) return undefined;
+  const { toolName, title, detail } = item.body, given = JSON.stringify(normalizeToolInput(detail ?? undefined));
+  return ownTool(toolName ?? title, normalizeToolInput(detail ?? undefined)) ?? (given && rows.map(row => is(row, "tool-call") && JSON.stringify(normalizeToolInput(row.body.input)) === given ? ownOf(row) : undefined).find(Boolean));
+}
 /** Looking for a tool of its own and writing its steps down is nothing anybody asked for, and a question stands for itself. */
 const aside = ({ body }: CallItem) => body.kind === "tool-call" && (body.name === "ToolSearch" || keepsSteps(body.name) || isAskUserQuestionTool(body.name));
 const textOf = ({ body }: Row<"message">) => body.blocks.map(({ text }) => text ?? "").join("");
@@ -157,15 +163,16 @@ export function entriesOf({ talk: { seats, said, asked }, folder, sessions, writ
         return true;
       };
       if (isCall(item)) {
-        if (own("ask_colleague", item) && exchange(askedHere.find(({ text }) => JSON.stringify(item.body).includes(JSON.stringify(text).slice(1, -1))))) return true;
-        if (!own("remember", item) || item.body.kind !== "tool-call") return false;
+        const own = ownOf(item);
+        if (own === "ask_colleague" && exchange(askedHere.find(({ text }) => JSON.stringify(item.body).includes(JSON.stringify(text).slice(1, -1))))) return true;
+        if (own !== "remember" || item.body.kind !== "tool-call") return false;
         const { text } = normalizeToolInput(item.body.input) as { text?: string };
         close();
         if (text && item.body.state === "completed") put(item, once(item, [from, say], () => ({ kind: "step", id: item.itemId, at: item.observedAt, title: say.talk.remembered(text), from })));
         return true;
       }
       if (is(item, "approval")) {
-        if (own("ask_colleague", item) || own("remember", item)) return true;
+        if (ownOf(item, rows)) return true;
         const { title, options, resolution: { state, selectedOptionId, feedback, resolvedAt } } = item.body;
         // A colleague decided it, or is about to. What still waits for the person stands over the box.
         const theirs = askedHere.find(({ mark }) => mark === item.itemId);
@@ -200,7 +207,7 @@ export function entriesOf({ talk: { seats, said, asked }, folder, sessions, writ
 /** What one who is at work does right now, in a few words. `helper` is given for the rows of a helper alone. */
 export function doing(rows: readonly Item[] | undefined, folder: string, say: Say, words: ConversationWords, helper = false): string {
   const item = rows?.findLast(item => !!item.agentId === helper && (isCall(item) || speaks(item)));
-  if (item && isCall(item) && item.body.kind === "tool-call" && item.body.state === "running" && !aside(item) && !own("daoris", item)) {
+  if (item && isCall(item) && item.body.kind === "tool-call" && item.body.state === "running" && !aside(item) && !ownOf(item)) {
     const call = callOf(item, folder);
     return [actWords(call, words), call.target?.split("\n")[0]].filter(Boolean).join(" ");
   }

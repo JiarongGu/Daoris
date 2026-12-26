@@ -3,6 +3,7 @@ import { imageType, isDocument, readPaper, textOf, unbase64 } from "@daoris/docu
 import type { ConversationEntry } from "@daoris/ui/conversation";
 import { joinOutputs, outputsFromConversation, type OutputItem, type OutputKind, type OutputPiece } from "@daoris/ui/outputs";
 import { whole } from "./calls.ts";
+import { LARGEST } from "./files.ts";
 import { call } from "./store.ts";
 
 const kinds: [RegExp, OutputKind][] = [[/\.(xlsx|ods|csv|tsv)$/i, "sheet"], [/\.(pptx|odp)$/i, "slides"], [/\.html?$/i, "page"], [/\.(md|txt|rtf)$/i, "document"]];
@@ -33,17 +34,35 @@ export function madeIn(room: string, entries: readonly ConversationEntry[]) {
 /** So much of what a command wrote is shown until the person asks for all of it. */
 const lately = 2000;
 
+/** What was read of the output of each command, which goes on from there. `lines` is known where it was read from its beginning. */
+interface Output { to: number; size: number; decoder: TextDecoder; text: string; start: number; lines?: number | undefined }
+const outputs = new Map<string, Output>();
+async function readOn(path: string): Promise<Output> {
+  const was = outputs.get(path), { base64, from, to, size } = await call("file.readOn", { path, from: was?.to });
+  // Somebody else read on meanwhile.
+  if (outputs.get(path) !== was) return outputs.get(path)!;
+  const on = was?.to === from ? was : undefined, decoder = on?.decoder ?? new TextDecoder(), more = decoder.decode(unbase64(base64), { stream: true });
+  const text = (on?.text ?? "") + (on || !from ? more : more.slice(more.indexOf("\n") + 1)), over = Math.max(0, text.split("\n").length - 1 - lately);
+  let cut = 0;
+  for (let n = 0; n < over; n++) cut = text.indexOf("\n", cut) + 1;
+  const now: Output = { to, size, decoder, text: text.slice(cut), start: (on?.start ?? from) + cut, lines: on ? on.lines === undefined ? undefined : on.lines + more.split("\n").length - 1 : from ? undefined : more.split("\n").length - 1 };
+  outputs.set(path, now);
+  return now;
+}
+
 /** Undefined for what only its own program can show. */
 export async function readResult({ place, kind }: OutputItem, folder: string, part: "preview" | "whole"): Promise<OutputPiece | undefined> {
   if (!place) return undefined;
+  if (kind === "command") {
+    const { text, start, lines, size } = await readOn(whole(place, folder)), shown = text.split("\n").length - 1;
+    // All of it, once the person asked for that and as long as it can be read at once.
+    if (part === "preview" || size > LARGEST) return { content: { type: "terminal", text, start }, ...start && { extent: { unit: "line", shown, total: lines, part: "tail", tooLarge: size > LARGEST } } };
+  }
   const { base64 } = await call("file.read", { path: whole(place, folder) }), picture = imageType(place), bytes = unbase64(base64);
   if (picture) return { content: { type: "image", src: `data:${picture};base64,${base64}`, alt: place } };
   if (isDocument(place)) { const { paper } = readPaper(place, bytes); return paper && { content: { type: "markdown", text: textOf(paper) } }; }
   if (bytes.subarray(0, 8000).includes(0)) return undefined;
   const text = new TextDecoder().decode(bytes);
-  if (kind === "command") {
-    const lines = text.trimEnd().split("\n"), start = part === "whole" ? 0 : lines.slice(0, -lately).reduce((sum, line) => sum + line.length + 1, 0);
-    return { content: { type: "terminal", text: text.slice(start), start }, ...start && { extent: { unit: "line", shown: lately, total: lines.length } } };
-  }
+  if (kind === "command") return { content: { type: "terminal", text } };
   return { content: /\.(md|markdown)$/i.test(place) ? { type: "markdown", text } : { type: "code", text, path: place } };
 }

@@ -1,7 +1,7 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, Menu, screen, shell, type IpcMainEvent, type Rectangle } from "electron";
-import type { Edit } from "../bridge.ts";
+import { canOpen, type Edit } from "../bridge.ts";
 import { Host } from "./host.ts";
 
 // Everything is kept in one folder: what Electron keeps for the page, and what the host has in a folder of its own inside.
@@ -82,10 +82,8 @@ ipcMain.on("window.paint", ({ sender }: IpcMainEvent, { ground, ink }: { ground:
   if (process.platform !== "darwin") own?.setTitleBarOverlay({ color: "#00000000", symbolColor: ink, height: CAPTION });
 });
 ipcMain.handle("folder.choose", async () => (await dialog.showOpenDialog(window!, { properties: ["openDirectory", "createDirectory"] })).filePaths[0]);
-/** What the system would run instead of showing it. Agents write such files too, so one is only pointed out in its folder. */
-const RUNS = /\.(com|exe|scr|pif|cpl|msi|bat|cmd|ps1|vbs|vbe|jse?|wsf|wsh|hta|msc|reg|jar|lnk|url|appref-ms)[. ]*$/i;
 ipcMain.handle("path.open", async (_, path: string) => {
-  if (RUNS.test(path)) return shell.showItemInFolder(resolve(path));
+  if (!canOpen(path) && !statSync(resolve(path)).isDirectory()) return shell.showItemInFolder(resolve(path));
   const why = await shell.openPath(resolve(path));
   if (why) throw new Error(why);
 });

@@ -28,7 +28,8 @@ import { basename, join } from 'node:path'
 import type { Conversations } from './conversations.ts'
 import { didWork, takeRows, type OwnTurns } from './own-turns.ts'
 import { askedAbout, type Asked } from './questions.ts'
-import { isAboutOwnTool, isOwnCall, type openTools } from './tools.ts'
+import { isOwnCall } from './own-tools.ts'
+import { isAboutOwnTool, type openTools } from './tools.ts'
 
 /** An agent told to stop gets this long to say that it has. */
 const STOPPING = 10_000

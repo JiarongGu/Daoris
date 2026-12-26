@@ -174,7 +174,7 @@ const shown = useMemo(() => withReplyOutputs(entries, { items: all }), [entries,
 终端输出算末尾，其余算开头；要改就写 `extent.part`。过程和没给全的交付，底下那一行写着看到了多少、一共多少、完整的在哪里；交付整份都在眼前就不写。给了 `onLoad`，做完的产出就有“载入全部”，请求里 `part` 是 `"whole"`。
 
 - 不知道总数：不写 `total`，界面会说“总数还不知道”。
-- 其余的没有保留：写 `dropped: true`，就不再给“载入全部”。
+- 其余的没有保留：写 `dropped: true`，就不再给“载入全部”。都还在、只是太大载入不了的，写 `tooLarge: true`。
 - 正在写的缓冲自己数行数，宿主不用报。
 
 `onLoad` 没取到请抛出错误，`message` 会写给人看，旁边有重试。没有可以预览的，返回 `undefined`，界面会请人取回到本机看。

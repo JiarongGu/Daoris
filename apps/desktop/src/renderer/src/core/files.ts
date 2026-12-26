@@ -8,7 +8,7 @@ import { keep, kept, useKept } from "./kept.ts";
 import { call, now, put, useStore } from "./store.ts";
 
 /** A larger one could not be shown here again. */
-const LARGEST = 20 * 1024 * 1024;
+export const LARGEST = 20 * 1024 * 1024;
 export interface KeptFile { id: string; name: string; size?: number; path: string }
 /** One that is on its way to the host, or did not get there. */
 export interface Coming { id: string; file: File; error?: string }

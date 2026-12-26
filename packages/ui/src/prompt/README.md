@@ -47,7 +47,7 @@ import { PromptComposer } from "./prompt/index.ts";
 
 **不能用的写原因。** 选项的 `unavailable` 是一句话，选项仍列出来。
 
-**批准时草稿还在。** `request` 出现时输入框收起但没有卸载，决定以后焦点回到原处。焦点刚转到整张卡片时，前 650 毫秒内忽略数字快捷键，避免把正在输入的数字当成答复。直接点击或移到具体选项后可以立即选择。框里有写了一半的话时给 `PermissionRequest` 的 `drafted`，卡片上才写草稿还在。
+**批准时草稿还在。** `request` 出现时输入框收起但没有卸载，决定以后焦点回到原处。焦点刚转到整张卡片时，前 650 毫秒内忽略数字快捷键，避免把正在输入的数字当成答复。直接点击或移到具体选项后可以立即选择。框里有写了一半的话时给 `PermissionRequest` 的 `drafted`，卡片上才写草稿还在。答到一半的话也能由应用留着：`PermissionRequest` 给 `note`、`onNoteChange`，`QuestionRequest` 给 `answers`、`onAnswersChange`，换走再回来还在。
 
 **几件事一起等人时用 `RequestList`。** 展开的一件是整张卡片，其余各占一行，写明是谁、为什么、等了多久。卡片由 `children` 画，用 `PermissionRequest`、`QuestionRequest`，或者用 `RequestCard` 自己放依据和输入框，要挑的放 `RequestChoices`，按一下就是答复，`useChoiceKeys` 让数字键和上下键也能挑。办完的从 `items` 里拿掉，后面一件自动展开，键盘也跟过去；新来的不抢走正在答的那一件。答复已经交出、结果还没回来时，把选了的那一项给 `answering`，其余选项会锁住。
 

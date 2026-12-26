@@ -2,7 +2,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import type { ConversationListView, ReadingPlace } from "@daoris/ui/conversation";
 import type { SplitLayout } from "@daoris/ui/navigation";
-import type { PromptDraft } from "@daoris/ui/prompt";
+import type { PromptDraft, QuestionAnswer } from "@daoris/ui/prompt";
 import type { KeptFile } from "./files.ts";
 
 export interface Kept {
@@ -10,6 +10,8 @@ export interface Kept {
   /** Tells the person when something waits for them and the window is not in front. */
   reminds: boolean;
   drafts: Readonly<Record<string, PromptDraft>>;
+  /** Answers that were begun, by the number of what they answer. */
+  replies: Readonly<Record<string, QuestionAnswer>>;
   /** What is to go with them. */
   files: Readonly<Record<string, readonly KeptFile[]>>;
   places: Readonly<Record<string, ReadingPlace>>;
@@ -24,7 +26,7 @@ export interface Kept {
 }
 
 const first: Kept = {
-  language: "system", reminds: true, drafts: {}, files: {}, places: {}, list: { groupBy: "time", sort: "recent", show: "all", projects: [] }, folded: {}, sidebar: true, beside: false, rail: {}, layout: null,
+  language: "system", reminds: true, drafts: {}, replies: {}, files: {}, places: {}, list: { groupBy: "time", sort: "recent", show: "all", projects: [] }, folded: {}, sidebar: true, beside: false, rail: {}, layout: null,
 };
 const held = new Map<keyof Kept, unknown>(), readers = new Set<() => void>();
 
