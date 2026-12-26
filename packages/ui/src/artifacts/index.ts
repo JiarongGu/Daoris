@@ -36,7 +36,7 @@ export { SlideDeck, SlideFit, type Slide, type SlideDeckProps, type SlideRenderC
 export { SlideShow, type SlideShowProps } from "./slides/Show.tsx";
 
 /* 浏览器与应用预览 */
-export { PreviewFrame, type ConsoleLevel, type ElementFacts, type PreviewEvent, type PreviewFrameProps, type PreviewHandle } from "./browser/PreviewFrame.tsx";
+export { PreviewFrame, type ConsoleLevel, type ElementFacts, type PreviewMessage, type PreviewFrameProps, type PreviewHandle } from "./browser/PreviewFrame.tsx";
 export {
   AddressBar, BrowserTabs, BrowserWorkbench, commonDevices, DeviceBar, ViewportFrame, type AddressBarProps, type AddressSuggestion, type BrowserPanel, type BrowserTab, type BrowserTabsProps, type BrowserWorkbenchProps, type DeviceBarProps, type DevicePreset,
   type ViewportFrameProps, type ViewportSize,

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { compareScopes, heaviest, settleScopes } from "../core/scopes.ts";
-import type { AccessScope, IconSource, Place, Report, ScopePreset } from "../core/types.ts";
+import type { AccessScope, IconSource, Place, ScopePreset } from "../core/types.ts";
 import { useAccessWords } from "../settings.tsx";
 import { useReport } from "../parts/act.ts";
 import { Emblem, Handle, Trouble } from "../parts/bits.tsx";
@@ -19,8 +19,6 @@ export interface ConsentAnswer {
   duration?: string;
 }
 
-export type ConsentEvent = ({ type: "allow" } & ConsentAnswer) | { type: "deny" };
-
 export interface ConsentPanelProps {
   /** 谁在要。 */
   requester: { name: string; icon?: IconSource; hue?: number; by?: string; /** 已核实过来源。 */ verified?: boolean };
@@ -37,18 +35,19 @@ export interface ConsentPanelProps {
   accounts?: readonly { id: string; name: string; handle?: string; unavailable?: string }[];
   places?: readonly Place[];
   durations?: readonly { id: string; label: string; description?: string }[];
-  onEvent: Report<ConsentEvent>;
+  onAllow: (answer: ConsentAnswer) => unknown;
+  onDeny: () => unknown;
   children?: ReactNode;
 }
 
 /** 问一次授权：谁、要什么、用哪个账号、在哪里、多久。权限只能减不能加；地方和期限默认取第一项，请把最窄的排在最前。每次提问用新的 key。 */
-export function ConsentPanel({ requester, target, scopes, asked, granted, presets, reason, accounts = [], places = [], durations = [], onEvent, children }: ConsentPanelProps) {
-  const words = useAccessWords(), w = words.consent, report = useReport(onEvent), offered = scopes.filter((scope) => asked.includes(scope.id) || scope.required);
+export function ConsentPanel({ requester, target, scopes, asked, granted, presets, reason, accounts = [], places = [], durations = [], onAllow, onDeny, children }: ConsentPanelProps) {
+  const words = useAccessWords(), w = words.consent, report = useReport({ onAllow, onDeny }), offered = scopes.filter((scope) => asked.includes(scope.id) || scope.required);
   const [picked, pick] = useState<readonly string[]>(() => settleScopes(offered, asked));
   const [account, setAccount] = useState<string | null>(accounts.find((one) => !one.unavailable)?.id ?? null), [place, setPlace] = useState(places.find((one) => !one.unavailable)?.id ?? ""), [duration, setDuration] = useState<string | null>(durations[0]?.id ?? null);
   const added = granted ? compareScopes(granted, picked).added.length : picked.length, risk = heaviest(offered, picked), missing = accounts.length > 0 && !account ? w.needAccount : undefined;
   const mine = accounts.find((one) => one.id === account);
-  const allow = () => report.send({ type: "allow", scopes: picked, ...(account ? { account } : {}), ...(places.length ? { place: place || null } : {}), ...(duration ? { duration } : {}) }, "answer");
+  const allow = () => report.send("onAllow", [{ scopes: picked, ...(account ? { account } : {}), ...(places.length ? { place: place || null } : {}), ...(duration ? { duration } : {}) }], "answer");
   return (
     <section className="du-identity du-identity-consent" aria-label={w.title(requester.name, target.name)}>
       <header>
@@ -72,7 +71,7 @@ export function ConsentPanel({ requester, target, scopes, asked, granted, preset
       <Trouble of={report} at="answer" />
       <footer className="du-identity-acts">
         <span className="du-identity-note">{w.canUndo}</span>
-        <Button disabled={report.busy("answer")} onClick={() => report.send({ type: "deny" }, "answer")}>{granted ? w.keepOld : w.deny}</Button>
+        <Button disabled={report.busy("answer")} onClick={() => report.send("onDeny", [], "answer")}>{granted ? w.keepOld : w.deny}</Button>
         <Button variant="solid" busy={report.busy("answer")} disabledReason={missing} onClick={allow}>{w.allow(picked.length)}</Button>
       </footer>
     </section>

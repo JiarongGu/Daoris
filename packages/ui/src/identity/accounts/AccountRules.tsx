@@ -1,4 +1,4 @@
-import type { Account, AccountRule, Place, Provider, Report } from "../core/types.ts";
+import type { Account, AccountRule, Place, Provider } from "../core/types.ts";
 import { useAccessWords } from "../settings.tsx";
 import { useReport } from "../parts/act.ts";
 import { ManagedMark, Panel, Trouble } from "../parts/bits.tsx";
@@ -12,14 +12,14 @@ export interface AccountRulesProps {
   /** 从大到小排，前面的是后面的上级。第一处没有上级，不能沿用。 */
   places: readonly Place[];
   rules: readonly AccountRule[];
-  onEvent: Report<{ type: "rule"; rule: AccountRule }>;
+  onChange: (rule: AccountRule) => unknown;
   /** 某个账号不能用在某处的原因，例如组织的账号不许用于个人项目。 */
   refuse?: (place: Place, account: Account) => string | undefined;
 }
 
 /** 哪里用哪个账号。个人、组织与项目分开定，没定的沿用上级，并写出沿用的结果。 */
-export function AccountRules({ providers, accounts, places, rules, onEvent, refuse }: AccountRulesProps) {
-  const words = useAccessWords().rules, report = useReport(onEvent);
+export function AccountRules({ providers, accounts, places, rules, onChange, refuse }: AccountRulesProps) {
+  const words = useAccessWords().rules, report = useReport({ onChange });
   const find = (place: string, provider: string) => rules.find((rule) => rule.place === place && rule.provider === provider);
   const say = (rule: AccountRule | undefined) => (rule?.use === "none" ? words.none : rule?.use === "only" ? accounts.find((one) => one.id === rule.account)?.name ?? words.missing : words.auto);
   /** 往上找，第一处自己定了的算数。 */
@@ -48,7 +48,7 @@ export function AccountRules({ providers, accounts, places, rules, onEvent, refu
                       ]} onChange={(next: string | null) => {
                         if (!next || next === own) return;
                         const [use, account] = next.startsWith("only:") ? ["only" as const, next.slice(5)] : [next as AccountRule["use"], undefined];
-                        report.send({ type: "rule", rule: { place: place.id, provider: provider.id, use, ...(account ? { account } : {}) } }, key);
+                        report.send("onChange", [{ place: place.id, provider: provider.id, use, ...(account ? { account } : {}) }], key);
                       }} />
                     </Field>
                     {rule?.managed && <ManagedMark managed={rule.managed} />}

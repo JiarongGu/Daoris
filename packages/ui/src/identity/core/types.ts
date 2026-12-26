@@ -8,11 +8,9 @@ import type { Tone } from "../../foundation/utils.ts";
 export type { IconSource, Tone };
 export type Moment = Date | number | string;
 
-/**
- * 交出一件事。返回 Promise 时，那个控件在完成前显示进行中。
- * 失败就让 Promise 拒绝，错误的 message 会显示在原处。
- */
-export type Report<E> = (event: E) => unknown;
+/* ---------------------------------------------------------------- 人做的事
+   一件事一个回调，先说是哪一个，再说改成什么。返回 Promise 时，那个控件在完成前显示进行中；
+   被拒绝时，把错误的 message 写在原处。没给的回调，对应的操作就不画出来。 */
 
 /** 一条连接此刻的处境。账号、连接器、凭据共用。 */
 export type LinkState =
@@ -168,15 +166,24 @@ export interface SignInAttempt {
   account?: { id?: string; name: string; handle?: string; plan?: string };
 }
 
-export type SignInEvent =
-  | { type: "start"; provider: string; method: string; values?: FieldValues; account?: string }
+/** 开始登录要交出去的：哪一家、哪种方法、填了什么；给已有的账号重新登录时带上它的编号。 */
+export interface SignInStart {
+  provider: string;
+  method: string;
+  values?: FieldValues;
+  account?: string;
+}
+
+export interface SignInHandlers {
+  onStart: (start: SignInStart) => unknown;
   /** 请宿主打开网页。组件自己不打开，桌面应用可以交给系统浏览器。 */
-  | { type: "open"; attempt: string; url: string }
-  | { type: "code"; attempt: string; code: string }
-  | { type: "choose"; attempt: string; choice: string }
-  | { type: "renew"; attempt: string }
-  | { type: "cancel"; attempt: string }
-  | { type: "finish"; attempt: string };
+  onOpenLink: (url: string) => unknown;
+  onCode: (attempt: string, code: string) => unknown;
+  onChoose: (attempt: string, choice: string) => unknown;
+  onRenew: (attempt: string) => unknown;
+  onCancel: (attempt: string) => unknown;
+  onFinish: (attempt: string) => unknown;
+}
 
 /* ---------------------------------------------------------------- 账号 */
 
@@ -206,19 +213,22 @@ export interface Account {
   waiting?: number;
   facts?: readonly { term: string; value: string }[];
   /** 允许哪些操作。不写就是都可以；有 managed 时不写就只能登录和检查。 */
-  can?: readonly AccountEvent["type"][];
+  can?: readonly AccountAct[];
 }
 
-export type AccountEvent =
-  | { type: "add"; provider?: string }
-  | { type: "sign-in"; account: string }
-  | { type: "sign-out"; account: string }
-  | { type: "check"; account: string }
-  | { type: "enable"; account: string; on: boolean }
-  | { type: "rename"; account: string; name: string }
+export type AccountAct = "sign-in" | "sign-out" | "check" | "enable" | "rename" | "move" | "remove";
+
+export interface AccountHandlers {
+  onAdd?: (provider?: string) => unknown;
+  onSignIn?: (account: string) => unknown;
+  onSignOut?: (account: string) => unknown;
+  onCheck?: (account: string) => unknown;
+  onEnable?: (account: string, on: boolean) => unknown;
+  onRename?: (account: string, name: string) => unknown;
   /** to 是在同一厂家里的新位置，从 0 数。 */
-  | { type: "move"; account: string; to: number }
-  | { type: "remove"; account: string };
+  onMove?: (account: string, to: number) => unknown;
+  onRemove?: (account: string) => unknown;
+}
 
 /** 可以分别指定账号的地方：个人、组织、某个项目。 */
 export interface Place {
@@ -257,15 +267,18 @@ export interface Credential {
   usedBy?: readonly string[];
   error?: Problem;
   managed?: Managed;
-  can?: readonly CredentialEvent["type"][];
+  can?: readonly CredentialAct[];
 }
 
-export type CredentialEvent =
-  | { type: "add"; values: FieldValues }
-  | { type: "replace"; credential: string; secret: string }
-  | { type: "check"; credential: string }
-  | { type: "rename"; credential: string; name: string }
-  | { type: "remove"; credential: string };
+export type CredentialAct = "replace" | "check" | "rename" | "remove";
+
+export interface CredentialHandlers {
+  onAdd?: (values: FieldValues) => unknown;
+  onReplace?: (credential: string, secret: string) => unknown;
+  onCheck?: (credential: string) => unknown;
+  onRename?: (credential: string, name: string) => unknown;
+  onRemove?: (credential: string) => unknown;
+}
 
 /* ---------------------------------------------------------------- 身份与组织 */
 
@@ -288,7 +301,7 @@ export interface Identity {
   managed?: Managed;
   /** 自己是唯一的所有者，不能直接离开。 */
   soleOwner?: boolean;
-  can?: readonly IdentityEvent["type"][];
+  can?: readonly IdentityAct[];
 }
 
 export interface Invitation {
@@ -301,18 +314,23 @@ export interface Invitation {
   members?: number;
 }
 
-export type IdentityEvent =
-  | { type: "switch"; identity: string }
-  | { type: "prefer"; identity: string }
-  | { type: "manage"; identity: string }
-  | { type: "verify"; identity: string }
-  | { type: "leave"; identity: string }
-  | { type: "sign-out"; identity?: string }
-  | { type: "add" }
-  | { type: "create"; values: FieldValues }
-  | { type: "join"; code: string }
-  | { type: "accept"; invitation: string }
-  | { type: "decline"; invitation: string };
+export type IdentityAct = "switch" | "prefer" | "manage" | "verify" | "leave" | "sign-out";
+
+export interface IdentityHandlers {
+  onSwitch?: (identity: string) => unknown;
+  /** 打开时默认用它。 */
+  onPrefer?: (identity: string) => unknown;
+  onManage?: (identity: string) => unknown;
+  onVerify?: (identity: string) => unknown;
+  onLeave?: (identity: string) => unknown;
+  onSignOut?: (identity: string) => unknown;
+  onAdd?: () => unknown;
+  onCreate?: (values: FieldValues) => unknown;
+  /** 用邀请码加入。 */
+  onJoin?: (code: string) => unknown;
+  onAccept?: (invitation: string) => unknown;
+  onDecline?: (invitation: string) => unknown;
+}
 
 export interface Role {
   id: string;
@@ -335,12 +353,13 @@ export interface Member {
   managed?: Managed;
 }
 
-export type MemberEvent =
-  | { type: "invite"; handles: readonly string[]; role: string }
-  | { type: "role"; member: string; role: string }
-  | { type: "resend"; member: string }
-  | { type: "remove"; member: string }
-  | { type: "suspend"; member: string; on: boolean };
+export interface MemberHandlers {
+  onInvite?: (handles: readonly string[], role: string) => unknown;
+  onRoleChange?: (member: string, role: string) => unknown;
+  onResend?: (member: string) => unknown;
+  onSuspend?: (member: string, on: boolean) => unknown;
+  onRemove?: (member: string) => unknown;
+}
 
 export interface Profile {
   id: string;
@@ -351,9 +370,11 @@ export interface Profile {
   managed?: Managed;
 }
 
-export type ProfileEvent =
-  | { type: "rename"; name: string }
-  | { type: "picture"; file: File | null };
+export interface ProfileHandlers {
+  onRename?: (name: string) => unknown;
+  /** 给 null 就是去掉。 */
+  onPictureChange?: (file: File | null) => unknown;
+}
 
 /** 登录自己这个身份的一种办法。 */
 export interface LinkedMethod {
@@ -367,7 +388,10 @@ export interface LinkedMethod {
   managed?: Managed;
 }
 
-export type LinkedMethodEvent = { type: "link"; option: string } | { type: "unlink"; method: string };
+export interface LinkedMethodHandlers {
+  onAdd?: (option: string) => unknown;
+  onRemove?: (method: string) => unknown;
+}
 
 /* ---------------------------------------------------------------- 授权范围与连接器 */
 
@@ -446,13 +470,15 @@ export interface ConnectorDraft {
   places: readonly string[] | null;
 }
 
-export type ConnectorEvent =
-  | { type: "save"; connector: string; draft: ConnectorDraft; changed: readonly (keyof ConnectorDraft)[] }
-  | { type: "check"; connector: string; draft: ConnectorDraft }
-  | { type: "fix"; connector: string; step: string; fix: string }
-  | { type: "sign-in"; connector: string; scopes: readonly string[] }
-  | { type: "sign-out"; connector: string }
-  | { type: "remove"; connector: string };
+export interface ConnectorHandlers {
+  onSave: (draft: ConnectorDraft, changed: readonly (keyof ConnectorDraft)[]) => unknown;
+  onCheck?: (draft: ConnectorDraft) => unknown;
+  /** 检查里给出的一步补救。 */
+  onFix?: (step: string, fix: string) => unknown;
+  onSignIn?: (scopes: readonly string[]) => unknown;
+  onSignOut?: () => unknown;
+  onRemove?: () => unknown;
+}
 
 /* ---------------------------------------------------------------- 设备与配对 */
 
@@ -478,18 +504,21 @@ export interface Device {
   /** 能在这台上做什么，已经写成人话。 */
   abilities?: readonly string[];
   managed?: Managed;
-  can?: readonly DeviceEvent["type"][];
+  can?: readonly DeviceAct[];
 }
 
-export type DeviceEvent =
-  | { type: "rename"; device: string; name: string }
-  | { type: "trust"; device: string; on: boolean }
-  | { type: "sign-out"; device: string }
-  | { type: "sign-out-others"; devices: readonly string[] }
-  | { type: "approve"; device: string }
-  | { type: "deny"; device: string }
-  | { type: "unblock"; device: string }
-  | { type: "add" };
+export type DeviceAct = "rename" | "trust" | "sign-out" | "unblock";
+
+export interface DeviceHandlers {
+  onAdd?: () => unknown;
+  onRename?: (device: string, name: string) => unknown;
+  onTrust?: (device: string, on: boolean) => unknown;
+  onSignOut?: (device: string) => unknown;
+  onSignOutOthers?: (devices: readonly string[]) => unknown;
+  onApprove?: (device: string) => unknown;
+  onDeny?: (device: string) => unknown;
+  onUnblock?: (device: string) => unknown;
+}
 
 /** 一次配对。两边都看得到同一组数字，人确认一致之后才给权限。 */
 export interface PairAttempt {
@@ -506,15 +535,18 @@ export interface PairAttempt {
   error?: Problem;
 }
 
-export type PairEvent =
-  | { type: "start"; side: "offer" | "join" }
-  | { type: "join"; code: string }
-  | { type: "pick"; device: string }
-  | { type: "match"; attempt: string; same: boolean }
-  | { type: "grant"; attempt: string; name: string; abilities: readonly string[] }
-  | { type: "renew"; attempt: string }
-  | { type: "cancel"; attempt: string }
-  | { type: "finish"; attempt: string };
+export interface PairHandlers {
+  onStart: (side: PairAttempt["side"]) => unknown;
+  onJoin: (code: string) => unknown;
+  /** 接附近找到的那台，不用输代码。 */
+  onJoinNearby?: (device: string) => unknown;
+  /** 两边的数字一样不一样。 */
+  onMatch: (attempt: string, same: boolean) => unknown;
+  onGrant: (attempt: string, name: string, abilities: readonly string[]) => unknown;
+  onRenew: (attempt: string) => unknown;
+  onCancel: (attempt: string) => unknown;
+  onFinish: (attempt: string) => unknown;
+}
 
 /* ---------------------------------------------------------------- 重连与记录 */
 
@@ -537,11 +569,14 @@ export interface BrokenLink {
   instead?: readonly { id: string; name: string; description?: string }[];
 }
 
-export type ReconnectEvent =
-  | { type: "reconnect"; link: string }
-  | { type: "check"; link: string }
-  | { type: "switch"; link: string; to: string }
-  | { type: "later"; link: string };
+export interface ReconnectHandlers {
+  onReconnect?: (link: string) => unknown;
+  onCheck?: (link: string) => unknown;
+  /** 先改用别的那一个。 */
+  onSwitch?: (link: string, to: string) => unknown;
+  /** 先放着。 */
+  onLater?: (link: string) => unknown;
+}
 
 export interface AccessRecord {
   id: string;
@@ -559,5 +594,3 @@ export interface AccessRecord {
   /** 不像平时的样子，请人看一眼。 */
   unusual?: boolean;
 }
-
-export type RecordEvent = { type: "mine"; record: string } | { type: "not-mine"; record: string };

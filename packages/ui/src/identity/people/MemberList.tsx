@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import type { Member, MemberEvent, Report, Role } from "../core/types.ts";
+import type { Member, MemberHandlers, Role } from "../core/types.ts";
 import { useAccessWords } from "../settings.tsx";
 import { useReport } from "../parts/act.ts";
 import { Handle, Item, ManagedMark, Panel, Trouble } from "../parts/bits.tsx";
@@ -7,38 +7,36 @@ import { Avatar, Badge, Button, Dialog, DialogClose, Empty, Field, Icon, IconBut
 import "../styles/base.css";
 import "../styles/people.css";
 
-export interface MemberListProps {
+/** 自己不能改别人时，就不给那几个回调。 */
+export interface MemberListProps extends MemberHandlers {
   members: readonly Member[];
   roles: readonly Role[];
-  onEvent: Report<MemberEvent>;
-  /** 自己能不能改别人。不能就只看。 */
-  editable?: boolean;
   seats?: { used: number; total: number };
   /** 检查邀请的地址，返回说明就标红。 */
   checkHandle?: (handle: string) => string | undefined;
 }
 
 /** 组织里有谁、各是什么角色。至少留一位所有者：最后一位降不了级，也移不走。 */
-export function MemberList({ members, roles, onEvent, editable, seats, checkHandle }: MemberListProps) {
-  const words = useAccessWords(), w = words.members, report = useReport(onEvent), [query, setQuery] = useState(""), [inviting, setInviting] = useState(false), [ask, question] = useConfirm();
+export function MemberList({ members, roles, seats, checkHandle, ...acts }: MemberListProps) {
+  const words = useAccessWords(), w = words.members, report = useReport<MemberHandlers>(acts), [query, setQuery] = useState(""), [inviting, setInviting] = useState(false), [ask, question] = useConfirm();
   const owners = useMemo(() => new Set(roles.filter((role) => role.owner).map((role) => role.id)), [roles]);
   const active = members.filter((one) => one.state === undefined || one.state === "active");
   const lastOwner = (one: Member) => owners.has(one.role) && active.filter((other) => owners.has(other.role)).length <= 1;
   const text = query.trim().toLocaleLowerCase(), shown = members.filter((one) => !text || `${one.name} ${one.handle ?? ""}`.toLocaleLowerCase().includes(text));
   return (
-    <Panel title={w.title} description={[w.count(active.length), seats && w.seats(seats.used, seats.total)].filter(Boolean).join(" · ")} actions={editable && <Button size="sm" icon="plus" onClick={() => setInviting(true)}>{w.invite}</Button>}>
+    <Panel title={w.title} description={[w.count(active.length), seats && w.seats(seats.used, seats.total)].filter(Boolean).join(" · ")} actions={report.takes("onInvite") && <Button size="sm" icon="plus" onClick={() => setInviting(true)}>{w.invite}</Button>}>
       {members.length > 8 && <SearchField label={w.search} value={query} onChange={setQuery} />}
       {shown.length === 0 && <Empty layout="line" title={w.none} />}
       <ul className="du-identity-list">
         {shown.map((one) => {
-          const { id, state = "active" } = one, role = roles.find((entry) => entry.id === one.role), last = lastOwner(one), fixed = !editable || !!one.managed;
+          const { id, state = "active" } = one, role = roles.find((entry) => entry.id === one.role), last = lastOwner(one), fixed = !!one.managed, ranks = !fixed && report.takes("onRoleChange");
           const entries: MenuEntry[] = fixed ? [] : [
-            ...(state === "invited" ? [{ id: "resend", label: w.resend, icon: <Icon name="mail" />, onSelect: () => report.send({ type: "resend", member: id }, id) }] : []),
-            ...(state !== "invited" && !one.self && !last ? [{ id: "suspend", label: state === "suspended" ? w.resume : w.suspend, icon: <Icon name={state === "suspended" ? "unlock" : "lock"} />, onSelect: () => report.send({ type: "suspend", member: id, on: state !== "suspended" }, id) }] : []),
+            ...(state === "invited" && report.takes("onResend") ? [{ id: "resend", label: w.resend, icon: <Icon name="mail" />, onSelect: () => report.send("onResend", [id], id) }] : []),
+            ...(state !== "invited" && !one.self && !last && report.takes("onSuspend") ? [{ id: "suspend", label: state === "suspended" ? w.resume : w.suspend, icon: <Icon name={state === "suspended" ? "unlock" : "lock"} />, onSelect: () => report.send("onSuspend", [id, state !== "suspended"], id) }] : []),
             { type: "separator" as const },
-            ...(!one.self ? [{
+            ...(!one.self && report.takes("onRemove") ? [{
               id: "remove", label: state === "invited" ? w.withdraw : w.remove, icon: <Icon name="trash" />, danger: true, disabled: last, description: last ? w.lastOwner : undefined,
-              onSelect: () => (state === "invited" ? report.send({ type: "remove", member: id }, id) : void ask({ title: w.removeAsk(one.name), description: w.removeDetail, confirmLabel: w.remove, tone: "danger", onConfirm: () => report.send({ type: "remove", member: id }, id) })),
+              onSelect: () => (state === "invited" ? report.send("onRemove", [id], id) : void ask({ title: w.removeAsk(one.name), description: w.removeDetail, confirmLabel: w.remove, tone: "danger", onConfirm: () => report.send("onRemove", [id], id) })),
             }] : []),
           ];
           return (
@@ -47,16 +45,16 @@ export function MemberList({ members, roles, onEvent, editable, seats, checkHand
               description={[one.handle && one.handle !== one.name && <Handle>{one.handle}</Handle>, state === "invited" ? one.invitedAt !== undefined && <>{w.sent} <Timestamp at={one.invitedAt} /></> : one.seenAt !== undefined && <>{w.seen} <Timestamp at={one.seenAt} /></>]}
               below={<Trouble of={report} at={id} />}
               side={<>
-                {fixed || last ? <span className="du-identity-role" title={last && !fixed ? w.lastOwner : undefined}>{role?.title ?? one.role}{last && !fixed && <Icon name="lock" size="xs" />}</span> : (
+                {!ranks || last ? <span className="du-identity-role" title={last && ranks ? w.lastOwner : undefined}>{role?.title ?? one.role}{last && ranks && <Icon name="lock" size="xs" />}</span> : (
                   <Select variant="quiet" size="sm" aria-label={w.roleOf(one.name)} value={one.role} disabled={report.busy(id)} listWidth={260} placement="bottom-end" options={roles.map((entry) => ({ value: entry.id, label: entry.title, description: entry.description }))}
-                    onChange={(next: string | null) => { if (next && next !== one.role) report.send({ type: "role", member: id, role: next }, id); }} />
+                    onChange={(next: string | null) => { if (next && next !== one.role) report.send("onRoleChange", [id, next], id); }} />
                 )}
                 {entries.some((entry) => entry.type !== "separator") && <Menu label={w.more(one.name)} align="end" entries={entries} trigger={<IconButton icon="more" size="sm" label={w.more(one.name)} busy={report.busy(id)} />} />}
               </>} />
           );
         })}
       </ul>
-      {editable && inviting && <InviteDialog roles={roles} members={members} left={seats && Math.max(0, seats.total - seats.used)} check={checkHandle} onClose={() => setInviting(false)} onSend={(handles, role) => onEvent({ type: "invite", handles, role })} />}
+      {report.takes("onInvite") && inviting && <InviteDialog roles={roles} members={members} left={seats && Math.max(0, seats.total - seats.used)} check={checkHandle} onClose={() => setInviting(false)} onSend={(handles, role) => acts.onInvite?.(handles, role)} />}
       {question}
     </Panel>
   );

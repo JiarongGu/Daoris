@@ -3,7 +3,7 @@ import { useState, type ComponentType, type ReactNode } from "react";
 import { forgetSecrets } from "../core/fields.ts";
 import { compareScopes, settleScopes } from "../core/scopes.ts";
 import { nextStep, usable } from "../core/state.ts";
-import type { AccessScope, CheckStep, Connector, ConnectorDraft, ConnectorEvent, FieldValues, Moment, Place, Report, SignInAttempt, SignInEvent } from "../core/types.ts";
+import type { AccessScope, CheckStep, Connector, ConnectorDraft, ConnectorHandlers, FieldValues, Moment, Place, SignInAttempt, SignInHandlers } from "../core/types.ts";
 import { useAccessWords } from "../settings.tsx";
 import { useReport } from "../parts/act.ts";
 import { Emblem, Handle, LinkStatus, ManagedMark, Panel, ProblemText, Trouble, problemTone } from "../parts/bits.tsx";
@@ -48,9 +48,8 @@ export function PlacePicker({ places, value, onChange, disabled }: PlacePickerPr
   );
 }
 
-interface Shared {
+interface Shared extends ConnectorHandlers {
   connector: Connector;
-  onEvent: Report<ConnectorEvent>;
   /** 试连接的结果，由宿主推进。 */
   check?: { steps: readonly CheckStep[]; running?: boolean; at?: Moment };
   recognize?: SecretFieldProps["recognize"];
@@ -64,8 +63,8 @@ export interface ConnectorSettingsProps extends Shared {
 }
 
 /** 已连上的连接器：处境、账号、配置、授权、每个工具、在哪里用、试一下。改过的要保存才算。 */
-export function ConnectorSettings({ connector, saved, onEvent, check, recognize, fieldRenderers, children }: ConnectorSettingsProps) {
-  const words = useAccessWords(), w = words.connectors, report = useReport(onEvent), [ask, question] = useConfirm();
+export function ConnectorSettings({ connector, saved, check, recognize, fieldRenderers, children, ...acts }: ConnectorSettingsProps) {
+  const words = useAccessWords(), w = words.connectors, report = useReport<ConnectorHandlers>(acts), [ask, question] = useConfirm();
   const { id, fields = [], scopes = nothing, tools = [], places = [], methods = [] } = connector, locked = !!connector.managed;
   const [draft, setDraft] = useState(saved), [base, setBase] = useState(saved);
   if (!same(base, saved)) { setBase(saved); setDraft(saved); }
@@ -73,11 +72,12 @@ export function ConnectorSettings({ connector, saved, onEvent, check, recognize,
   /** 改了又改回去就不算改过：次序不同、把默认的写明，都还是原来的意思。 */
   const moved = (part: keyof ConnectorDraft) => (part === "values" ? form.dirty : part === "tools" ? tools.some((tool) => (draft.tools[tool.id] ?? usualRule(tool)) !== (saved.tools[tool.id] ?? usualRule(tool))) : !same(draft[part]?.toSorted(), saved[part]?.toSorted()));
   const changed = parts.filter(moved), added = compareScopes(saved.scopes, draft.scopes).added.length;
-  const step = nextStep(connector.state), signIn = () => report.send({ type: "sign-in", connector: id, scopes: draft.scopes }, "link");
+  const step = nextStep(connector.state), signIn = () => report.send("onSignIn", [draft.scopes], "link");
   const entries: MenuEntry[] = [
-    ...(methods.length && connector.account ? [{ id: "switch", label: w.otherAccount, icon: <Icon name="person" />, onSelect: signIn }, { id: "out", label: w.signOut, icon: <Icon name="logout" />, onSelect: () => report.send({ type: "sign-out", connector: id }, "link") }] : []),
+    ...(methods.length && connector.account && report.takes("onSignIn") ? [{ id: "switch", label: w.otherAccount, icon: <Icon name="person" />, onSelect: signIn }] : []),
+    ...(methods.length && connector.account && report.takes("onSignOut") ? [{ id: "out", label: w.signOut, icon: <Icon name="logout" />, onSelect: () => report.send("onSignOut", [], "link") }] : []),
     { type: "separator" as const },
-    ...(locked ? [] : [{ id: "remove", label: w.remove, icon: <Icon name="trash" />, danger: true, onSelect: () => void ask({ title: w.removeAsk(connector.name), description: w.removeDetail, confirmLabel: w.remove, tone: "danger", onConfirm: () => report.send({ type: "remove", connector: id }, "link") }) }]),
+    ...(locked || !report.takes("onRemove") ? [] : [{ id: "remove", label: w.remove, icon: <Icon name="trash" />, danger: true, onSelect: () => void ask({ title: w.removeAsk(connector.name), description: w.removeDetail, confirmLabel: w.remove, tone: "danger", onConfirm: () => report.send("onRemove", [], "link") }) }]),
   ];
   return (
     <Panel aria-label={connector.name}>
@@ -89,7 +89,7 @@ export function ConnectorSettings({ connector, saved, onEvent, check, recognize,
         </div>
         <div className="du-identity-acts">
           <LinkStatus state={connector.state} />
-          {step && step !== "enable" && step !== "check" && <Button size="sm" variant="solid" busy={report.busy("link")} onClick={signIn}>{words.next[step]}</Button>}
+          {step && step !== "enable" && step !== "check" && report.takes("onSignIn") && <Button size="sm" variant="solid" busy={report.busy("link")} onClick={signIn}>{words.next[step]}</Button>}
           {entries.length > 1 && <Menu label={w.more(connector.name)} align="end" entries={entries} trigger={<IconButton icon="more" size="sm" label={w.more(connector.name)} />} />}
         </div>
       </div>
@@ -105,7 +105,7 @@ export function ConnectorSettings({ connector, saved, onEvent, check, recognize,
       {places.length > 0 && <Disclosure variant="boxed" icon="folder" title={w.places} description={draft.places === null ? w.everywhere : words.common.list(places.filter((place) => draft.places!.includes(place.id)).map((place) => place.name)) || w.nowhereShort}>
         <PlacePicker places={places} value={draft.places} disabled={locked} onChange={(next) => setDraft({ ...draft, places: next })} />
       </Disclosure>}
-      {check && <ConnectionCheck steps={check.steps} busy={check.running || report.busy("check")} checkedAt={check.at} onRun={() => report.send({ type: "check", connector: id, draft }, "check")} onFix={(at, fix) => report.send({ type: "fix", connector: id, step: at, fix }, "check")} />}
+      {check && <ConnectionCheck steps={check.steps} busy={check.running || report.busy("check")} checkedAt={check.at} {...(report.takes("onCheck") ? { onRun: () => report.send("onCheck", [draft], "check") } : {})} {...(report.takes("onFix") ? { onFix: (at, fix) => report.send("onFix", [at, fix], "check") } : {})} />}
       <Trouble of={report} at="check" />
       {children}
       {changed.length > 0 && (
@@ -113,7 +113,7 @@ export function ConnectorSettings({ connector, saved, onEvent, check, recognize,
           <span role="status">{w.changed(changed.map((part) => w.parts[part]))}{added > 0 && methods.length > 0 && <small>{w.needConsent(added, connector.name)}</small>}</span>
           <Trouble of={report} at="save" />
           <Button size="sm" variant="ghost" disabled={report.busy("save")} onClick={() => { setDraft(saved); report.clear("save"); }}>{w.discard}</Button>
-          <Button size="sm" variant="solid" busy={report.busy("save")} onClick={() => form.submit((values) => report.send({ type: "save", connector: id, draft: { ...draft, values }, changed }, "save", () => setDraft((was) => ({ ...was, values: forgetSecrets(fields, was.values) }))))}>{w.save}</Button>
+          <Button size="sm" variant="solid" busy={report.busy("save")} onClick={() => form.submit((values) => report.send("onSave", [{ ...draft, values }, changed], "save", () => setDraft((was) => ({ ...was, values: forgetSecrets(fields, was.values) }))))}>{w.save}</Button>
         </div>
       )}
       {question}
@@ -123,22 +123,23 @@ export function ConnectorSettings({ connector, saved, onEvent, check, recognize,
 
 type Stage = "fields" | "access" | "sign-in" | "check";
 
-export interface ConnectorSetupProps extends Shared {
+export interface ConnectorSetupProps extends Omit<Shared, "onSignIn" | "onSignOut" | "onRemove"> {
   initial?: ConnectorDraft;
   attempt?: SignInAttempt;
-  onSignIn: Report<SignInEvent>;
+  /** 登录那一步的回调，和 `SignIn` 的一样。 */
+  signIn: SignInHandlers;
   onCancel?: () => void;
 }
 
 /** 接一个新的：填配置，选权限，登录，试一下。先选权限再登录，去厂家那边只要确认一次。没有的步骤自己跳过。 */
-export function ConnectorSetup({ connector, initial = emptyDraft, onEvent, attempt, onSignIn, onCancel, check, recognize, fieldRenderers }: ConnectorSetupProps) {
-  const words = useAccessWords(), w = words.connectors, report = useReport(onEvent);
+export function ConnectorSetup({ connector, initial = emptyDraft, attempt, signIn, onCancel, check, recognize, fieldRenderers, ...acts }: ConnectorSetupProps) {
+  const words = useAccessWords(), w = words.connectors, report = useReport<ConnectorHandlers>(acts);
   const { id, fields = [], scopes = nothing, tools = [], places = [], methods = [] } = connector;
   const stages: Stage[] = [...(fields.length ? ["fields" as const] : []), ...(scopes.length || tools.length || places.length ? ["access" as const] : []), ...(methods.length ? ["sign-in" as const] : []), "check"];
   const [draft, setDraft] = useState<ConnectorDraft>(() => ({ ...initial, scopes: settleScopes(scopes, initial.scopes) })), [stage, setStage] = useState<Stage>(stages[0]!);
   const form = useConfigForm({ fields, initial: initial.values, values: draft.values, onChange: (values: FieldValues) => setDraft((was) => ({ ...was, values })) });
   const at = Math.max(0, stages.indexOf(stage)), signedIn = usable(connector.state), box = usePhase(stage, w.stages[stage]);
-  const run = () => report.send({ type: "check", connector: id, draft }, "check");
+  const run = () => report.send("onCheck", [draft], "check");
   const go = (by: 1 | -1) => { const next = stages[at + by]; if (!next) return; setStage(next); if (next === "check" && !check?.steps.length) run(); };
   const next = () => (stage === "fields" ? form.submit((values) => { setDraft((was) => ({ ...was, values })); go(1); }) : go(1));
   const failed = check?.steps.some((step) => step.state === "failed"), passed = !!check?.steps.length && !check.running && !failed && check.steps.every((step) => step.state !== "waiting" && step.state !== "running");
@@ -155,14 +156,14 @@ export function ConnectorSetup({ connector, initial = emptyDraft, onEvent, attem
         {stage === "sign-in" && (signedIn && !attempt
           ? <p className="du-identity-waiting"><Icon name="success" size="md" />{w.signedInAs(connector.account?.name ?? connector.name)}</p>
           : <SignIn provider={{ id, name: connector.name, icon: connector.icon, hue: connector.hue, methods }} attempt={attempt} hideHeader recognize={recognize} finishLabel={w.next}
-            onEvent={(event) => { const answer = onSignIn(event); if (event.type === "finish") go(1); return answer; }} />)}
-        {stage === "check" && <ConnectionCheck steps={check?.steps ?? []} busy={check?.running || report.busy("check")} checkedAt={check?.at} onRun={run} onFix={(step, fix) => report.send({ type: "fix", connector: id, step, fix }, "check")} />}
+            {...signIn} onFinish={(id) => { const answer = signIn.onFinish(id); go(1); return answer; }} />)}
+        {stage === "check" && <ConnectionCheck steps={check?.steps ?? []} busy={check?.running || report.busy("check")} checkedAt={check?.at} onRun={run} onFix={(step, fix) => report.send("onFix", [step, fix], "check")} />}
       </div>
       <Trouble of={report} at="check" /><Trouble of={report} at="save" />
       <footer className="du-identity-acts">
         {at > 0 ? <Button variant="ghost" onClick={() => go(-1)}>{w.back}</Button> : onCancel && <Button variant="ghost" onClick={onCancel}>{words.common.cancel}</Button>}
         {stage !== "check" ? <Button variant="solid" disabledReason={stage === "sign-in" && !signedIn ? w.signInFirst : undefined} onClick={next}>{w.next}</Button>
-          : <Button variant="solid" busy={report.busy("save")} disabledReason={check?.running ? words.check.running : undefined} onClick={() => report.send({ type: "save", connector: id, draft, changed: parts }, "save")}>{passed ? w.enable : w.enableAnyway}</Button>}
+          : <Button variant="solid" busy={report.busy("save")} disabledReason={check?.running ? words.check.running : undefined} onClick={() => report.send("onSave", [draft, parts], "save")}>{passed ? w.enable : w.enableAnyway}</Button>}
       </footer>
     </div>
   );

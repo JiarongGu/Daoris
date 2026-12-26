@@ -3,7 +3,7 @@ import { Button, IconButton } from "../core/foundation.ts";
 import {
   AddressBar, AgentPointer, AnnotationLayer, AnnotationList, appendConsole, BrowserActivity, BrowserTabs, BrowserWorkbench, ConsolePanel, ControlBanner, DeviceBar, ElementInspector, LeaveDialog, NetworkPanel, PreviewFrame, RevisionComposer,
   RevisionList, ServerList, ShotStrip, SiteActionRequest, SitePlanRequest, SiteRuleList, ViewportFrame,
-  type Annotation, type Area, type BrowserAction, type BrowserPanel, type BrowserTab, type ConsoleEntry, type ContentTarget, type ElementFacts, type NetworkEntry, type PreviewEvent, type PreviewHandle, type PreviewServer, type Revision,
+  type Annotation, type Area, type BrowserAction, type BrowserPanel, type BrowserTab, type ConsoleEntry, type ContentTarget, type ElementFacts, type NetworkEntry, type PreviewMessage, type PreviewHandle, type PreviewServer, type Revision,
   type Shot, type SiteAction, type SiteRule, type ViewportSize,
 } from "../index.ts";
 import { helper, me } from "./content.ts";
@@ -119,12 +119,12 @@ export function BrowserScene() {
   };
   const add = () => { log("onAdd"); const fresh = tabAt(newId("t"), "about:blank", "新标签页"); setTabs((old) => [...old, fresh]); setCurrent(fresh.id); };
 
-  const onEvent = (event: PreviewEvent) => {
+  const onMessage = (event: PreviewMessage) => {
     if (event.type === "console") setConsole((old) => appendConsole(old, { id: newId("log"), level: event.level, text: event.text, at: Date.now() }));
     else if (event.type === "error") setConsole((old) => appendConsole(old, { id: newId("log"), level: "error", text: event.message, at: Date.now(), ...(event.source ? { source: event.source } : {}) }));
     else if (event.type === "areas") setAreas(event.areas);
     else if (event.type === "link") { const inside = known.some((page) => page.address === new URL(event.address, address).href); if (inside) go(event.address); else setLeaving(event.address); }
-    else if (event.type === "pick") { log("onEvent · pick", event.target.locator); setPicking(false); setPicked({ target: event.target, facts: event.facts }); setSide("element"); }
+    else if (event.type === "pick") { log("onMessage · pick", event.target.locator); setPicking(false); setPicked({ target: event.target, facts: event.facts }); setSide("element"); }
     else if (event.type === "escape") setPicking(false);
   };
 
@@ -226,7 +226,7 @@ export function BrowserScene() {
             security={!found && address !== "about:blank" ? "blocked" : address.startsWith("http://localhost") || address === "about:blank" ? "local" : "secure"} readOnlyReason={driven ? "助手正在用这个标签，接手之后才能改地址" : undefined}
             tools={(
               <>
-                <IconButton icon="target" label={picking ? "结束点选" : "点选元素"} size="sm" pressed={picking} disabled={driven} onClick={() => { log("onEvent · pick", example.target.locator); setPicked(example); setSide("element"); }} />
+                <IconButton icon="target" label={picking ? "结束点选" : "点选元素"} size="sm" pressed={picking} disabled={driven} onClick={() => { log("onMessage · pick", example.target.locator); setPicked(example); setSide("element"); }} />
                 <IconButton icon="monitor" label="设备尺寸" size="sm" pressed={showDevice} onClick={() => { setShowDevice(!showDevice); if (showDevice) setSize(undefined); else setSize({ width: 390, height: 844, device: "phone" }); }} />
                 <IconButton icon="image" label="留一张画面" size="sm" onClick={() => { setShots((old) => [{ id: newId("shot"), label: tab?.title ?? "画面", at: Date.now(), image: <Miniature html={html} /> }, ...old]); setPanel("shots"); }} />
                 <IconButton icon="sparkle" label="助手" size="sm" pressed={side === "agent"} badge={Boolean(pending)} onClick={() => openSide("agent")} />
@@ -285,7 +285,7 @@ export function BrowserScene() {
               {driven && <AgentPointer name={helper.name} clicks={clicks} typing={phase === "working" ? now?.typing : undefined} at={spot ? { x: spot.x + spot.width / 2, y: spot.y + spot.height / 2 } : { x: 0.5, y: 0.4 }} />}
             </>
           )}>
-          <PreviewFrame ref={frame} html={html} title={`${tab?.title ?? "页面"}的画面`} reloads={reloads} picking={picking} marks={marks} onEvent={onEvent} />
+          <PreviewFrame ref={frame} html={html} title={`${tab?.title ?? "页面"}的画面`} reloads={reloads} picking={picking} marks={marks} onMessage={onMessage} />
         </ViewportFrame>
       </BrowserWorkbench>
       <LeaveDialog address={leaving} onClose={() => setLeaving(undefined)} onOpen={(to) => { log("onOpen", `${to}（示例不会打开）`); setLeaving(undefined); }} />

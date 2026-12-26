@@ -19,7 +19,7 @@ export interface ElementFacts {
   path: { label: string; locator: string }[];
 }
 
-export type PreviewEvent =
+export type PreviewMessage =
   | { type: "ready"; title: string }
   | { type: "console"; level: ConsoleLevel; text: string }
   | { type: "error"; message: string; source?: string; stack?: string }
@@ -60,7 +60,8 @@ export interface PreviewFrameProps {
   vars?: Readonly<Record<string, string>> | undefined;
   /** 换一个数就重新载入。 */
   reloads?: number | undefined;
-  onEvent?: ((event: PreviewEvent) => void) | undefined;
+  /** 页面自己说的话：开始了、报错了、点了哪里。不是人对组件做的事，所以只有这一个口。 */
+  onMessage?: ((message: PreviewMessage) => void) | undefined;
   /**
    * 页面用 window.hostApp.call(name, input) 要一件事：存数据、问模型、调连接器。
    * 返回值（或 Promise 的结果）会交回页面，抛错就让页面那边失败。许不许可在这里判断，页面传来的内容一律当作不可信。
@@ -88,12 +89,12 @@ function readFacts(value: unknown): ElementFacts {
 let picks = 0;
 
 /** 隔离的网页预览。页面在自己的沙箱里跑，碰不到外面；外面靠消息知道它出了什么错、用户点了哪里。 */
-export function PreviewFrame({ html, src, title, sandbox = "allow-scripts", token, picking = false, marks, vars, reloads = 0, onEvent, onCall, ref, className }: PreviewFrameProps) {
+export function PreviewFrame({ html, src, title, sandbox = "allow-scripts", token, picking = false, marks, vars, reloads = 0, onMessage, onCall, ref, className }: PreviewFrameProps) {
   const frame = useRef<HTMLIFrameElement>(null);
   const own = useId();
   const word = token ?? own;
   const [ready, setReady] = useState(0);
-  const emit = useLatest(onEvent);
+  const emit = useLatest(onMessage);
   const answer = useLatest(onCall);
   const calm = useReducedMotion();
   const t = useArtifactWords();

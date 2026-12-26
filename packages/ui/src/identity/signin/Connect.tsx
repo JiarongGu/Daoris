@@ -59,16 +59,16 @@ export interface ConnectAccountProps extends Omit<SignInProps, "provider" | "acc
 }
 
 /** 从挑厂家到登录成功。登录走到一半回去挑别家，会先请宿主取消这一次。 */
-export function ConnectAccount({ providers, provider: id, onProviderChange, connected, attempt, onEvent, ...rest }: ConnectAccountProps) {
-  const words = useAccessWords().signIn, provider = providers.find((one) => one.id === id), report = useReport(onEvent);
+export function ConnectAccount({ providers, provider: id, onProviderChange, connected, attempt, ...rest }: ConnectAccountProps) {
+  const words = useAccessWords().signIn, provider = providers.find((one) => one.id === id), report = useReport({ onCancel: rest.onCancel });
   if (!provider) return <ProviderPicker providers={providers} connected={connected} onSelect={onProviderChange} />;
   const moving = attempt?.provider === provider.id && !["done", "failed", "cancelled", "expired"].includes(attempt.phase);
   return (
     <div className="du-identity-connect">
       {providers.length > 1 && attempt?.phase !== "done" && (
-        <Button size="sm" variant="ghost" icon="arrowLeft" onClick={() => { if (moving) report.send({ type: "cancel", attempt: attempt.id }, "cancel"); onProviderChange(null); }}>{words.otherProvider}</Button>
+        <Button size="sm" variant="ghost" icon="arrowLeft" onClick={() => { if (moving) report.send("onCancel", [attempt.id], "cancel"); onProviderChange(null); }}>{words.otherProvider}</Button>
       )}
-      <SignIn key={provider.id} {...rest} provider={provider} attempt={attempt} onEvent={onEvent} />
+      <SignIn key={provider.id} {...rest} provider={provider} attempt={attempt} />
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { Button } from "../core/foundation.ts";
 import {
 AnnotationLayer, AnnotationList, ArtifactCard, ArtifactStage, ArtifactWorkbench, CompareView, ExportDialog, LeaveDialog, PlainSource, PreviewFrame, RegionPicker, RevisionComposer, RevisionList, RuntimeProblems, SaveAsDialog,
 SelectionAsk, ShareDialog, SourcePane, TweakPanel, useTextSelection,
-type Area, type ArtifactStatus, type ContentTarget, type ControlValues, type ExportFormat, type ExportJob, type PreviewEvent, type PreviewHandle, type QuickAction, type Rect, type SavePlace, type ShareState,
+type Area, type ArtifactStatus, type ContentTarget, type ControlValues, type ExportFormat, type ExportJob, type PreviewMessage, type PreviewHandle, type QuickAction, type Rect, type SavePlace, type ShareState,
 type WorkbenchContext, type WorkbenchSide, type WorkbenchView
 } from "../index.ts";
 import { DiffView } from "../../developer/index.ts";
@@ -88,12 +88,12 @@ export function WorkbenchScene() {
   const keep = (target: ContentTarget) => { log("onQuote", target.label); setChips((old) => [...old, target]); };
   const startNote = (target: ContentTarget) => { log("onAnnotate", target.label); setSide(null); setActiveNote(null); setDraft(target); };
 
-  const onPreview = (event: PreviewEvent) => {
+  const onPreview = (event: PreviewMessage) => {
     if (event.type === "error") host.problem({ message: event.message, ...(event.source ? { source: event.source } : {}), ...(event.stack ? { stack: event.stack } : {}) });
     else if (event.type === "areas") setAreas(event.areas);
-    else if (event.type === "link") { log("onEvent · link", event.address); setLeaving(event.address); }
+    else if (event.type === "link") { log("onMessage · link", event.address); setLeaving(event.address); }
     else if (event.type === "select") { if (latest) setAsking(event.target && event.rect ? { target: event.target, rect: event.rect } : undefined); }
-    else if (event.type === "pick") { log("onEvent · pick", event.target.locator); setPicking(false); setAsking({ target: event.target, rect: event.rect, writing: true }); }
+    else if (event.type === "pick") { log("onMessage · pick", event.target.locator); setPicking(false); setAsking({ target: event.target, rect: event.rect, writing: true }); }
     else if (event.type === "escape") { setPicking(false); settle(); }
   };
 
@@ -113,7 +113,7 @@ export function WorkbenchScene() {
       onFallback={host.stored.artifact.versions.length > 1 ? () => { log("onFallback"); host.setSituation("ready"); host.show(host.stored.artifact.versions.at(-2)?.id ?? null); } : undefined}>
       {paged && (
         <div className="du-artifacts-demo-fill">
-          <PreviewFrame ref={frame} html={content.html} title={`${artifact.title}的预览`} reloads={context.reloads} picking={picking && !drawing} marks={marks} vars={tweakVars(tweaks)} onEvent={onPreview} />
+          <PreviewFrame ref={frame} html={content.html} title={`${artifact.title}的预览`} reloads={context.reloads} picking={picking && !drawing} marks={marks} vars={tweakVars(tweaks)} onMessage={onPreview} />
           <RegionPicker active={picking} onCancel={() => setPicking(false)}
             onSelect={(area) => { log("onPick", `${Math.round(area.width * 100)}% × ${Math.round(area.height * 100)}%`); setPicking(false); setChips((old) => [...old, { id: newId("area"), kind: "area", label: `${drawing ? "图上" : "页面"}的一块 ${old.length + 1}`, area }]); }} />
           <AnnotationLayer annotations={host.notes} areas={areas} current={activeNote} onCurrentChange={setActiveNote} draft={draft} draftArea={draft ? areas?.draft : undefined}

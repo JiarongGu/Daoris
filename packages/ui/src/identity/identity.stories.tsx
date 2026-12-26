@@ -16,7 +16,7 @@ function Window({ page }: { page: (host: Host) => ReactNode }) {
   const host = useHost(false), { world } = host;
   return (
     <div className="du-identity-demo-window" key={host.round}>
-      <nav aria-label="窗口侧栏"><IdentitySwitcher identities={world.identities} current={world.current} invitations={world.invitations} onEvent={(event) => { if (event.type !== "manage" && event.type !== "add") return host.identity(event); }} /></nav>
+      <nav aria-label="窗口侧栏"><IdentitySwitcher identities={world.identities} current={world.current} invitations={world.invitations} onSwitch={host.identity.onSwitch} onVerify={host.identity.onVerify} onAccept={host.identity.onAccept} onManage={host.identity.onManage} onAdd={host.identity.onAdd} onSignOut={host.identity.onSignOut} /></nav>
       <main>{page(host)}</main>
       <Login host={host} />
       <PairDialog host={host} />

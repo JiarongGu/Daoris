@@ -1,14 +1,14 @@
 # 账户与接入（identity）
 
 从第一次打开，到登录、换身份、接连接器、管设备、断了重连，都在这一组。
-组件不认识任何厂家、协议、钥匙串或宿主：只收普通数据，只交出事件。登录、存密钥、授权和撤销都由宿主去做。
+组件不认识任何厂家、协议、钥匙串或宿主：只收普通数据，人做了什么从回调出去。登录、存密钥、授权和撤销都由宿主去做。
 
 ```tsx
 import { Identity } from "@daoris/ui";
 import "@daoris/ui/style.css";
 
-<Identity.AccountList providers={providers} accounts={accounts} onEvent={(event) => host.account(event)} />
-<Identity.SignInDialog open={open} onOpenChange={setOpen} provider={provider} attempt={attempt} onEvent={(event) => host.signIn(event)} />
+<Identity.AccountList providers={providers} accounts={accounts} onAdd={host.add} onRename={host.rename} onRemove={host.remove} />
+<Identity.SignInDialog open={open} onOpenChange={setOpen} provider={provider} attempt={attempt} {...host.signIn} />
 ```
 
 示例（`Demo.tsx`）里的人、厂家和密钥都是编的，不登录、不联网、不打开网页。`demo/host.ts` 是一个假宿主，形状和真的一样，换成真的只换那一个文件。
@@ -26,11 +26,12 @@ import "@daoris/ui/style.css";
 
 ## 通用约定
 
-- **一个 `onEvent`。** 人做的事都从这里出去，形如 `{ type: "enable", account, on }`。组件不自己改数据，等宿主给新的。
+- **一件事一个回调。** 先说是哪一个，再说改成什么：`onRename(account, name)`、`onEnable(account, on)`。组件不自己改数据，等宿主给新的。
+- **没给的就不画。** 列表里不给 `onRemove`，菜单里就没有“移除”。登录和配对是一整套，少一个走不完，所以每个都要给。每组的回调写成一个类型，例如 `AccountHandlers`、`SignInHandlers`。
 - **可以返回 Promise。** 完成前，按下的那一行显示进行中，不接受第二次；其他行不受影响。被拒绝时，把 `Error.message` 写在按下的地方，填过的都还在。所以这句话要写给人看，并且不能带密钥。
 - **`managed`** 写明这一项由谁定，写了就锁住。账号由组织管理时，仍可登录和检查。
-- **`can`** 列出允许的操作，优先于 `managed`。不写就按上一条。
-- **组件从不打开网页**，只交出 `{ type: "open", url }`。桌面应用可以交给系统浏览器。
+- **`can`** 列出这一条允许的操作，优先于 `managed`。不写就按上一条。写的是 `sign-out`，对应的回调是 `onSignOut`。
+- **组件从不打开网页**，只叫 `onOpenLink(url)`。桌面应用可以交给系统浏览器。
 - **宽窄**看组件自己有多宽，不看窗口。
 - 颜色、字号和间距取自基础层变量，深浅色跟着 `data-theme`；类名都以 `du-identity-` 开头。`hue` 是基础层 `--du-hue-1` 到 `--du-hue-8` 的编号。
 
@@ -80,18 +81,19 @@ import "@daoris/ui/style.css";
 ```tsx
 const [attempt, setAttempt] = useState<Identity.SignInAttempt>();
 
-function onEvent(event: Identity.SignInEvent) {
-  switch (event.type) {
-    case "start": return host.begin(event, setAttempt); // 之后每走一步就 setAttempt
-    case "open": return host.openInBrowser(event.url);
-    case "code": return host.submitCode(event.code);    // 拒绝时，原因写在格子旁边
-    case "cancel": case "finish": return setAttempt(undefined);
-  }
-}
+const signIn: Identity.SignInHandlers = {
+  onStart: (start) => host.begin(start, setAttempt), // 之后每走一步就 setAttempt
+  onOpenLink: (url) => host.openInBrowser(url),
+  onCode: (attempt, code) => host.submitCode(code),  // 拒绝时，原因写在格子旁边
+  onChoose: (attempt, choice) => host.choose(choice),
+  onRenew: () => host.again(),
+  onCancel: () => setAttempt(undefined),
+  onFinish: () => setAttempt(undefined),
+};
 ```
 
 - 关掉 `SignInDialog` 不等于取消，登录还在后台走。要取消就在 `onOpenChange` 里自己取消。
-- `renew` 是“再试一次”或“换一个代码”。密钥和表单填过的值没有留下，请清掉 `attempt`，让人重新填。
+- `onRenew` 是“再试一次”或“换一个代码”。密钥和表单填过的值没有留下，请清掉 `attempt`，让人重新填。
 
 | 组件 | 用处 |
 | --- | --- |
@@ -113,7 +115,7 @@ function onEvent(event: Identity.SignInEvent) {
 
 ### 密钥
 
-原文只在人输入时存在，随事件交给宿主一次；连接器配置保存成功后，草稿里也会抹掉。列表和配置只收结尾几位。`SecretOnce` 用来显示只出现一次的新密钥，复制过或勾了“已经保存好”才能关。
+原文只在人输入时存在，随回调交给宿主一次；连接器配置保存成功后，草稿里也会抹掉。列表和配置只收结尾几位。`SecretOnce` 用来显示只出现一次的新密钥，复制过或勾了“已经保存好”才能关。
 
 ## 账号、身份与成员
 
@@ -125,7 +127,7 @@ function onEvent(event: Identity.SignInEvent) {
 | `CredentialList` | 自带的密钥：添加、更换、检查、删除，写明谁在用 |
 | `IdentitySwitcher` | 窗口角上切换身份，提醒别处的未读和邀请。`children` 可以加菜单项 |
 | `IdentityList` | 切换、设为默认、离开、邀请、邀请码、新建组织 |
-| `MemberList` | 邀请、改角色、停用、移出。最后一位所有者降不了级，也移不走 |
+| `MemberList` | 邀请、改角色、停用、移出。自己不能改别人时，就不给这几个回调。最后一位所有者降不了级，也移不走 |
 | `ProfileCard` `LinkedMethods` `DangerZone` | 名片；登录自己的办法（最后一种移不掉）；要再问一次的重事 |
 
 ## 连接器与授权
@@ -153,9 +155,9 @@ function onEvent(event: Identity.SignInEvent) {
 
 | 组件 | 用处 |
 | --- | --- |
-| `ReconnectNotice` | 就地提醒，`look` 有 `banner` `callout` `line`。连好后自己消失 |
+| `ReconnectNotice` | 就地提醒，`variant` 有 `banner` `callout` `line`。给了 `onLater` 才有“先放着”。连好后自己消失 |
 | `ReconnectList` | 几条一起断时，等它的工作多的排前面；会自己恢复的不催人 |
-| `AccessHistory` | 登录、授权、换密钥的记录。`unusual` 的那条会问“是我／不是我” |
+| `AccessHistory` | 登录、授权、换密钥的记录。`unusual` 的那条会问“是我／不是我”，回答从 `onAnswer(record, mine)` 出去 |
 
 ## 首次开始
 

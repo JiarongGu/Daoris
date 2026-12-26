@@ -95,7 +95,7 @@ export function AppsScene() {
           <PublishedFrame title="借书登记" by={{ name: "周然", kind: "person" }} at={ago(48)} about="读书会用的小登记表，借走就写一笔。" unverified
             onRemix={async () => { log("onRemix"); await wait(500); }} onReport={() => log("onReport")} onOpenHome={() => log("onOpenHome")}>
             {decided
-              ? <PreviewFrame key={capabilities.map((item) => item.state).join()} html={bookPage} sandbox="allow-scripts allow-forms" title="借书登记" reloads={run} onEvent={(event) => { if (event.type === "error") log("onEvent · error", event.message); }} />
+              ? <PreviewFrame key={capabilities.map((item) => item.state).join()} html={bookPage} sandbox="allow-scripts allow-forms" title="借书登记" reloads={run} onMessage={(event) => { if (event.type === "error") log("onMessage · error", event.message); }} />
               : (
                 <CapabilityGate title="借书登记" icon="book" capabilities={capabilities}
                   onDecide={async (decisions, remember) => {

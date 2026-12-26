@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { settleScopes } from "../core/scopes.ts";
 import { toTime } from "../core/time.ts";
-import type { AccessScope, DeviceKind, PairAttempt, PairEvent, Report } from "../core/types.ts";
+import type { AccessScope, DeviceKind, PairAttempt, PairHandlers } from "../core/types.ts";
 import { useAccessClock, useAccessWords } from "../settings.tsx";
 import { useReport, type Reporting } from "../parts/act.ts";
 import { ProblemText, TimeLeft, Trouble } from "../parts/bits.tsx";
@@ -15,9 +15,8 @@ import "../styles/base.css";
 import "../styles/devices.css";
 import "../styles/signin.css";
 
-export interface PairingProps {
+export interface PairingProps extends PairHandlers {
   attempt?: PairAttempt;
-  onEvent: Report<PairEvent>;
   /** 可以走哪几边。只有一边时不出现切换。 */
   sides?: readonly PairAttempt["side"][];
   /** 新设备可以做什么。在给出代码的这一边选。 */
@@ -31,12 +30,12 @@ export interface PairingProps {
 }
 
 /** 把另一台设备接进来。一边给代码一边输，两边核对同一组数字，确认一致再给权限。 */
-export function Pairing({ attempt, onEvent, sides = ["offer", "join"], abilities = [], usual = [], nearby = [], codeLength = 8 }: PairingProps) {
-  const w = useAccessWords().pairing, report = useReport(onEvent), [picked, setPicked] = useState<PairAttempt["side"]>(sides[0] ?? "offer");
+export function Pairing({ attempt, sides = ["offer", "join"], abilities = [], usual = [], nearby = [], codeLength = 8, ...acts }: PairingProps) {
+  const w = useAccessWords().pairing, report = useReport<PairHandlers>(acts), [picked, setPicked] = useState<PairAttempt["side"]>(sides[0] ?? "offer");
   const side = attempt?.side ?? picked, phase = attempt?.phase ?? "idle", box = usePhase(phase, phase === "idle" ? undefined : w.phases[phase as keyof typeof w.phases]);
   const body = () => {
     if (!attempt) return side === "offer" ? (
-      <div className="du-identity-pair-start"><p>{w.offerDetail}</p><Button variant="solid" busy={report.busy("start")} onClick={() => report.send({ type: "start", side: "offer" }, "start")}>{w.showCode}</Button></div>
+      <div className="du-identity-pair-start"><p>{w.offerDetail}</p><Button variant="solid" busy={report.busy("start")} onClick={() => report.send("onStart", ["offer"], "start")}>{w.showCode}</Button></div>
     ) : <Join report={report} nearby={nearby} length={codeLength} />;
     switch (attempt.phase) {
       case "waiting": return attempt.code ? <Offer attempt={attempt} report={report} /> : <Wait text={w.phases.waiting} />;
@@ -45,7 +44,7 @@ export function Pairing({ attempt, onEvent, sides = ["offer", "join"], abilities
       case "granting": return side === "offer" ? <Grant attempt={attempt} report={report} abilities={abilities} usual={usual} /> : <Wait text={w.waitGrant} />;
       case "failed": return <Failed attempt={attempt} report={report} />;
       case "done": return (
-        <div className="du-identity-finished"><Icon name="success" size="xl" /><strong>{w.done(attempt.device?.name ?? w.device)}</strong><Button variant="solid" data-start="" busy={report.busy("finish")} onClick={() => report.send({ type: "finish", attempt: attempt.id }, "finish")}>{w.finish}</Button></div>
+        <div className="du-identity-finished"><Icon name="success" size="xl" /><strong>{w.done(attempt.device?.name ?? w.device)}</strong><Button variant="solid" data-start="" busy={report.busy("finish")} onClick={() => report.send("onFinish", [attempt.id], "finish")}>{w.finish}</Button></div>
       );
       default: return <Wait text={w.phases[attempt.phase]} />;
     }
@@ -55,14 +54,14 @@ export function Pairing({ attempt, onEvent, sides = ["offer", "join"], abilities
       {sides.length > 1 && !attempt && <Segmented aria-label={w.side} value={side} options={sides.map((one) => ({ value: one, label: w.sides[one] }))} onChange={setPicked} />}
       {body()}
       {["start", "join", "match", "grant", "renew", "cancel", "finish"].map((key) => <Trouble key={key} of={report} at={key} />)}
-      {attempt && phase !== "done" && phase !== "failed" && phase !== "matching" && <footer className="du-identity-acts"><Button size="sm" variant="ghost" busy={report.busy("cancel")} onClick={() => report.send({ type: "cancel", attempt: attempt.id }, "cancel")}>{w.cancel}</Button></footer>}
+      {attempt && phase !== "done" && phase !== "failed" && phase !== "matching" && <footer className="du-identity-acts"><Button size="sm" variant="ghost" busy={report.busy("cancel")} onClick={() => report.send("onCancel", [attempt.id], "cancel")}>{w.cancel}</Button></footer>}
     </div>
   );
 }
 
 const Wait = ({ text }: { text: string }) => <div className="du-identity-waiting" role="status"><Spinner size="sm" /><span>{text}</span></div>;
 
-interface StageProps { attempt: PairAttempt; report: Reporting<PairEvent> }
+interface StageProps { attempt: PairAttempt; report: Reporting<PairHandlers> }
 
 function Offer({ attempt, report }: StageProps) {
   const w = useAccessWords().pairing, now = useAccessClock("second"), end = toTime(attempt.expiresAt), stale = attempt.phase === "expired" || end !== undefined && end <= now;
@@ -73,7 +72,7 @@ function Offer({ attempt, report }: StageProps) {
         <p>{attempt.url ? w.scanOrType : w.type}</p>
         <div className="du-identity-acts"><CodeDisplay code={attempt.code!} stale={stale} label={w.code} />{!stale && <CopyButton value={attempt.code!} label={w.copyCode} />}</div>
         <div className="du-identity-waiting" role="status">
-          {stale ? <><Icon name="clock" size="md" /><span>{w.phases.expired}</span><Button size="sm" variant="solid" icon="refresh" data-start="" busy={report.busy("renew")} onClick={() => report.send({ type: "renew", attempt: attempt.id }, "renew")}>{w.renew}</Button></>
+          {stale ? <><Icon name="clock" size="md" /><span>{w.phases.expired}</span><Button size="sm" variant="solid" icon="refresh" data-start="" busy={report.busy("renew")} onClick={() => report.send("onRenew", [attempt.id], "renew")}>{w.renew}</Button></>
             : <><Spinner size="sm" /><span>{w.phases.waiting}</span>{end !== undefined && <TimeLeft to={end} say={w.left} />}</>}
         </div>
         <p className="du-identity-note">{w.neverShare}</p>
@@ -82,19 +81,19 @@ function Offer({ attempt, report }: StageProps) {
   );
 }
 
-function Join({ report, nearby, length }: { report: Reporting<PairEvent>; nearby: NonNullable<PairingProps["nearby"]>; length: number }) {
+function Join({ report, nearby, length }: { report: Reporting<PairHandlers>; nearby: NonNullable<PairingProps["nearby"]>; length: number }) {
   const w = useAccessWords().pairing, [code, setCode] = useState("");
-  const send = (whole: string) => { if (whole.length === length) report.send({ type: "join", code: whole }, "join"); };
+  const send = (whole: string) => { if (whole.length === length) report.send("onJoin", [whole], "join"); };
   return (
     <div className="du-identity-pair-start">
       <p>{w.joinDetail}</p>
       <Field label={w.code} disabled={report.busy("join")}><PinField length={length} group={Math.ceil(length / 2)} alphabet="letters" value={code} onChange={(next: string) => { setCode(next); report.clear("join"); }} onComplete={send} /></Field>
       <Button variant="solid" busy={report.busy("join")} disabled={code.length < length} onClick={() => send(code)}>{w.join}</Button>
-      {nearby.length > 0 && (
+      {nearby.length > 0 && report.takes("onJoinNearby") && (
         <section aria-label={w.nearby}>
           <h4>{w.nearby}</h4>
           <ul className="du-identity-list">
-            {nearby.map((one) => <li key={one.id}><button type="button" className="du-identity-near" disabled={report.busy("join")} onClick={() => report.send({ type: "pick", device: one.id }, "join")}><DeviceMark kind={one.kind} /><span>{one.name}{one.description && <small>{one.description}</small>}</span><Icon name="chevronRight" size="md" /></button></li>)}
+            {nearby.map((one) => <li key={one.id}><button type="button" className="du-identity-near" disabled={report.busy("join")} onClick={() => report.send("onJoinNearby", [one.id], "join")}><DeviceMark kind={one.kind} /><span>{one.name}{one.description && <small>{one.description}</small>}</span><Icon name="chevronRight" size="md" /></button></li>)}
           </ul>
         </section>
       )}
@@ -105,7 +104,7 @@ function Join({ report, nearby, length }: { report: Reporting<PairEvent>; nearby
 /** 两边的数字一样，才说明中间没有别人。不一致时宿主应立刻中断。 */
 function Match({ attempt, report }: StageProps) {
   const w = useAccessWords().pairing, { device, match = "" } = attempt, busy = report.busy("match");
-  const answer = (same: boolean) => report.send({ type: "match", attempt: attempt.id, same }, "match");
+  const answer = (same: boolean) => report.send("onMatch", [attempt.id, same], "match");
   return (
     <div className="du-identity-match">
       {device && <div className="du-identity-match-device"><DeviceMark kind={device.kind} size="xl" /><span><strong>{device.name}</strong><small>{[device.system, device.place].filter(Boolean).join(" · ")}</small></span></div>}
@@ -118,7 +117,7 @@ function Match({ attempt, report }: StageProps) {
 
 function Grant({ attempt, report, abilities, usual }: StageProps & { abilities: readonly AccessScope[]; usual: readonly string[] }) {
   const w = useAccessWords().pairing, [name, setName] = useState(attempt.device?.name ?? ""), [picked, pick] = useState<readonly string[]>(() => settleScopes(abilities, usual)), busy = report.busy("grant");
-  const send = () => { if (name.trim()) report.send({ type: "grant", attempt: attempt.id, name: name.trim(), abilities: picked }, "grant"); };
+  const send = () => { if (name.trim()) report.send("onGrant", [attempt.id, name.trim(), picked], "grant"); };
   return (
     <div className="du-identity-fields">
       <Field label={w.nameIt} disabled={busy}><TextField value={name} onChange={setName} onKeyDown={(event) => { if (event.key === "Enter" && !isComposing(event)) { event.preventDefault(); send(); } }} /></Field>
@@ -133,7 +132,7 @@ function Failed({ attempt, report }: StageProps) {
   return (
     <div className="du-identity-stopped">
       <ProblemText error={attempt.error ?? { title: w.phases[attempt.phase === "expired" ? "expired" : "failed"] }} />
-      <div className="du-identity-acts"><Button variant="solid" icon="refresh" data-start="" busy={report.busy("renew")} onClick={() => report.send({ type: "renew", attempt: attempt.id }, "renew")}>{w.again}</Button><Button variant="ghost" onClick={() => report.send({ type: "cancel", attempt: attempt.id }, "cancel")}>{w.cancel}</Button></div>
+      <div className="du-identity-acts"><Button variant="solid" icon="refresh" data-start="" busy={report.busy("renew")} onClick={() => report.send("onRenew", [attempt.id], "renew")}>{w.again}</Button><Button variant="ghost" onClick={() => report.send("onCancel", [attempt.id], "cancel")}>{w.cancel}</Button></div>
     </div>
   );
 }

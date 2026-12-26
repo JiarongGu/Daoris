@@ -66,7 +66,7 @@ export function TimeLeft({ to, say, onEnd }: TimeLeftProps) {
 }
 
 /** 刚才那件事没办成。写在按下的地方旁边，可以关掉。 */
-export function Trouble<E>({ of, at }: { of: Reporting<E>; at: string }) {
+export function Trouble({ of, at }: { of: Pick<Reporting<object>, "error" | "clear">; at: string }) {
   const problem = of.error(at);
   if (!problem) return null;
   return <Callout size="sm" tone="danger" live onDismiss={() => of.clear(at)}>{problem}</Callout>;

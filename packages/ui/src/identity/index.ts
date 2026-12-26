@@ -6,7 +6,7 @@ export { cleanSecret, concealHandle, groupCode, looksBroken } from "./core/secre
 export { qrMatrix } from "./core/qr.ts";
 export { AccessProvider, accessWords, useAccessSettings, useAccessWords, type AccessProviderProps, type AccessSettings } from "./settings.tsx";
 export type { AccessWords } from "./words.ts";
-export { useReport, type Reporting } from "./parts/act.ts";
+export { useReport, type HandlerArgs, type Reporting } from "./parts/act.ts";
 export { Handle, LinkStatus, ManagedMark, ProblemText, TimeLeft, type LinkStatusProps, type TimeLeftProps } from "./parts/bits.tsx";
 export { ConfigFields, FormDialog, PairsField, readPairs, useConfigForm, type ConfigFieldsProps, type ConfigForm, type ConfigFormOptions, type FieldEditorProps, type FormDialogProps } from "./parts/fields.tsx";
 export { QrCode, type QrCodeProps } from "./parts/qr.tsx";

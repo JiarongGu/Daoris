@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Identity, IdentityEvent, Invitation, Report } from "../core/types.ts";
+import type { Identity, IdentityHandlers, Invitation } from "../core/types.ts";
 import { concealHandle } from "../core/secret.ts";
 import { useAccessSettings } from "../settings.tsx";
 import { useReport } from "../parts/act.ts";
@@ -13,10 +13,9 @@ export function IdentityMark({ identity, size = "sm" }: { identity: Pick<Identit
   return <Avatar name={identity.name} src={identity.picture} icon={identity.icon} size={size} shape={identity.kind === "personal" ? "circle" : "square"} decorative />;
 }
 
-export interface IdentitySwitcherProps {
+export interface IdentitySwitcherProps extends Pick<IdentityHandlers, "onSwitch" | "onVerify" | "onAccept" | "onManage" | "onAdd" | "onSignOut"> {
   identities: readonly Identity[];
   current: string;
-  onEvent: Report<IdentityEvent>;
   invitations?: readonly Invitation[];
   /** 只有头像，用在收窄的侧栏。 */
   compact?: boolean;
@@ -27,8 +26,8 @@ export interface IdentitySwitcherProps {
 }
 
 /** 窗口角上的那一个：现在是谁，换成谁，还有退出。待接受的邀请也在这里提醒。 */
-export function IdentitySwitcher({ identities, current, onEvent, invitations = [], compact, children, side = "top", className }: IdentitySwitcherProps) {
-  const { words, conceal } = useAccessSettings(), w = words.identity, report = useReport(onEvent), now = identities.find((one) => one.id === current);
+export function IdentitySwitcher({ identities, current, invitations = [], compact, children, side = "top", className, ...acts }: IdentitySwitcherProps) {
+  const { words, conceal } = useAccessSettings(), w = words.identity, report = useReport<IdentityHandlers>(acts), now = identities.find((one) => one.id === current);
   const handle = (text: string | undefined) => (text && conceal ? concealHandle(text) : text);
   const say = (one: Identity) => [one.kind === "personal" ? handle(one.handle) : one.role, one.plan].filter(Boolean).join(" · ");
   const others = invitations.length + identities.filter((one) => one.id !== current).reduce((sum, one) => sum + (one.unread ?? 0), 0);
@@ -47,23 +46,23 @@ export function IdentitySwitcher({ identities, current, onEvent, invitations = [
           return list.length > 0 && (
             <MenuRadioGroup key={kind} label={w[kind]} value={current} onChange={(identity) => {
               const target = identities.find((one) => one.id === identity);
-              report.send(target?.blocked ? { type: "verify", identity } : { type: "switch", identity }, "switch");
+              report.send(target?.blocked ? "onVerify" : "onSwitch", [identity], "switch");
             }}>
               {list.map((one) => <MenuRadioItem key={one.id} value={one.id} icon={<IdentityMark identity={one} size="xs" />} description={one.blocked ?? say(one)}
                 end={one.blocked ? <Icon name="lock" /> : one.unread ? <Counter value={one.unread} label={w.unread(one.unread)} /> : undefined}>{one.name}</MenuRadioItem>)}
             </MenuRadioGroup>
           );
         })}
-        {invitations.length > 0 && (
+        {invitations.length > 0 && report.takes("onAccept") && (
           <MenuSection label={w.invitations}>
-            {invitations.map((one) => <MenuItem key={one.id} icon={<Icon name="mail" />} description={one.from && w.from(one.from)} onSelect={() => report.send({ type: "accept", invitation: one.id }, "switch")}>{w.accept(one.organization)}</MenuItem>)}
+            {invitations.map((one) => <MenuItem key={one.id} icon={<Icon name="mail" />} description={one.from && w.from(one.from)} onSelect={() => report.send("onAccept", [one.id], "switch")}>{w.accept(one.organization)}</MenuItem>)}
           </MenuSection>
         )}
-        <MenuSeparator />
-        {now && <MenuItem icon={<Icon name="settings" />} onSelect={() => report.send({ type: "manage", identity: now.id }, "switch")}>{w.manage}</MenuItem>}
-        <MenuItem icon={<Icon name="plus" />} onSelect={() => report.send({ type: "add" }, "switch")}>{w.add}</MenuItem>
+        {(report.takes("onManage") || report.takes("onAdd")) && <MenuSeparator />}
+        {now && report.takes("onManage") && <MenuItem icon={<Icon name="settings" />} onSelect={() => report.send("onManage", [now.id], "switch")}>{w.manage}</MenuItem>}
+        {report.takes("onAdd") && <MenuItem icon={<Icon name="plus" />} onSelect={() => report.send("onAdd", [], "switch")}>{w.add}</MenuItem>}
         {children}
-        {now && <><MenuSeparator /><MenuItem icon={<Icon name="logout" />} onSelect={() => report.send({ type: "sign-out", identity: now.id }, "switch")}>{w.signOut}</MenuItem></>}
+        {now && report.takes("onSignOut") && <><MenuSeparator /><MenuItem icon={<Icon name="logout" />} onSelect={() => report.send("onSignOut", [now.id], "switch")}>{w.signOut}</MenuItem></>}
       </Menu>
       <Trouble of={report} at="switch" />
     </span>

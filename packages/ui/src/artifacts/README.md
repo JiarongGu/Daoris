@@ -61,7 +61,7 @@ function Page({ artifact }: { artifact: Artifact }) {
       render: ({ version, reloads }) => (
         <ArtifactStage kind={artifact.kind} status={artifact.status}>
           <PreviewFrame title={artifact.title} html={textOf(version)} reloads={reloads} picking={picking}
-            onEvent={(event) => {
+            onMessage={(event) => {
               if (event.type === "ready") setProblems([]);
               if (event.type === "error") setProblems((old) => [...old, { id: `${old.length}`, message: event.message, source: event.source }]);
               if (event.type === "pick") { setTargets((old) => [...old, event.target]); setPicking(false); }
