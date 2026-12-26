@@ -510,6 +510,7 @@ export function runTurns({ data, conversations, tools, own, writing, waiting }: 
         {
           text: what === undefined || what === title ? title : `${title} ${what}`,
           detail: leave,
+          mark: item.itemId,
           options: options.map(({ id, label, intent }) => ({ id, label, ...(intent === 'allow_once' || intent === 'reject_once' ? {} : { lasting: true as const }) })),
           personOnly
         },

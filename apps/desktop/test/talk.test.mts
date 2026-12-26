@@ -37,9 +37,9 @@ const read = (talk: object, sessions: object, writing = {}): ConversationEntry[]
 
 test("work that was cut off and taken up again reads as one, with the question answered once and the check where it was asked for", () => {
   const said = [line(10, 100, PERSON, "Write a notice.", { to: [WRITER] }), line(20, 900, WRITER, "It is done.")];
-  const asked = [{ seq: 15, at: 400, from: WRITER, to: CHECKER, text: "Allow Write?", leave: { tool: "Write", file: "D:\\work\\notice.md" }, answer: "Allow\nIt can be undone.", until: 500 }];
+  const asks = row("b", 400, leave), asked = [{ seq: 15, at: 400, from: WRITER, to: CHECKER, text: "Allow Write?", leave: { tool: "Write", file: "D:\\work\\notice.md" }, mark: asks.itemId, answer: "Allow\nIt can be undone.", until: 500 }];
   const entries = read({ said, asked }, {
-    w: [turn("a", 110, "interrupted"), row("a", 120, words("Let me see.")), row("a", 130, question("cancelled")), turn("b", 300), row("b", 310, question("resolved", "sat")), row("b", 390, write("completed")), row("b", 400, leave), row("b", 800, words("It is done."))],
+    w: [turn("a", 110, "interrupted"), row("a", 120, words("Let me see.")), row("a", 130, question("cancelled")), turn("b", 300), row("b", 310, question("resolved", "sat")), row("b", 390, write("completed")), asks, row("b", 800, words("It is done."))],
     c: [turn("k", 410), row("k", 420, { kind: "tool-call", name: "Read", input: { file_path: "D:\\work\\rules.md" }, state: "completed" } as unknown as ItemBody), row("k", 430, words("Allow\nIt can be undone."))],
   });
   assert.deepEqual(told(entries), [
@@ -57,10 +57,24 @@ test("the person's words stand where they were said, and two at work are not mix
   assert.deepEqual(told(entries), ["You: Go on.", "Checker: Mine.…", "Writer: One.", "You: And the rain?", "Writer: Two.…"]);
 });
 
+test("of two steps a colleague was asked about soon after one another, each stands with its own", () => {
+  const first = row("a", 120, leave), second = row("a", 160, leave), exchange = (seq: number, at: number, file: string, mark: string) => ({ seq, at, from: WRITER, to: CHECKER, text: `Allow Write? ${file}`, leave: { tool: "Write", file: `D:\\work\\${file}` }, mark, answer: "Allow", until: at + 10 });
+  // The first was asked about in a turn before a restart, and is not to be taken for this one's.
+  const entries = read({ said: [line(10, 100, PERSON, "Write both.")], asked: [exchange(9, 90, "old.md", "gone"), exchange(11, 120, "one.md", first.itemId), exchange(12, 160, "two.md", second.itemId)] }, { w: [turn("a", 110, "running"), first, second] });
+  assert.deepEqual(told(entries), ["You: Write both.", "Writer asks Checker: Change one.md -> Yes", "Writer asks Checker: Change two.md -> Yes"]);
+});
+
+test("a turn is told from where something came of it, and a command by what it does", () => {
+  const run = (command: string, more = {}) => ({ kind: "tool-call", name: "Bash", input: { command }, state: "completed", ...more }) as unknown as ItemBody, long = "cd \"/d/Work\" && npm test";
+  const entries = read({ said: [line(10, 200, PERSON, "Go on."), line(20, 900, WRITER, "Done.")] }, { w: [turn("note", 150), turn("a", 300), row("a", 310, run(long)), row("a", 320, run("cd /d/elsewhere && ls")), row("a", 330, run("make", { state: "failed", output: { head: "Tool permission request failed: AbortError: Stream closed" } })), row("a", 800, words("Done."))] });
+  assert.deepEqual(entries.flatMap(entry => entry.kind === "work" ? entry.work.calls.map(({ target, input, state }) => [target, input, state]) : []), [["npm test", long, "done"], ["cd /d/elsewhere && ls", "cd /d/elsewhere && ls", "done"], ["make", "make", "stopped"]]);
+  assert.deepEqual(entries.flatMap(entry => entry.kind === "turn" ? entry.turn.startedAt : []), [300]);
+});
+
 test("a step that leave is still asked for is not told as running, and what is already running beside it is", () => {
-  const run = (command: string) => ({ kind: "tool-call", name: "Bash", input: { command }, state: "running" }) as unknown as ItemBody, asks = { ...leave, resolution: { state: "pending" } } as unknown as ItemBody;
-  const entries = read({ said: [line(10, 100, PERSON, "Go on.")] }, { w: [turn("a", 110, "running"), row("a", 120, run("build")), row("a", 130, run("publish")), row("a", 140, asks)] });
-  assert.deepEqual(entries.flatMap(entry => entry.kind === "work" ? entry.work.calls.map(({ target, state }) => [target, state]) : []), [["build", "running"], ["publish", "queued"]]);
+  const run = (command: string) => ({ kind: "tool-call", name: "Bash", input: { command }, state: "running" }) as unknown as ItemBody, asks = { ...leave, title: "Allow Bash?", detail: JSON.stringify({ command: "publish" }, null, 2), resolution: { state: "pending" } } as unknown as ItemBody;
+  const entries = read({ said: [line(10, 100, PERSON, "Go on.")] }, { w: [turn("a", 110, "running"), row("a", 115, write("completed")), row("a", 120, run("build")), row("a", 130, asks), row("a", 140, run("publish"))] });
+  assert.deepEqual(entries.flatMap(entry => entry.kind === "work" ? entry.work.calls.map(({ target, state }) => [target, state]) : []), [["notice.md", "done"], ["build", "running"], ["publish", "queued"]]);
 });
 
 test("a file written and then changed counts by what is different in the end", () => {

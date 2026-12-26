@@ -33,8 +33,8 @@ export type SeatInRoom = {
 /** What a list shows of a room without opening it: how it began, the last that was said, who is at work in it, and where. */
 export type RoomInList = Room & { id: number; folder: string; seats: SeatInRoom[]; first?: Line | undefined; last?: Line | undefined }
 /** What one in a room asked another there, and until when it was with them. `passed` where they left it to the person, and `leave`
- *  where it was about a step that needs it. */
-export type Exchange = { seq: number; at: number; from: number; to: number; text: string; leave?: Leave | undefined; answer?: string | undefined; passed?: true | undefined; until?: number | undefined }
+ *  where it was about a step that needs it, which `mark` names in the conversation of whoever asked. */
+export type Exchange = { seq: number; at: number; from: number; to: number; text: string; leave?: Leave | undefined; mark?: string | undefined; answer?: string | undefined; passed?: true | undefined; until?: number | undefined }
 type Leave = Pick<Extract<Detail, { kind: 'leave' }>, 'tool' | 'command' | 'file'>
 
 export function openRooms({ data, conversations, notify }: { data: string; conversations: Conversations; notify: Notify }) {
@@ -159,13 +159,13 @@ export function openRooms({ data, conversations, notify }: { data: string; conve
       .flatMap(({ id }) => kernel.questions({ from: id }))
       .filter(({ put }) => put[0]!.about !== person.id)
       .map(({ seq, message: { at, from, body }, put, ending }): Exchange => {
-        const { text, options, detail } = body as Asked & { detail?: Detail }
+        const { text, options, detail, mark } = body as Asked & { detail?: Detail }
         const [{ about: to }, passed] = put as [Message, Message?]
         const { choice, text: words } = (passed ? (passed.body ?? {}) : ending?.kind === 'answer' ? ending.body : {}) as Answer
         // A colleague's words begin with what they chose.
         const answer = words || options?.find(({ id }) => id === choice)?.label
         const leave = detail?.kind === 'leave' ? { tool: detail.tool, command: detail.command, file: detail.file } : undefined
-        return { seq, at, from, to, text, leave, ...(answer ? { answer } : {}), ...(passed ? { passed: true } : {}), until: (passed ?? ending)?.at }
+        return { seq, at, from, to, text, leave, mark, ...(answer ? { answer } : {}), ...(passed ? { passed: true } : {}), until: (passed ?? ending)?.at }
       })
       .sort((one, other) => one.seq - other.seq)
 

@@ -3,6 +3,7 @@
 import type { ChildWork, Item } from "@daoris/refs/orca";
 import { ConversationFlow, type ConversationWords } from "@daoris/ui/conversation";
 import type { OutputItem, OutputState, OutputTurn } from "@daoris/ui/outputs";
+import { briefly } from "./calls.ts";
 import { doing, entriesFrom } from "./talk.ts";
 import { call, now, type Seat, type State } from "./store.ts";
 import type { Say } from "./words.ts";
@@ -20,10 +21,11 @@ function itemOf(child: ChildWork, room: string, rows: readonly Item[], { turns, 
   const begun = rows.find(({ body }) => body.kind === "tool-call" && body.callId === invocationId), turn = turns.findLast(({ at }) => Number(at) <= child.firstObservedAt)?.id ?? "", of = [say, turn, begun, ...own], before = made.get(child);
   if (before && before.of.length === of.length && before.of.every((one, at) => one === of[at])) return before.item;
   const called = begun?.body.kind === "tool-call" ? begun.body : undefined, given = called?.input as { command?: string } | undefined, isCommand = child.kind === "command" || child.kind === "monitor";
-  const name = child.description ?? child.name ?? child.agentType ?? given?.command ?? child.kind, who = { id: child.id, name: child.agentType ?? child.name ?? name, model: child.model };
+  // What an agent says of its command is for whoever opens it. The line itself says what is running.
+  const command = isCommand ? given?.command : undefined, name = command === undefined ? child.description ?? child.name ?? child.agentType ?? child.kind : briefly(command, folder), who = { id: child.id, name: child.agentType ?? child.name ?? name, model: child.model };
   const place = isCommand ? written.exec(called?.output?.head ?? "")?.[1] : undefined;
   const item: OutputItem = {
-    id: `beside/${child.id}`, session: room, turn, entry: begun?.itemId, call: begun?.itemId, kind: isCommand ? "command" : "task", title: name, background: true,
+    id: `beside/${child.id}`, session: room, turn, entry: begun?.itemId, call: begun?.itemId, kind: isCommand ? "command" : "task", title: name, note: command === undefined || child.description === command ? undefined : child.description, background: true,
     state: child.outcome === "failed" ? "failed" : child.outcome === "cancelled" ? "stopped" : states[child.state], startedAt: child.firstObservedAt, endedAt: child.settledAt, command: given?.command,
     now: own.length ? doing(own, folder, say, words, true) : child.operation?.input ?? child.lastMessage, stoppable: child.stoppable ? undefined : false,
     place, revision: child.state, every: place === undefined ? undefined : 2000,

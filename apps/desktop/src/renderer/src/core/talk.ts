@@ -4,7 +4,7 @@
 import type { Item, ItemBody } from "@daoris/refs/orca";
 import { actWords, type ConversationEntry, type ConversationWords, type HandoffData, type Participant } from "@daoris/ui/conversation";
 import { isAskUserQuestionTool, isStructuredAgentSessionStopNote, normalizeToolInput } from "@daoris/refs/orca-tools";
-import { answerOf, callOf, gistOf, isCall, leaveIn, type CallItem } from "./calls.ts";
+import { answerOf, callOf, gistOf, heldBy, isCall, leaveIn, type CallItem } from "./calls.ts";
 import { attached } from "./files.ts";
 import type { People } from "./people.ts";
 import { keepsSteps } from "./steps.ts";
@@ -55,11 +55,12 @@ function turnsIn(rows: readonly Item[]): { turns: Turn[]; loose: Item[] } {
 export function entriesFrom(rows: readonly Item[], running: boolean, from: Participant, folder: string, other: (item: Item, put: (item: Item, entry: ConversationEntry) => void, close: () => void) => boolean = () => false): Placed[] {
   const found: Placed[] = [], put = (item: Item, entry: ConversationEntry) => { found.push({ at: item.observedAt, entry }); };
   // What leave is still asked for has not begun, whatever its maker says.
-  const asks = rows.findIndex(item => is(item, "approval") && item.body.resolution.state === "pending"), held = asks < 0 ? undefined : rows.slice(0, asks).findLast(isCall);
+  const under = rows.filter(isCall).filter(({ body }) => body.kind === "tool-call" && body.state === "running");
+  const held = new Set(rows.map(item => is(item, "approval") && item.body.resolution.state === "pending" ? heldBy(item.body, under) : undefined));
   let calls: CallItem[] = [];
   const close = () => {
-    const [first] = calls, waits = calls.find(call => call === held);
-    if (first) put(first, once(first, [from, waits, ...calls], () => ({ kind: "work", id: first.itemId, at: first.observedAt, work: { id: first.itemId, from, calls: calls.map(call => call === waits ? { ...callOf(call, folder), state: "queued" } : callOf(call, folder)) } })));
+    const [first] = calls;
+    if (first) put(first, once(first, [from, ...calls, ...calls.map(call => held.has(call))], () => ({ kind: "work", id: first.itemId, at: first.observedAt, work: { id: first.itemId, from, calls: calls.map(call => held.has(call) ? { ...callOf(call, folder), state: "queued" } : callOf(call, folder)) } })));
     calls = [];
   };
   for (const [at, item] of rows.entries()) {
@@ -84,7 +85,7 @@ export function entriesFrom(rows: readonly Item[], running: boolean, from: Parti
 
 function handoffOf(one: Exchange, from: Participant, to: Participant, folder: string, say: Say): HandoffData {
   const { seq, at, text, leave, passed, until } = one, title = gistOf(one, folder, say), answer = answerOf(one, say);
-  return { id: `asked-${seq}`, from, to, title, asks: true, note: leave || title === text.trim() ? undefined : text, at, endedAt: until, actions: [],
+  return { id: `asked-${seq}`, from, to, title, asks: true, note: leave?.command !== undefined ? `\`\`\`\n${leave.command}\n\`\`\`` : leave || title === text.trim() ? undefined : text, at, endedAt: until, actions: [],
     state: until === undefined ? "working" : passed ? "returned" : answer ? "returned" : "declined", outcome: passed ? [answer, say.talk.leftToYou].filter(Boolean).join("\n\n") : answer };
 }
 
@@ -113,8 +114,10 @@ export function entriesOf({ talk: { seats, said, asked }, folder, sessions, writ
       found.push(...drawn);
       const end: Stretch = { at: drawn.at(-1)?.at ?? line.at, entries: [] };
       if (line.text && !line.failed && !told) end.entries.push({ at: line.at, entry: words(line, from) });
-      end.entries.push({ at: line.at, entry: once(line, [from, its[0]?.at, say], () => ({ kind: "turn", id: `turn-${line.seq}`, at: line.at,
-        turn: { id: `turn-${line.seq}`, from, state: line.failed ? "failed" : line.stopped ? "stopped" : "done", startedAt: its[0]?.at, endedAt: line.at, ran: from.model, error: line.failed ? line.text : line.unheard?.length ? say.talk.unheard(line.unheard.length) : undefined } })) });
+      // A turn in which it only took note of something is no part of this one.
+      const since = drawn.find(({ entries }) => entries.length)?.at ?? its.at(-1)?.at;
+      end.entries.push({ at: line.at, entry: once(line, [from, since, say], () => ({ kind: "turn", id: `turn-${line.seq}`, at: line.at,
+        turn: { id: `turn-${line.seq}`, from, state: line.failed ? "failed" : line.stopped ? "stopped" : "done", startedAt: since, endedAt: line.at, ran: from.model, error: line.failed ? line.text : line.unheard?.length ? say.talk.unheard(line.unheard.length) : undefined } })) });
       found.push(end);
       last = line.at;
     }
@@ -157,7 +160,7 @@ export function entriesOf({ talk: { seats, said, asked }, folder, sessions, writ
         if (own("ask_colleague", item) || own("remember", item)) return true;
         const { title, options, resolution: { state, selectedOptionId, feedback, resolvedAt } } = item.body;
         // A colleague decided it, or is about to. What still waits for the person stands over the box.
-        const theirs = askedHere.find(one => one.text.startsWith(title) && Math.abs(one.at - item.observedAt) < 60_000 && !shown.has(one.seq));
+        const theirs = askedHere.find(({ mark }) => mark === item.itemId);
         if (theirs) exchange(theirs);
         const choice = options.find(({ id }) => id === selectedOptionId);
         // Nobody answered one that was withdrawn. Where the agent was only cut off, it asks again.

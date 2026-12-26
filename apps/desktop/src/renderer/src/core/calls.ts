@@ -26,6 +26,13 @@ function commandOf(given: unknown): string | null {
   return typeof cmd === "string" ? cmd : Array.isArray(cmd) ? cmd.join(" ") : toolInputCommand(given);
 }
 
+/** A command as one line tells it. Agents like to go first to the folder they are in already. */
+export function briefly(command: string, folder: string): string {
+  const [, double, single, bare, rest] = /^(?:cd|Set-Location)\s+(?:\/d\s+)?(?:"([^"]+)"|'([^']+)'|([^\s;&]+))\s*(?:&&|;)\s*([^]+)$/.exec(command.trim()) ?? [];
+  const to = plain(double ?? single ?? bare ?? "").replace(/^\/([a-z])(?=\/)/i, "$1:");
+  return rest && to.toLowerCase() === plain(folder).toLowerCase() ? rest : command;
+}
+
 /** What leave was asked for, in the person's language. Where it is not certain what that is, in the maker's own words. */
 export function leaveOf({ tool = "", command, file }: NonNullable<Exchange["leave"]>, folder: string) {
   if (command !== undefined) return { kind: "command" as const, what: command };
@@ -37,9 +44,16 @@ export function leaveIn({ toolName: tool, detail, description }: Approval): NonN
   const given = normalizeToolInput(detail ?? undefined), file = toolFilePath(given) ?? (nativeChatToolCategory(tool ?? "") === "fileChange" ? description : undefined);
   return { tool, file, command: file ? undefined : commandOf(given) ?? undefined };
 }
+/** Which of the steps under way leave is asked for. The question holds what the step was given, or the command alone, and can stand
+ *  on either side of it. Where several are under way and none is like it, that is not known. */
+export function heldBy({ detail, title }: Approval, under: readonly CallItem[]): CallItem | undefined {
+  const shown = detail ?? title, whole = JSON.stringify(normalizeToolInput(shown));
+  const isIt = ({ body }: CallItem) => { const input = body.kind === "tool-call" ? normalizeToolInput(body.input) : undefined; return JSON.stringify(input) === whole || Object.values(input ?? {}).includes(shown); };
+  return under.find(isIt) ?? (under.length === 1 ? under[0] : undefined);
+}
 /** What one asked another, or the person, on one line. */
 export function gistOf({ text, leave }: Pick<Exchange, "text" | "leave">, folder: string, say: Say) {
-  const about = leave && leaveOf(leave, folder), line = (about ? say.leave.line[about.kind](about.what) : previewText(text)).trim().replace(/\s*\n\s*/g, " ");
+  const about = leave && leaveOf(leave, folder), line = (about ? say.leave.line[about.kind](about.kind === "command" ? briefly(about.what, folder) : about.what) : previewText(text)).trim().replace(/\s*\n\s*/g, " ");
   return line.length > 90 ? `${line.slice(0, 90)}…` : line;
 }
 
@@ -73,6 +87,9 @@ export function aboutCall(name: string, input: unknown, folder: string): Pick<To
 /** What writing a file would put there, before it is there. */
 export const changesOf = (name: string, input: unknown, folder: string): DiffText[] => (editFilesFromToolPair({ name, input: normalizeToolInput(input), state: "completed" }) ?? []).map(file => diffOf(file, folder));
 
+/** Claude says so of a step that Daoris was closed on before anybody could be asked. That is nobody's mistake. */
+const closedOn = /^Tool permission request failed: AbortError: Stream closed/;
+
 const known = new WeakMap<Item, ToolCallData>();
 export function callOf(item: CallItem, folder: string): ToolCallData {
   const before = known.get(item);
@@ -84,9 +101,9 @@ export function callOf(item: CallItem, folder: string): ToolCallData {
 
 function read({ itemId: id, observedAt: startedAt, body }: CallItem, folder: string): ToolCallData {
   if (body.kind === "diff") { const path = within(body.path, folder); return { id, startedAt, kind: "edit", target: path, state: "done", output: { type: "diff", path, patch: body.patch.head } }; }
-  const { name, input, state, endedAs, output, editPatch } = body, about = aboutCall(name, input, folder), text = output?.head ?? "";
+  const { name, input, state, endedAs, output, editPatch } = body, about = aboutCall(name, input, folder), cut = endedAs === "interrupted" || closedOn.test(output?.head ?? ""), text = cut ? "" : output?.head ?? "";
   const files = editFilesFromToolPair({ name, input: normalizeToolInput(input), state, result: { output: text, isError: state === "failed", editPatch } });
-  const base: ToolCallData = { id, startedAt, ...about, state: state === "running" ? "running" : state === "completed" ? "done" : endedAs === "interrupted" ? "stopped" : "failed" };
+  const base: ToolCallData = { id, startedAt, ...about, ...about.kind === "command" && about.target && { target: briefly(about.target, folder) }, state: state === "running" ? "running" : state === "completed" ? "done" : cut ? "stopped" : "failed" };
   if (files?.length) {
     const all = (kind: string) => files.every(({ changeKind }) => changeKind === kind);
     return { ...base, kind: all("added") ? "create" : all("deleted") ? "delete" : "edit", target: within(files[0]!.path, folder), files: files.length > 1 ? files.length : undefined, output: files.map(file => diffOf(file, folder)),

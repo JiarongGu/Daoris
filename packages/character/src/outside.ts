@@ -93,6 +93,8 @@ export interface Asked {
   readonly options?: readonly Option[] | undefined
   /** Whatever the window needs to show it, such as the command. */
   readonly detail?: unknown
+  /** What the maker's side calls this very question. Asked again after a restart it is another one there, and the same one here. */
+  readonly mark?: string | undefined
   readonly personOnly?: true | undefined
 }
 
