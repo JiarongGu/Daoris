@@ -1,6 +1,7 @@
 import type { Meta } from "@storybook/react-vite";
 import { action } from "storybook/actions";
 import { ConversationProvider } from "./index.ts";
+import { DetailsPage } from "./demo/details.tsx";
 import { LiveDemo } from "./demo/live.tsx";
 import { EdgesPage, MessagesPage, TeamworkPage, ToolsPage } from "./demo/pieces.tsx";
 import { ReadingPage } from "./demo/reading.tsx";
@@ -17,4 +18,5 @@ export const Reading = { parameters: { page: "reading" }, name: "长问答", ren
 export const Messages = { parameters: { page: "messages" }, name: "消息与推理", render: () => <MessagesPage onSay={say} /> };
 export const Tools = { parameters: { page: "tools" }, name: "工具与询问", render: () => <ToolsPage onSay={say} /> };
 export const Team = { parameters: { page: "team" }, name: "交接与协作", render: () => <TeamworkPage onSay={say} /> };
+export const Details = { parameters: { page: "details" }, name: "旁边栏", render: () => <DetailsPage onSay={say} /> };
 export const Edges = { parameters: { page: "edges" }, name: "边界状态", render: () => <EdgesPage onSay={say} /> };

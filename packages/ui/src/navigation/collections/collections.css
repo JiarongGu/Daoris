@@ -9,6 +9,8 @@
 /* The current row is ringed only for the keyboard. The box around it is what has the focus. */
 .du-navigation-rows[data-keyed]:focus .du-navigation-row[data-active] { outline: 2px solid var(--du-accent); outline-offset: -2px; }
 .du-navigation-row[data-into] { background: var(--du-nav-accent-soft); outline: 1.5px solid var(--du-accent); outline-offset: -1.5px; }
+.du-navigation-row[data-refused] { cursor: not-allowed; }
+.du-navigation-row-refusal { flex: 0 1 auto; overflow: hidden; color: var(--du-danger-ink); font-size: var(--du-nav-small); text-overflow: ellipsis; white-space: nowrap; }
 .du-navigation-row[data-carried] { opacity: .45; }
 .du-navigation-row[aria-disabled="true"] { opacity: .5; }
 .du-navigation-row[aria-disabled="true"]:hover { background: none; }
@@ -27,7 +29,7 @@
 .du-navigation-row-name { flex: 0 1 auto; }
 .du-navigation-row-beside { flex: 1 1 0; color: var(--du-subtle); font-size: var(--du-nav-small); }
 [data-lines="2"] > .du-navigation-row-beside { flex: none; }
-.du-navigation-row-meta { flex: none; color: var(--du-subtle); font-size: var(--du-nav-small); font-variant-numeric: tabular-nums; }
+.du-navigation-row-meta { display: inline-flex; align-items: center; gap: var(--du-space-1); flex: none; color: var(--du-subtle); font-size: var(--du-nav-small); font-variant-numeric: tabular-nums; }
 .du-navigation-row-acts { position: absolute; inset-inline-end: 3px; display: flex; gap: 1px; padding-inline-start: var(--du-space-1); border-radius: var(--du-radius-sm); opacity: 0; pointer-events: none; }
 .du-navigation-row:is(:hover, [data-asked]) > .du-navigation-row-acts, .du-navigation-rows[data-keyed]:focus .du-navigation-row[data-active] > .du-navigation-row-acts { opacity: 1; pointer-events: auto; }
 .du-navigation-row:is(:hover, [data-asked]):has(> .du-navigation-row-acts) > .du-navigation-row-meta, .du-navigation-rows[data-keyed]:focus .du-navigation-row[data-active]:has(> .du-navigation-row-acts) > .du-navigation-row-meta { visibility: hidden; }

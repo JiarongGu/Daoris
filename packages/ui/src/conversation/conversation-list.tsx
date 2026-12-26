@@ -34,8 +34,8 @@ export { seekEntries } from "./core/hits";
 export { useConversationDrafts, useReadingPlace, type ConversationDrafts, type ConversationDraftsOptions, type ReadingPlace, type ReadingPlaceOptions } from "./core/memory";
 export { listEn as conversationListWordsEn, listZh as conversationListWordsZh, type ConversationListWords } from "./core/list-words";
 export {
-  BackgroundCard, ChangesCard, ConversationDetails, ConversationDetailsButton, DetailCard, EnvironmentCard,
-  type BackgroundCardProps, type ChangesCardProps, type ConversationChange, type ConversationChanges, type ConversationCheck, type ConversationDetailsButtonProps, type ConversationDetailsProps, type ConversationEnvironment, type ConversationFact, type ConversationWork, type DetailCardProps, type DetailHandlers, type EnvironmentCardProps,
+  BackgroundCard, ChangesCard, ConversationDetails, ConversationDetailsButton, EnvironmentCard,
+  type BackgroundCardProps, type ChangesCardProps, type ConversationChange, type ConversationChanges, type ConversationCheck, type ConversationDetailsButtonProps, type ConversationDetailsProps, type ConversationEnvironment, type ConversationFact, type ConversationWork, type DetailHandlers, type EnvironmentCardProps,
 } from "./details/details";
 export { MinimizedPanels, type ConversationCorner, type ConversationPanel, type MinimizedPanelsProps } from "./details/panels";
 

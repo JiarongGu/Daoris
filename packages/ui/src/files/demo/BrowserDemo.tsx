@@ -147,7 +147,7 @@ export function BrowserDemo({ shelf }: { shelf: Shelf }) {
     const grow = (parentId: string | null): FolderNode[] =>
       shelf.items
         .filter((item) => item.parentId === parentId && kindOf(item) === "folder")
-        .map((item) => ({ id: item.id, name: item.name, hue: item.hue, locked: item.locked, lockedReason: item.lockedReason, searchText: item.searchText, count: shelf.items.filter((other) => other.parentId === item.id).length, children: grow(item.id) }));
+        .map((item) => ({ id: item.id, name: item.name, hue: item.hue, locked: item.locked, lockedReason: item.lockedReason, count: shelf.items.filter((other) => other.parentId === item.id).length, children: grow(item.id) }));
     return [{ id: root.id, name: root.name, icon: <Icon name="home" />, children: grow(null) }];
   }, [shelf.items]);
 
@@ -188,9 +188,9 @@ export function BrowserDemo({ shelf }: { shelf: Shelf }) {
               <FolderTree
                 label="我的文件夹"
                 nodes={nodes}
-                selectedId={here}
+                selected={here}
                 onSelect={(node) => visit(node.id)}
-                expandedIds={["root", ...expanded]}
+                expanded={["root", ...expanded]}
                 onExpandedChange={(ids) => setExpanded(ids.filter((id) => id !== "root"))}
                 onMove={move}
                 canDrop={canDrop}
@@ -203,14 +203,9 @@ export function BrowserDemo({ shelf }: { shelf: Shelf }) {
                 }}
                 onCreateCancel={() => setCreatingIn(undefined)}
                 menu={(node) => [
-                  { id: "new", label: "在里面新建", icon: <Icon name="folderPlus" />, disabled: node.locked },
+                  { id: "new", label: "在里面新建", icon: <Icon name="folderPlus" />, disabled: node.locked, onSelect: () => { setExpanded((before) => (before.includes(node.id) ? before : [...before, node.id])); setCreatingIn(node.id === root.id ? null : node.id); } },
                   { id: "rename", label: "改名", description: "F2", icon: <Icon name="edit" />, disabled: node.locked || node.id === root.id },
                 ]}
-                onAction={(action, node) => {
-                  if (action !== "new") return;
-                  setExpanded((before) => (before.includes(node.id) ? before : [...before, node.id]));
-                  setCreatingIn(node.id === root.id ? null : node.id);
-                }}
               />
               <div className="du-files-demo-meter">
                 <StorageMeter shares={shares} capacity={560 * 1024 * 1024} warnAt={0.9} selectedKind={kinds.length === 1 ? kinds[0] : null} onSelectKind={(kind) => setKinds(kind ? [kind] : [])} />

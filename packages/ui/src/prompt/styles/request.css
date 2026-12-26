@@ -23,6 +23,7 @@
 .du-prompt-request:focus-visible { border-color: var(--du-accent); }
 .du-prompt-request[data-risk="high"] { border-color: color-mix(in srgb, var(--du-danger) 55%, var(--du-line)); }
 .du-prompt-request > p { margin: 0; color: var(--du-subtle); font-size: var(--du-text-sm); }
+.du-prompt-request-detail { color: var(--du-subtle); font-size: var(--du-text-sm); }
 .du-prompt-request > .du-prompt-link { align-self: flex-start; }
 
 .du-prompt-request > header { display: flex; align-items: flex-start; gap: var(--du-space-2h); }

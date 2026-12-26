@@ -4,5 +4,6 @@
   background: color-mix(in srgb, var(--du-raised) 94%, transparent); box-shadow: var(--du-nav-float); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; will-change: transform;
 }
 .du-navigation-ghost svg { width: var(--du-icon-md); height: var(--du-icon-md); flex: none; color: var(--du-subtle); }
+.du-navigation-ghost > small { overflow: hidden; color: var(--du-danger-ink); font-size: var(--du-text-xs); text-overflow: ellipsis; }
 /* A line where the dragged thing would land. */
 .du-navigation-landing { position: absolute; z-index: 4; border-radius: var(--du-radius-xs); background: var(--du-accent); pointer-events: none; }

@@ -1,4 +1,5 @@
 // One conversation in the list, and the places in it where the searched words were said.
+import { CheckMark } from "../../foundation/check.tsx";
 import { InlineField } from "../../forms/inputs/Inline.tsx";
 import { memo, useEffect, useRef, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { previewText } from "@daoris/documents";
@@ -107,7 +108,7 @@ export const Row = memo(function Row({ item, project, apart, now, say: own, acts
       <button type="button" className="du-conversation-row-open" data-row={id} tabIndex={-1} aria-current={current ? "page" : undefined} aria-pressed={picking ? picked : undefined} title={[shown, (item.project || apart) && project, doing ?? (live && words.states[state!]), origin].filter(Boolean).join("\n")}
         onPointerDown={event => acts.grab?.(event, id)} onClick={event => acts.press(event, id)} onDoubleClick={() => { if (acts.rename && !picking && !item.fixed) acts.name(id); }} onContextMenu={event => acts.menu(event, id)}
         onAuxClick={event => { if (event.button === 1) { event.preventDefault(); acts.aside(id); } }}>
-        <span className="du-conversation-row-mark">{picking ? <span className="du-conversation-option-mark" data-many><Icon name="check" size="xs" /></span> : live ? <StateMark state={state!} label /> : unread > 0 ? <i aria-hidden="true" /> : origin ? <Icon name="reply" size="sm" label={origin} /> : null}</span>
+        <span className="du-conversation-row-mark">{picking ? <CheckMark checked={picked} /> : live ? <StateMark state={state!} label /> : unread > 0 ? <i aria-hidden="true" /> : origin ? <Icon name="reply" size="sm" label={origin} /> : null}</span>
         <span className="du-conversation-row-words"><span className="du-conversation-row-title"><Marked text={shown} query={query} /></span>{second}</span>
         <span className="du-conversation-row-end">
           {unread > 0 && <span className="du-foundation-hidden">{say.unread(unread)}</span>}

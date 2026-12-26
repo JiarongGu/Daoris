@@ -1,7 +1,7 @@
 import { InlineField, type InlineFieldProps } from "../../forms/inputs/Inline.tsx";
 import {
   useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState,
-  type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref,
+  type CSSProperties, type DragEvent, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref,
 } from "react";
 import { beginDrag, edgeScroll } from "../core/drag";
 import { Ghost } from "../core/ghost";
@@ -33,6 +33,15 @@ export interface TreeHandle {
   reload: (id: string) => void;
 }
 
+/** What the browser's own drags may do on a tree: files from the system, or things carried over from another component. */
+export interface TreeDrops<T = unknown> {
+  /** Whether what hovers may be let go on this node, or the reason it may not. Null when it is none of this tree's business. */
+  judge: (event: DragEvent, node: TreeNode<T>) => { effect: "copy" | "move"; refusal?: string | undefined } | null;
+  onDrop: (event: DragEvent, node: TreeNode<T>) => void;
+  /** Lets rows be carried to other components. */
+  onStart?: ((event: DragEvent, node: TreeNode<T>) => void) | undefined;
+}
+
 export interface TreeProps<T = unknown> {
   nodes: readonly TreeNode<T>[];
   label: string;
@@ -52,11 +61,17 @@ export interface TreeProps<T = unknown> {
   /** Shows only what matches and the way to it, with the letters marked. Pinyin initials are found too. */
   filter?: string;
   onRename?: (node: TreeNode<T>, name: string) => void;
+  /** Whose name is being written. */
+  renaming?: string | null;
+  onRenamingChange?: (id: string | null) => void;
+  /** The writing was called off, or changed nothing. */
+  onRenameCancel?: (node: TreeNode<T>) => void;
   checkName?: (node: TreeNode<T>, name: string) => ReturnType<NonNullable<InlineFieldProps["check"]>>;
   /** Lets nodes be dragged, or moved with Alt and the arrows. `moveNodes` does what it says. */
   onMove?: (ids: string[], target: TreeTarget) => void;
-  /** Whether these may go there. A leaf takes nothing in unless this says so. */
-  canMove?: (ids: readonly string[], target: TreeTarget) => boolean;
+  /** Whether these may go there, or the reason they may not. A leaf takes nothing in unless this says so. */
+  canMove?: (ids: readonly string[], target: TreeTarget) => boolean | string;
+  drops?: TreeDrops<T>;
   /** Boxes to tick. The ids of the ends of the tree. */
   ticked?: readonly string[];
   onTickedChange?: (ticked: string[]) => void;
@@ -80,14 +95,14 @@ interface Drop { target: TreeTarget; line: number | null; into: string | null; d
 /** Things inside things. Only the rows in sight are drawn, so a tree of a hundred thousand files opens as fast as one of ten. */
 export function Tree<T = unknown>({
   nodes, label, expanded: heldOpen, defaultExpanded = [], onExpandedChange, selectionMode = "single", selected: heldSelected, defaultSelected = [], onSelectedChange, onActivate, toggleOnPress = true,
-  loadChildren, filter = "", onRename, checkName, onMove, canMove, ticked, onTickedChange, menu, actions, guides = true, size, loading, problem, onRetry, empty, className, style, ref,
+  loadChildren, filter = "", onRename, renaming: heldRenaming, onRenamingChange, onRenameCancel, checkName, onMove, canMove, drops, ticked, onTickedChange, menu, actions, guides = true, size, loading, problem, onRetry, empty, className, style, ref,
 }: TreeProps<T>) {
   const labels = useLabels(), own = useSize(size), id = useId(), box = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useControlled<readonly string[]>(heldOpen, defaultExpanded, next => onExpandedChange?.([...next]));
   const [selected, setSelected] = useControlled<readonly string[]>(heldSelected, defaultSelected, next => onSelectedChange?.([...next]));
   const [lazy, setLazy] = useState<ReadonlyMap<string, Lazy<T>>>(new Map()), asking = useRef(new Map<string, AbortController>());
-  const [renaming, setRenaming] = useState<string | null>(null), [asked, setAsked] = useState<{ at: Box | Element; keyed: boolean; node: TreeNode<T> } | null>(null);
-  const [carried, setCarried] = useState<{ ids: string[]; x: number; y: number; drop: Drop | null } | null>(null), [said, setSaid] = useState("");
+  const [renaming, setRenaming] = useControlled<string | null>(heldRenaming, null, onRenamingChange), [asked, setAsked] = useState<{ at: Box | Element; keyed: boolean; node: TreeNode<T> } | null>(null);
+  const [carried, setCarried] = useState<{ ids: string[]; x: number; y: number; drop: Drop | null; refusal?: string | undefined } | null>(null), [said, setSaid] = useState("");
   const query = filter.trim(), found = useMemo(() => query ? filterTree(nodes, query) : null, [nodes, query]);
   // While it is filtered the way to what was found is open; what was open before comes back with the whole tree.
   const [shut, setShut] = useState<readonly string[]>([]), [asks, setAsks] = useState(query);
@@ -143,10 +158,13 @@ export function Tree<T = unknown>({
   const showLater = useRef(reveal);
   showLater.current = reveal;
 
+  const refused = useRef<string>(undefined);
   const may = (ids: readonly string[], target: TreeTarget) => {
     if (!onMove || found || !canPlace(nodes, ids, target)) return false;
     const into = target.parent === null ? null : findNode(nodes, target.parent);
-    return canMove ? canMove(ids, target) : !into || isBranch(into) && !into.disabled;
+    const answer = canMove ? canMove(ids, target) : !into || isBranch(into) && !into.disabled;
+    if (typeof answer === "string") refused.current = answer;
+    return answer === true;
   };
   const put = (ids: string[], target: TreeTarget) => {
     if (!may(ids, target)) return;
@@ -219,8 +237,9 @@ export function Tree<T = unknown>({
     const ids = selected.includes(row.id) ? outermost(nodes, selected) : [row.id], scroll = edgeScroll(box.current!, () => follow());
     let at = { x: 0, y: 0 }, drop: Drop | null = null, wait: ReturnType<typeof setTimeout> | undefined, waiting: string | null = null;
     const follow = () => {
+      refused.current = undefined;
       drop = live.current.aim(ids, at.y);
-      setCarried({ ids, ...at, drop });
+      setCarried({ ids, ...at, drop, refusal: drop ? undefined : refused.current });
       if (drop?.into === waiting) return;
       clearTimeout(wait);
       waiting = drop?.into ?? null;
@@ -233,6 +252,32 @@ export function Tree<T = unknown>({
       onEnd: kept => { scroll.stop(); clearTimeout(wait); setCarried(null); if (kept && drop) live.current.put(ids, drop.target); },
     });
   };
+  const [over, setOver] = useState<{ id: string; refusal: string | undefined } | null>(null), resting = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const calm = useCallback(() => { clearTimeout(resting.current); setOver(null); }, []);
+  useEffect(() => calm, [calm]);
+  const under = (event: DragEvent) => {
+    const row = rowOf.get((event.target as Element).closest<HTMLElement>("[data-row]")?.dataset.row ?? ""), said = row && drops?.judge(event, row.node);
+    return said ? { row, ...said } : null;
+  };
+  const hover = (event: DragEvent) => {
+    const here = under(event);
+    if (!here) { calm(); return; }
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = here.refusal ? "none" : here.effect;
+    if (over?.id === here.row.id && over.refusal === here.refusal) return;
+    clearTimeout(resting.current);
+    setOver({ id: here.row.id, refusal: here.refusal });
+    if (here.row.branch && !here.row.open) resting.current = setTimeout(() => toggle(live.current.rowOf.get(here.row.id), true), 650);
+  };
+  const land = (event: DragEvent) => {
+    const here = under(event);
+    calm();
+    if (!here) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!here.refusal) drops!.onDrop(event, here.row.node);
+  };
   // A drag outlives the render it began in.
   const live = useRef({ aim, put, rowOf });
   live.current = { aim, put, rowOf };
@@ -244,6 +289,7 @@ export function Tree<T = unknown>({
   const drop = carried?.drop;
   return <div ref={box} role="tree" aria-label={label} tabIndex={0} aria-multiselectable={selectionMode === "multiple" || undefined} aria-activedescendant={active !== null ? `${id}-${active}` : undefined}
     className={cx("du-navigation-scope du-navigation-rows du-navigation-scroll", className)} style={style} data-size={own} data-kind="tree" data-keyed={keyed ? "" : undefined} data-guides={guides ? "" : undefined}
+    onDragOver={drops && hover} onDrop={drops && land} onDragLeave={drops && (event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) calm(); })}
     onKeyDown={press} onFocus={event => {
       if (event.target !== box.current) return;
       if (event.target.matches(":focus-visible")) setKeyed(true);
@@ -262,7 +308,8 @@ export function Tree<T = unknown>({
           const { node } = row, on = selected.includes(row.id), ranges = found?.found.get(row.id), icon = typeof node.icon === "function" ? node.icon(row.open) : node.icon, mark = ticks && tickOf(node, ticks);
           return <div key={row.id} ref={view.measure} id={`${id}-${row.id}`} data-row={row.id} data-index={index} role="treeitem" aria-level={row.depth + 1} aria-posinset={row.at + 1} aria-setsize={row.size}
             aria-expanded={row.branch ? row.open : undefined} aria-selected={selectionMode === "none" ? undefined : on} aria-checked={mark} aria-disabled={node.disabled || undefined} className="du-navigation-row" style={depth}
-            data-active={row.id === active ? "" : undefined} data-on={on ? "" : undefined} data-asked={asked?.node.id === row.id ? "" : undefined} data-into={drop?.into === row.id ? "" : undefined} data-carried={carried?.ids.includes(row.id) ? "" : undefined}
+            data-active={row.id === active ? "" : undefined} data-on={on ? "" : undefined} data-asked={asked?.node.id === row.id ? "" : undefined} data-into={drop?.into === row.id || over?.id === row.id && !over.refusal ? "" : undefined} data-refused={over?.id === row.id && over.refusal ? "" : undefined}
+            draggable={!!drops?.onStart && !node.fixed && renaming !== row.id || undefined} onDragStart={drops?.onStart && (event => drops.onStart!(event, node))} data-carried={carried?.ids.includes(row.id) ? "" : undefined}
             onClick={event => {
               if (node.disabled || !event.currentTarget.contains(event.target as Node) || renaming === row.id) return;
               click(event, row.id);
@@ -280,10 +327,10 @@ export function Tree<T = unknown>({
               onDoubleClick={event => event.stopPropagation()} aria-hidden="true">{row.branch && <Icon name="chevronRight" />}</span>
             {ticks && <Tick on={mark ?? false} disabled={node.disabled} onPress={() => onTickedChange?.(tick(node, ticks))} />}
             {icon && <span className="du-navigation-row-icon">{drawIcon(icon)}</span>}
-            {renaming === row.id ? <InlineField value={node.label} label={labels.rename} stem={!row.branch} check={name => checkName?.(node, name)} onCommit={name => onRename?.(node, name)}
-              onClose={byKey => { setRenaming(null); if (byKey) box.current?.focus({ preventScroll: true }); }} />
+            {renaming === row.id ? <InlineField value={node.label} label={labels.rename} stem={!row.branch && !node.draft} fresh={node.draft} check={name => checkName?.(node, name)} onCommit={name => onRename?.(node, name)}
+              onClose={(byKey, saved) => { setRenaming(null); if (!saved) onRenameCancel?.(node); if (byKey) box.current?.focus({ preventScroll: true }); }} />
               : <span className="du-navigation-row-words" title={node.label}><span className="du-navigation-row-name"><Highlight ranges={ranges}>{node.label}</Highlight></span>{node.description && <span className="du-navigation-row-beside">{node.description}</span>}</span>}
-            {node.meta != null && renaming !== row.id && <span className="du-navigation-row-meta">{node.meta}</span>}
+            {over?.id === row.id && over.refusal ? <span className="du-navigation-row-refusal">{over.refusal}</span> : node.meta != null && renaming !== row.id && <span className="du-navigation-row-meta">{node.meta}</span>}
             {(actions || menu) && renaming !== row.id && !node.disabled && <span className="du-navigation-row-acts" onClick={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()} onPointerDown={event => event.stopPropagation()}>{actions?.(node)}
               {menu && <IconButton size="xs" tabIndex={-1} icon="more" label={`${labels.moreActions}：${node.label}`} hint={labels.moreActions} onClick={event => ask(row, { at: event.currentTarget, keyed: event.detail === 0 })} />}</span>}
           </div>;
@@ -293,7 +340,7 @@ export function Tree<T = unknown>({
     </div>
     {menu && <MenuAt at={asked?.at ?? null} keyed={asked?.keyed} label={asked?.node.label} size={own} from={() => box.current} onClose={() => setAsked(null)}
       entries={asked ? withRename(menu(asked.node, selected.includes(asked.node.id) ? selected : [asked.node.id])) : undefined} />}
-    {carried && <Ghost at={carried} from={() => box.current} count={carried.ids.length}>{rowOf.get(carried.ids[0]!)?.node.label ?? labels.dragging(carried.ids.length)}</Ghost>}
+    {carried && <Ghost at={carried} from={() => box.current} count={carried.ids.length} refusal={carried.refusal}>{rowOf.get(carried.ids[0]!)?.node.label ?? labels.dragging(carried.ids.length)}</Ghost>}
     {onMove && <Announce>{said}</Announce>}
   </div>;
 

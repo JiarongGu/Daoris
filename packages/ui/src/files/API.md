@@ -102,7 +102,7 @@ const { FileView } = Files;
 ## 导航
 
 - `PathBar`：窄时收起中间几级，首尾一直看得见。给了 `onSubmitPath` 就能按 Ctrl L 或 F4 直接键入，它返回一句话表示去不了。`suggest` 可以是异步的，晚到的旧回答会丢掉。`onCopyPath` 由应用写剪贴板，返回 `false` 表示没成。每一级都能接拖放。
-- `FolderTree`：`children` 没给而 `hasChildren` 为真时，展开会发 `onLoad`。用 `loadingIds` 和 `errors` 说明进度。`creatingIn` 指明在哪一层新建；最上一层是 `null`，没有在建是 `undefined`。
+- `FolderTree`：就是导航的 `Tree`，加上文件夹的图标、名字规矩和拖放。`children` 没给而 `hasChildren` 为真时，展开会问 `loadChildren`；它抛错，那一行就说明原因并给重试。`creatingIn` 指明在哪一层新建；最上一层是 `null`，没有在建是 `undefined`。
 - `FileToolbar`：每一块只在给了对应事件时出现。用输入法组字时先不送出，组好了再搜。
 
 ## 选择器

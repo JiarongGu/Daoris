@@ -17,6 +17,8 @@ export interface TreeNode<T = unknown> {
   disabled?: boolean;
   /** Its name may not be changed, or it may not be moved. */
   fixed?: boolean;
+  /** Not there yet: its first name is being written, and may be kept as it stands. */
+  draft?: boolean;
   data?: T;
 }
 

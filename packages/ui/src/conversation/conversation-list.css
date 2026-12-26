@@ -89,10 +89,8 @@ h3.du-conversation-list-heading[data-sign]:hover .du-conversation-row-mark > svg
 .du-conversation-row-line:hover, .du-conversation-row-line:has(> .du-conversation-list-acts [aria-expanded="true"]) { background: var(--du-hover); }
 .du-conversation-row[data-current] > .du-conversation-row-line { background: color-mix(in srgb, var(--du-ink) 7%, transparent); }
 .du-conversation-row[data-picked] > .du-conversation-row-line { background: var(--du-accent-soft); }
-.du-conversation-row[data-picked] .du-conversation-option-mark { box-shadow: none; background: var(--du-accent); color: var(--du-on-accent); }
 .du-conversation-row-open:focus-visible { outline-offset: -2px; }
 .du-conversation-row-mark { flex: none; display: grid; place-items: center; width: 14px; margin-inline: calc(var(--du-space-half) * -1); }
-.du-conversation-row-mark > .du-conversation-option-mark { margin: 0; }
 .du-conversation-row-words { flex: 1; display: grid; min-width: 0; }
 .du-conversation-row-title { font-size: var(--du-text-md); }
 .du-conversation-row-title, .du-conversation-row-words > small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
