@@ -3,9 +3,10 @@
 // programs to this Node, git and Windows's own, so a test never reaches the agents installed here, signed in as the person.
 import childProcess, { ChildProcess } from 'node:child_process'
 import { subscribe } from 'node:diagnostics_channel'
-import { appendFileSync } from 'node:fs'
+import fs, { appendFileSync } from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
 import { Socket } from 'node:net'
+import { dirname, resolve, sep } from 'node:path'
 import { isMainThread } from 'node:worker_threads'
 
 // Asked before anything is written down: Node counts the question as a try.
@@ -40,6 +41,9 @@ function admit(file, args) {
 const start = ChildProcess.prototype.spawn
 ChildProcess.prototype.spawn = function (options) {
   admit(options.file, options.args)
+  // A sign-in gets a console window of its own. Not in a test, while a person works at this computer.
+  const at = options.args?.indexOf('start') ?? -1
+  if (at > 0 && options.args[at + 2] === '/wait') options.args.splice(at + 2, 0, '/b')
   return start.call(this, options)
 }
 for (const name of ['spawnSync', 'execFileSync', 'execSync']) {
@@ -49,4 +53,20 @@ for (const name of ['spawnSync', 'execFileSync', 'execSync']) {
     return original(file, ...rest)
   }
 }
+
+// The accounts of one maker share their conversations through links between folders, and Node, kept as it is here, makes
+// none at all. Windows makes them, within the test's folder.
+const within = (path) => resolve(path).toLowerCase().startsWith(dirname(process.env.WATCH).toLowerCase() + sep)
+function link(original, target, path, type) {
+  if (type !== 'junction' || !within(target) || !within(path)) return original(target, path, type)
+  childProcess.execFileSync('cmd', ['/d', '/c', 'mklink', '/J', path, target], { stdio: 'ignore', windowsHide: true })
+}
+const { symlinkSync } = fs
+const { symlink } = fs.promises
+fs.symlinkSync = (...about) => link(symlinkSync, ...about)
+fs.promises.symlink = async (...about) => link(symlink, ...about)
+// It has no fsync either, and Orca wants one before it takes a copied conversation for written.
+const file = await fs.promises.open(process.env.WATCH, 'a')
+Object.getPrototypeOf(file).sync = async () => {}
+await file.close()
 syncBuiltinESMExports()

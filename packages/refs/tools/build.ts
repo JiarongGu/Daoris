@@ -23,6 +23,11 @@ const NATIVE = new Set(['node-pty', '@parcel/watcher', '@vscode/windows-process-
 /** Packages that only send data out. The build has none of them; loading one says so. */
 const LEFT_OUT = new Set(['posthog-node'])
 
+/** Orca's code for Codex, all of which looks for the person's own Codex in their home folder. */
+const CODEX_CODE = /[\\/]orca[\\/]src[\\/]main[\\/](codex|codex-accounts|rate-limits[\\/]providers[\\/]codex)[\\/]/
+/** What stands in for `node:os` there, so that the host can name another folder. */
+const CODEX_HOME = join(import.meta.dirname, '..', 'src', 'codex-home.ts')
+
 /** A package may resolve its own name, so its members resolve from their own folder, by their own exports. */
 const RESOLVED = Symbol('resolved')
 
@@ -32,6 +37,7 @@ function refs(missing: Set<string>): Plugin {
   return {
     name: 'refs',
     setup(bundle) {
+      bundle.onResolve({ filter: /^(node:)?os$/ }, ({ importer }) => (CODEX_CODE.test(importer) ? { path: CODEX_HOME } : undefined))
       // Aliases a repository declares for itself (Orca's `#shared/*`, their tsconfig paths) esbuild already reads.
       bundle.onResolve({ filter: /^[@a-z]/i }, async (args) => {
         const { path, kind, importer } = args

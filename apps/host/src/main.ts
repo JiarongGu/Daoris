@@ -2,7 +2,7 @@
 // with the names Orca gives the same actions.
 import { DATA, STATE } from './environment.ts'
 import { JsonRpcLineTransport } from '@daoris/refs/deepseek-harness'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Conversations } from './conversations.ts'
 import type { openRooms as OpenRooms } from './rooms.ts'
@@ -13,7 +13,7 @@ const IN_USE = 3
 async function main(): Promise<void> {
   // Loaded only now, after ./environment.ts has said where things are kept.
   const { FolderInUse, holdFolder } = await import('./folder.ts')
-  const { openConversations } = await import('./conversations.ts')
+  const { agentNamed, openConversations } = await import('./conversations.ts')
   const { openRooms } = await import('./rooms.ts')
 
   let conversations: Conversations | undefined
@@ -41,12 +41,19 @@ async function main(): Promise<void> {
   }
 
   const settings = join(DATA, 'host.json')
-  const { commands = {} } = existsSync(settings) ? JSON.parse(readFileSync(settings, 'utf8')) : {}
-  conversations = await openConversations({ data: DATA, state: STATE, commands })
-  const { subscribe, create, send, cancel, respond, history, list } = conversations
+  const { commands = {}, computerSignIn = [], ...unknown } = existsSync(settings) ? JSON.parse(readFileSync(settings, 'utf8')) : {}
+  // Left out in silence, it would look as if it had been done.
+  if (Object.keys(unknown).length) throw new Error(`host.json says ${Object.keys(unknown).join(', ')}, which the host does not know`)
+  let computer: string[] = computerSignIn
+  conversations = await openConversations({ data: DATA, state: STATE, commands, computer }).catch((error) => {
+    throw new Error(`with what host.json says, the host cannot start: ${error.message}`, { cause: error })
+  })
+  const { subscribe, create, send, cancel, respond, history, list, accounts } = conversations
   const window = new JsonRpcLineTransport(process.stdin, process.stdout)
   rooms = openRooms({ data: DATA, conversations, notify: (method, params) => window.notify(method, params) })
   const following = new Map<string, () => void>()
+  let accountsFollowed = () => {}
+  conversations.onStatus((status) => window.notify('agentSession.status', status))
 
   const actions: Record<string, (params: any) => unknown> = {
     ...rooms.actions,
@@ -67,12 +74,36 @@ async function main(): Promise<void> {
       following.get(sessionId)?.()
       following.delete(sessionId)
       return {}
-    }
+    },
+    'agentSession.keepWaiting': conversations.keepWaiting,
+    'accounts.list': accounts.list,
+    'accounts.refresh': accounts.refresh,
+    'accounts.add': accounts.add,
+    'accounts.signIn': accounts.signIn,
+    'accounts.cancelSignIn': accounts.cancelSignIn,
+    'accounts.rename': accounts.rename,
+    'accounts.order': accounts.order,
+    'accounts.select': accounts.select,
+    'accounts.remove': accounts.remove,
+    // Which folders the conversations are in follows from this, so it holds from the next start.
+    'accounts.useComputer'({ agent, use }) {
+      agentNamed(agent)
+      const others = computer.filter((one) => one !== agent)
+      computer = use ? [...others, agent] : others
+      writeFileSync(settings, `${JSON.stringify({ commands, computerSignIn: computer }, null, 2)}\n`)
+      return { restart: true }
+    },
+    'accounts.subscribe'() {
+      accountsFollowed()
+      accountsFollowed = accounts.subscribe((makers) => window.notify('accounts.event', { makers }))
+      return accounts.list()
+    },
+    'accounts.unsubscribe': () => accountsFollowed()
   }
   window.onRequest(async (method, params) => {
     const action = actions[method]
     if (!action) throw new Error(`no such method: ${method}`)
-    return action(params)
+    return (await action(params)) ?? {}
   })
 
   // The window going away closes this too: no second background is left behind.

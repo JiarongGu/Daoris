@@ -13,6 +13,7 @@ import {
   structuredAgentSessionSendBody,
   type Answer,
   type ConversationEvent,
+  type ConversationStatus,
   type Envelope,
   type PermissionMode
 } from '@daoris/refs/orca'
@@ -20,6 +21,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { keepsAccounts, openAccounts } from './accounts.ts'
 import { followQuestions, type Asking } from './questions.ts'
 
 const LOCAL = 'local'
@@ -30,21 +32,18 @@ export type OpenOptions = {
   state: string
   /** The program of an agent that is not simply on PATH. */
   commands: Readonly<Record<string, string>>
+  /** The agents whose own sign-in on this computer may be used. */
+  computer: readonly string[]
 }
 
-/** One program under two names, whose account is not a folder that one variable names. */
-const isOpenCode = (agent: string) => agent === 'opencode' || agent === 'opencode2'
-/** Where an agent signs in unless told otherwise: under the host's own data, never in the person's own folders. */
-const accountFolder = (data: string, agent: string) => join(data, 'accounts', isOpenCode(agent) ? 'opencode' : agent)
-/** The variables Orca sets for an OpenCode account it keeps itself. */
-const openCodeAccount = (folder: string) => ({
-  XDG_DATA_HOME: join(folder, 'data'),
-  XDG_STATE_HOME: join(folder, 'state'),
-  OPENCODE_DB: 'opencode.db',
-  OPENCODE_AUTH_CONTENT: ''
-})
+export function agentNamed(agent: string) {
+  const metadata = structuredAgentRuntimeMetadata(agent)
+  if (!metadata) throw new Error(`no agent is called ${agent}`)
+  return metadata
+}
 
-export async function openConversations({ data, state, commands }: OpenOptions) {
+export async function openConversations({ data, state, commands, computer }: OpenOptions) {
+  for (const agent of [...Object.keys(commands), ...computer]) agentNamed(agent)
   const { environment, runQuitHandlers } = createNodeServiceEnvironment({
     getPath: (name) => (name === 'userData' ? state : join(state, name)),
     getAppPath: () => fileURLToPath(new URL('.', import.meta.url)),
@@ -53,6 +52,7 @@ export async function openConversations({ data, state, commands }: OpenOptions) 
     isPackaged: () => false
   })
   setAppEnvironment(environment)
+  const accounts = await openAccounts({ data, state, commands, computer })
   const programs = { agentCmdOverrides: commands }
   const host = await ensureStructuredAgentSessionHost({
     stateDirectory: state,
@@ -65,10 +65,14 @@ export async function openConversations({ data, state, commands }: OpenOptions) 
     resolveLaunchArgs: () => [],
     resolveClaudeAuthPolicy: () => ({ account: 'system' }),
     resolveEnvironment: async () => process.env,
-    resolveAgentLaunchEnv: (agent) => (isOpenCode(agent) ? openCodeAccount(accountFolder(data, agent)) : {}),
+    resolveAgentLaunchEnv: accounts.environmentOf,
     resolveAgentCommandSettings: () => programs,
     resolveCodexCommand: (options) => resolveStructuredAgentCommandAsync('codex', programs, options),
-    resolveClaudeCommand: (options) => resolveStructuredAgentCommandAsync('claude', programs, options)
+    resolveClaudeCommand: (options) => resolveStructuredAgentCommandAsync('claude', programs, options),
+    bindClaudeRateLimits: accounts.bindLimits,
+    launchAccountHome: (record, purpose) => accounts.homes.resolveForRecord(record, purpose),
+    prepareLaunchAccountHome: (...about) => accounts.homes.prepareForRecord(...about),
+    usageLimitAutoContinue: accounts.waiting
   })
 
   const envelope = (sessionId: string, method: string, fields: Record<string, unknown>): Envelope => ({
@@ -80,23 +84,19 @@ export async function openConversations({ data, state, commands }: OpenOptions) 
 
   return {
     async create(input: { agent: string; workspace: string; permission?: PermissionMode; account?: string }) {
-      const { agent, workspace, permission = 'ask', account = accountFolder(data, input.agent) } = input
-      const metadata = structuredAgentRuntimeMetadata(agent)
-      if (!metadata) throw new Error(`no agent is called ${agent}`)
+      const { agent, workspace, permission = 'ask', account } = input
+      const variable = agentNamed(agent).definition.accountHomeVariable
       // Orca would open it all the same, and ask, or never ask, without a word about what was given.
       const modes = agentChatPermissionModes(agent)?.modes
       if (!modes && permission !== 'full-access') throw new Error(`${agent} never asks before it acts, so it can only be opened with full access`)
       if (modes && !modes.includes(permission)) throw new Error(`${agent} has no permission "${permission}", only ${modes.join(', ')}`)
-      const variable = metadata.definition.accountHomeVariable
-      if (!variable && input.account !== undefined) throw new Error(`${agent} has one account here, and it cannot be given another`)
-      if (!isAbsolute(account)) throw new Error('an account is a folder, by its absolute path')
-      mkdirSync(account, { recursive: true })
-      const accountHome = variable
-        ? { variable, path: account }
-        : await metadata.resolveAccountHome(
-            { launchEnv: process.env, location: null, purpose: 'read', workspacePath: null },
-            { stateDirectory: state, launchArgs: () => [] }
-          )
+      if (account !== undefined) {
+        if (keepsAccounts(agent)) throw new Error(`which account ${agent} uses is chosen for all its conversations, with accounts.select`)
+        if (!variable) throw new Error(`${agent} has one account here, and it cannot be given another`)
+        if (!isAbsolute(account)) throw new Error('an account is a folder, by its absolute path')
+        mkdirSync(account, { recursive: true })
+      }
+      const accountHome = variable && account ? { variable, path: account } : await accounts.homes.resolve(agent, 'launch', { launchDirectory: workspace })
       const sessionId = randomUUID()
       const options = { [AGENT_CHAT_PERMISSION_MODE_OPTION_ID]: permission }
       return value(
@@ -145,8 +145,22 @@ export async function openConversations({ data, state, commands }: OpenOptions) 
       const follow = followQuestions()
       return host.subscribe({ id: `daoris:${sessionId}:${randomUUID()}`, sessionId, emit: (event) => emit(event, follow(event)) })
     },
+    accounts,
+    /** What every conversation is doing, and what one that a limit stopped waits for. */
+    onStatus: (emit: (status: ConversationStatus & { accountId: string | null }) => void) =>
+      host.subscribeStatus({
+        id: 'daoris',
+        emit(event) {
+          for (const session of event.type === 'snapshot' ? event.sessions : event.type === 'status' ? [event.session] : []) {
+            emit({ ...session, accountId: host.deps.store.getConversation(session.sessionId)?.launchedAccount?.accountId ?? null })
+          }
+        }
+      }),
+    /** A person's choice not to go on by itself, and to after all. */
+    keepWaiting: ({ on, ...cut }: { on: boolean; sessionId: string; turnItemId: string; resetsAt: number }) => host.usageLimitContinue[on ? 'resume' : 'cancel'](cut),
     async close() {
       await stopStructuredAgentSessionRuntime({ trigger: 'quit' })
+      await accounts.close()
       runQuitHandlers()
     }
   }

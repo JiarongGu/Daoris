@@ -22,7 +22,7 @@ describe('a conversation answers as it writes, asks, stops, and goes on after a 
     await first.call('agentSession.send', { sessionId, text: 'hello' })
 
     const { account } = await told('first', 'the agent to be told something', ({ heard }) => heard.length)
-    assert.ok(account.startsWith(at('data', 'accounts', agent)), `${account} is not the host's own`)
+    assert.ok(account.startsWith(at('data', 'accounts')), `${account} is not the host's own`)
 
     // The first words are shown while the agent is still waiting to write the rest.
     await until('the first words', () => first.streamed.length > 0)

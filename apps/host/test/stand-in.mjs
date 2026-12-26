@@ -4,12 +4,20 @@
 // can say in JSON what to ask: { command }, { title, command } for a maker whose question shows a title, with { also }
 // for a command it has running beside, or { reads: path }.
 // With STAND_IN_QUESTIONS, a list of { question, options }, it asks those instead. With STAND_IN_STAYS it starts
-// a program of its own and leaves neither when its input closes nor of itself. What it was told goes to STAND_IN_REPORT.
+// a program of its own and leaves neither when its input closes nor of itself. What it was told goes to STAND_IN_REPORT,
+// a line for every time it is told something.
+//
+// Two messages it works on, and is done with. { writes: { file: text } } writes those. { job } begins the job in job.txt
+// and finishes it there. STAND_IN_LIMITS is a file that says until when which account is used up, { email: milliseconds }.
+// One that is stops between the two, and any other message finishes what was begun. Asked to sign in, it does so at once,
+// as whoever the file STAND_IN_PERSON names.
+//
 // With STAND_IN_SCRIPT, a module, it works through that instead and ends its turn: see ./notice.mjs. While the file
 // STAND_IN_BROKEN names is there, it does not start.
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -27,19 +35,57 @@ if (agent === 'opencode' && args[0] === 'models') {
   process.exit(0)
 }
 
-/** What a message says to ask about. */
+/** What a message says to do. Orca may put what was said before in front of it. */
 function order(heard) {
   const text = typeof heard === 'string' ? heard : heard.map((part) => part.text ?? '').join('')
-  return { command: 'pwd', ...(text.startsWith('{') ? JSON.parse(text) : {}) }
+  const last = text.slice(text.lastIndexOf('\n{') + 1)
+  return { command: 'pwd', ...(last.startsWith('{') ? JSON.parse(last) : {}) }
 }
 /** The folder it was given for its account. */
 const account = process.env[{ grok: 'GROK_HOME', opencode: 'XDG_DATA_HOME', codex: 'CODEX_HOME', claude: 'CLAUDE_CONFIG_DIR' }[agent]]
+
+/** The files each maker keeps its sign-in in, as far as Orca reads them. What is in them signs nobody in. */
+const SIGN_IN = {
+  claude: {
+    // Without a folder Claude keeps this one beside its own, in the person's home.
+    file: join(account ?? homedir(), '.claude.json'),
+    write(email) {
+      const kept = existsSync(this.file) ? JSON.parse(readFileSync(this.file, 'utf8')) : {}
+      writeFileSync(this.file, JSON.stringify({ ...kept, oauthAccount: { emailAddress: email, organizationUuid: `org-${email}` } }))
+      const oauth = { accessToken: `access-${email}`, refreshToken: `refresh-${email}`, expiresAt: Date.now() + 86_400_000, subscriptionType: 'pro' }
+      writeFileSync(join(account ?? join(homedir(), '.claude'), '.credentials.json'), JSON.stringify({ claudeAiOauth: oauth }))
+    },
+    email() {
+      return JSON.parse(readFileSync(this.file, 'utf8')).oauthAccount?.emailAddress
+    }
+  },
+  codex: {
+    file: join(account ?? '', 'auth.json'),
+    write(email) {
+      const claims = { email, exp: Math.floor(Date.now() / 1000) + 86_400, 'https://api.openai.com/auth': { chatgpt_user_id: `user-${email}`, chatgpt_account_id: `account-${email}`, chatgpt_plan_type: 'plus' } }
+      const token = ['{}', JSON.stringify(claims), 'none'].map((part) => Buffer.from(part).toString('base64url')).join('.')
+      const tokens = { id_token: token, access_token: token, refresh_token: `refresh-${email}`, account_id: `account-${email}` }
+      writeFileSync(this.file, JSON.stringify({ auth_mode: 'chatgpt', tokens, last_refresh: new Date().toISOString() }))
+    },
+    email() {
+      return JSON.parse(Buffer.from(JSON.parse(readFileSync(this.file, 'utf8')).tokens.id_token.split('.')[1], 'base64url')).email
+    }
+  }
+}[agent]
+if (SIGN_IN && args.includes('login')) {
+  SIGN_IN.write(readFileSync(process.env.STAND_IN_PERSON, 'utf8').trim())
+  process.exit(0)
+}
+const email = SIGN_IN && existsSync(SIGN_IN.file) ? SIGN_IN.email() : undefined
+const usedUpUntil = () => (process.env.STAND_IN_LIMITS && JSON.parse(readFileSync(process.env.STAND_IN_LIMITS, 'utf8'))[email]) || 0
+
 const questions = JSON.parse(process.env.STAND_IN_QUESTIONS ?? 'null')
-const report = { pid: process.pid, account, resumed: false, heard: [], answer: null, stopped: false }
+const keys = Object.keys(process.env).filter((name) => /API_KEY|AUTH_TOKEN/.test(name))
+const report = { pid: process.pid, account, email, keys, knows: [], resumed: false, heard: [], answer: null, stopped: false }
 function told(what) {
   Object.assign(report, what)
   // Orca also starts an agent to list its models or commands; that one is in no conversation.
-  if (process.env.STAND_IN_REPORT && process.env.ORCA_AGENT_SESSION_ID) writeFileSync(process.env.STAND_IN_REPORT, JSON.stringify(report))
+  if (process.env.STAND_IN_REPORT && process.env.ORCA_AGENT_SESSION_ID) appendFileSync(process.env.STAND_IN_REPORT, `${JSON.stringify(report)}\n`)
 }
 
 const send = (frame) => process.stdout.write(`${JSON.stringify(frame)}\n`)
@@ -75,11 +121,22 @@ async function turn(heard, say) {
     const tool = (name, input, server = 'daoris') => say.use({ server, name, input }, () => (server === 'daoris' ? callTool(name, input) : 'looked up'))
     const words = { agent, heard: text, tools: Object.keys(servers), write: say.write, mayRun: async (what) => (await say.ask({ command: what })) === 'allow', tool }
     const how = await Promise.race([stopped, script(words).then((said) => (said?.failed ? said : true))])
-    return how.failed ? say.fail(how.failed) : say.end(how)
+    return how.failed ? say.fail(how.failed) : say.end(how ? 'completed' : undefined)
   }
   // As an agent leaves a server running.
   const own = process.env.STAND_IN_STAYS && spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: true, stdio: 'ignore' })
   told({ heard: [...report.heard, heard], ...(own ? { started: own.pid } : {}) })
+  const { writes, job } = order(heard)
+  if (writes || job || process.env.STAND_IN_LIMITS) {
+    for (const [file, text] of Object.entries(writes ?? {})) writeFileSync(file, text)
+    if (job) appendFileSync('job.txt', `began ${job}\n`)
+    say.piece('Working on it.')
+    say.whole?.('Working on it.')
+    if (usedUpUntil() > Date.now()) return say.usedUp(usedUpUntil())
+    const begun = !writes && readFileSync('job.txt', 'utf8').trim().split('\n').at(-1).replace('began ', '')
+    if (begun) appendFileSync('job.txt', `finished ${begun}\n`)
+    return say.end('completed')
+  }
   const stopped = new Promise((resolve) => (stop = resolve))
   say.piece('First words')
   while (process.env.STAND_IN_GO && !existsSync(process.env.STAND_IN_GO)) await delay(10)
@@ -148,7 +205,7 @@ const acp = {
           return (await ask(toolCallId, request)).answers
         },
         fail: (message) => send({ jsonrpc: '2.0', id, error: { code: -32000, message } }),
-        end: (finished) => reply({ stopReason: finished ? 'end_turn' : 'cancelled' })
+        end: (how) => reply({ stopReason: how ? 'end_turn' : 'cancelled' })
       })
     }
     if (id !== undefined) send({ jsonrpc: '2.0', id, error: { code: -32601, message: 'Method not found' } })
@@ -156,6 +213,9 @@ const acp = {
 }
 
 let threadId
+/** The turns of the conversation, for Codex keeps them itself and is asked to go back. */
+let turns = []
+const window = (resetsAt) => ({ usedPercent: resetsAt ? 100 : 20, windowDurationMins: 300, resetsAt: Math.ceil((resetsAt || Date.now() + 3_600_000) / 1000) })
 const codex = {
   handle({ id, method, params, result }) {
     if (method === undefined) return waiting.get(id)?.(result)
@@ -168,7 +228,9 @@ const codex = {
       'account/read': { account: null, requiresOpenaiAuth: false },
       'skills/list': { data: [] },
       'thread/backgroundTerminals/list': { data: [], nextCursor: null },
-      'thread/turns/list': { data: [], nextCursor: null },
+      'thread/turns/list': { data: turns.toReversed().map(({ id }) => ({ id })), nextCursor: null },
+      'thread/read': { thread: { id: threadId, status: { type: 'idle' }, historyMode: 'paginated' } },
+      'account/rateLimits/read': { rateLimits: { limitId: 'codex', planType: 'plus', primary: window(usedUpUntil()), secondary: null } },
       initialize: {},
       'skills/extraRoots/set': {}
     }
@@ -181,8 +243,14 @@ const codex = {
       return reply({ thread: { id: threadId }, model: 'stand-in' })
     }
     if (method === 'turn/interrupt') return reply({}), stop()
+    if (method === 'thread/revert') {
+      turns = turns.slice(0, turns.findIndex(({ id }) => id === params.beforeTurnId))
+      return reply({ thread: { id: threadId } })
+    }
     if (method === 'turn/start') {
       const turnId = randomUUID()
+      report.knows = turns.map(({ input }) => input)
+      turns.push({ id: turnId, input: params.input })
       const itemId = `reply-${turnId}`
       reply({ turn: { id: turnId, status: 'inProgress' } })
       notify('thread/status/changed', { status: { type: 'active' } })
@@ -230,9 +298,15 @@ const codex = {
           notify('thread/status/changed', { status: { type: 'idle' } })
           notify('turn/completed', { turn: { id: turnId, status: 'failed', error } })
         },
-        end(finished) {
+        usedUp(until) {
+          const error = { message: "You've hit your usage limit.", codexErrorInfo: 'usageLimitExceeded' }
+          notify('account/rateLimits/updated', { rateLimits: { limitId: 'codex', primary: window(until), secondary: null } })
+          notify('error', { turnId, error, willRetry: false })
+          this.end('failed', error)
+        },
+        end(status = 'interrupted', error) {
           notify('thread/status/changed', { status: { type: 'idle' } })
-          notify('turn/completed', { turn: { id: turnId, status: finished ? 'completed' : 'interrupted' } })
+          notify('turn/completed', { turn: { id: turnId, status, error } })
         }
       })
     }
@@ -255,11 +329,19 @@ function claudeStandIn() {
   const message = (content) => ({ id: `msg_${randomUUID()}`, type: 'message', role: 'assistant', model, content, stop_reason: null, usage })
   const say = (frame) => send({ session_id: session, uuid: randomUUID(), parent_tool_use_id: null, ...frame })
   // Claude keeps a transcript in the account's folder, and Orca looks for it before it resumes.
+  const folder = join(account ?? join(homedir(), '.claude'), 'projects', process.cwd().replace(/[^a-zA-Z0-9]/g, '-'))
+  const transcript = join(folder, `${session}.jsonl`)
+  const rows = existsSync(transcript) ? readFileSync(transcript, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []
+  // A copied one has a title in it too.
+  const remembered = rows.filter(({ message }) => message)
   const remember = (frame) => {
-    const folder = join(process.env.CLAUDE_CONFIG_DIR, 'projects', process.cwd().replace(/[^a-zA-Z0-9]/g, '-'))
     mkdirSync(folder, { recursive: true })
-    appendFileSync(join(folder, `${session}.jsonl`), `${JSON.stringify({ uuid: randomUUID(), ...frame, sessionId: session })}\n`)
+    const row = { uuid: randomUUID(), ...frame, parentUuid: remembered.at(-1)?.uuid ?? null, sessionId: session, cwd: process.cwd(), timestamp: new Date().toISOString() }
+    remembered.push(row)
+    appendFileSync(transcript, `${JSON.stringify(row)}\n`)
   }
+  // What it knows of the conversation when it is started: the texts of its transcript.
+  report.knows = remembered.map(({ message }) => (typeof message.content === 'string' ? message.content : message.content.map(({ text }) => text).join('')))
   const mayUse = (name, input) => {
     const id = `toolu_${randomUUID()}`
     say({ type: 'assistant', message: message([{ type: 'tool_use', id, name, input }]) })
@@ -288,12 +370,13 @@ function claudeStandIn() {
         piece: (text) => event({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } }),
         whole(text) {
           event({ type: 'content_block_stop', index: 0 })
-          const whole = { type: 'assistant', message: { ...reply, content: [{ type: 'text', text }] } }
+          const whole = { uuid: randomUUID(), type: 'assistant', message: { ...reply, content: [{ type: 'text', text }] } }
           say(whole)
-          remember(whole)
+          // By this number Orca knows it for the answer it was shown while it was written.
+          remember({ ...whole, apiBlockIndex: 0 })
         },
         write(text) {
-          const whole = { type: 'assistant', message: message([{ type: 'text', text }]) }
+          const whole = { uuid: randomUUID(), type: 'assistant', message: message([{ type: 'text', text }]) }
           say(whole)
           remember(whole)
         },
@@ -307,8 +390,14 @@ function claudeStandIn() {
           say({ type: 'assistant', error: 'rate_limit', message: { ...message([{ type: 'text', text }]), model: '<synthetic>' } })
           say({ type: 'result', subtype: 'success', is_error: true, result: text, duration_ms: 1, duration_api_ms: 1, num_turns: 1, total_cost_usd: 0, usage, modelUsage: {}, permission_denials: [] })
         },
-        end: (finished) =>
-          say({ type: 'result', subtype: finished ? 'success' : 'error_during_execution', is_error: false, duration_ms: 1, duration_api_ms: 1, num_turns: 1, total_cost_usd: 0, usage, modelUsage: {}, permission_denials: [] })
+        usedUp(until) {
+          const text = "You've hit your session limit"
+          say({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', rateLimitType: 'five_hour', resetsAt: Math.ceil(until / 1000) } })
+          say({ type: 'assistant', error: 'rate_limit', message: message([{ type: 'text', text }]) })
+          this.end('success', { is_error: true, api_error_status: 429, result: text })
+        },
+        end: (how, more) =>
+          say({ type: 'result', subtype: how ? 'success' : 'error_during_execution', is_error: false, duration_ms: 1, duration_api_ms: 1, num_turns: 1, total_cost_usd: 0, usage, modelUsage: {}, permission_denials: [], ...more })
       })
     }
   }

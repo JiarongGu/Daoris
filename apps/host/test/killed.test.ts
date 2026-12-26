@@ -15,7 +15,7 @@ describe('a host killed while an agent waits for an answer', { concurrency: true
     await first.call('agentSession.subscribe', { sessionId })
     await first.call('agentSession.send', { sessionId, text: 'hello' })
     await until('its question', () => first.find('approval'))
-    const { pid, started } = lines(at('first.json'))[0]
+    const { pid, started } = lines(at('first.json')).at(-1)
     t.after(() => [pid, started].filter(alive).forEach((left) => process.kill(left)))
     assert.deepEqual([pid, started].map(alive), [true, true])
     await first.kill()

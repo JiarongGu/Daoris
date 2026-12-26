@@ -43,6 +43,34 @@ export { normalizeToolInput } from '../../../refs/orca/src/shared/native-chat/to
 export { agentChatPermissionModes } from '../../../refs/orca/src/shared/agent-launch/permissions/agent-chat-permission-support'
 /** The option that keeps a conversation's permission mode. */
 export { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../refs/orca/src/shared/agent-launch/permissions/agent-chat-permission-mode-option-id'
+/** Its settings, which hold the accounts, their order and who is used up until when. */
+export { createProfileStateStoreForStartup } from '../../../refs/orca/src/main/persistence/profile-state/startup/profile-state-startup-authority'
+/** Claude's and Codex's accounts: signing in, the folder of each, what is left of each. */
+export { createOrcadAccountServices } from '../../../refs/orca/src/main/orcad/account-launch/orcad-account-services'
+/** Those services behind one face. */
+export { RuntimeAccountController } from '../../../refs/orca/src/main/runtime/agent-session/environment/runtime-account-controller'
+/** The account folder a conversation is opened or taken up under. */
+export { StructuredAgentAccountHomes } from '../../../refs/orca/src/main/runtime/session-tabs/chat/structured-session-account-home'
+/** The account chosen for a maker's conversations. */
+export { hostSelectionId } from '../../../refs/orca/src/main/providers/accounts/host-account-mutation-queue'
+/** Moves on to the next account when one is used up. */
+export { createHostAutomaticSwitchAdapters } from '../../../refs/orca/src/main/runtime/agent-session/installation/automatic-switch-host-adapters'
+/** Notices that a used up account has room again. */
+export { createHostAccountRecovery } from '../../../refs/orca/src/main/runtime/agent-session/installation/account-recovery-turn-feed'
+/** What a conversation stopped by a limit waits for, and goes on by. */
+export { usageLimitAccountSources, usageLimitAutoContinueSwitchDeps } from '../../../refs/orca/src/main/runtime/agent-session/installation/usage-limit-account-usage'
+/** The limits read for one account, out of all that were read. */
+export { getObservedAccountUsage } from '../../../refs/orca/src/shared/agent-usage/rate-limits/account-usage-observations'
+/** The person's order of accounts. */
+export { isCompleteProviderAccountOrder, normalizeProviderAccountOrder } from '../../../refs/orca/src/shared/agent-accounts/provider-account-order'
+/** The variables that make Claude pay another way than by the account it is signed in to. */
+export { CLAUDE_NON_SUBSCRIPTION_ENV } from '../../../refs/orca/src/main/claude/structured/lifecycle/claude-structured-acquisition-message'
+/** Which shell Orca starts to learn what the person's profile sets. */
+export { configureWindowsShellPathHydration } from '../../../refs/orca/src/main/startup/shell-environment/hydrate-shell-path'
+/** Moves the conversations of one Claude folder into another, and links them back. */
+export { shareClaudeProfileHistory } from '../../../refs/orca/src/main/claude-accounts/profiles/setup/claude-profile-history'
+/** The same for Codex. */
+export { shareCodexAccountHistory } from '../../../refs/orca/src/main/codex/history/shared-store/codex-account-history-links'
 /** One host for a data folder. */
 export { acquireOrcadInstanceLock } from '../../../refs/orca/src/main/orcad/instance-lock/orcad-instance-lock'
 /** On Windows, nothing the host starts outlives it. */

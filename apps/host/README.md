@@ -1,6 +1,6 @@
 # 道衍后台
 
-道衍唯一的后台：一个普通的 Node 进程，没有窗口。agent、会话、许可这些都[引用](../../packages/refs/README.md) Orca 和 DeepSeek harness 的实现，在这个进程里运行；Orca 的 `orcad` 和 DeepSeek harness 的 Host 都不启动。[内核和角色系统](../../packages/character/README.md)也在这里运行，几家的 agent 在房间里一起干活。
+道衍唯一的后台：一个普通的 Node 进程，没有窗口。agent、会话、许可、账号这些都[引用](../../packages/refs/README.md) Orca 和 DeepSeek harness 的实现，在这个进程里运行；Orca 的 `orcad` 和 DeepSeek harness 的 Host 都不启动。[内核和角色系统](../../packages/character/README.md)也在这里运行，几家的 agent 在房间里一起干活。
 
 ```sh
 npm run build -w @daoris/host     # 打包到 apps/host/dist
@@ -14,16 +14,19 @@ node apps/host/dist/main.js --data <放数据的目录，写绝对路径>
 
 标准输入输出上走 JSON-RPC，一行一条。它准备好时发来 `ready`；输入一关，或者输出没有人收了，它就停下 agent，自己退出。
 
+名字和 Orca 的一样，`accounts.` 开头的和 `agentSession.keepWaiting` 是道衍的。没有东西可答的方法答 `{}`，做不到的答一个写明原因的错误。
+
+### 对话
+
 | 方法 | 参数 | 做什么 |
 | --- | --- | --- |
-| `agentSession.create` | `agent`、`workspace`，可省的 `permission`、`account` | 开一个会话 |
+| `agentSession.create` | `agent`、`workspace`，可省的 `permission`、`account` | 开一个会话，答 `sessionId` |
 | `agentSession.send` | `sessionId`、`text` | 发一句话 |
 | `agentSession.subscribe`、`unsubscribe` | `sessionId` | 开始或停止收 `agentSession.event`：回答、问话、一轮的开始和结束。`mayChange` 和 `commands` 说的是眼下所有没答的许可询问，见下面 |
 | `agentSession.respondToApproval`、`respondToQuestion` | `sessionId`、`itemId`、`expectedRevision` 和答复 | 答复它的许可询问，或者它提的选择题 |
 | `agentSession.cancel` | `sessionId` | 中途停下 |
 | `agentSession.history`、`list` | `sessionId`，可省的 `limit`；无 | 看以前的内容，不写 `limit` 时是最近 40 条；列出会话 |
-
-名字和 Orca 的一样。
+| `agentSession.keepWaiting` | `sessionId`、`turnItemId`、`resetsAt`、`on` | 用完了在等的会话，`on` 为 `false` 时到点也不自己接着做，为 `true` 时恢复。前三样从 `agentSession.status` 里来 |
 
 上一句没答完就又发的话先排着，照 Orca 的做法。它不在 `items` 里，在事件和 `history` 的 `queuedMessages` 里：每次都是整张单子，没变就不带。窗口要把排着的显示出来，因为 agent 被停下或者后台重开以后它还排着，人再说一句新的，新的会先送到，排着的随后才送。
 
@@ -68,6 +71,61 @@ node apps/host/dist/main.js --data <放数据的目录，写绝对路径>
 
 记的时候如果和现有的某条相近，工具会先列出来，由说话的 agent 说明是换掉还是并存。换掉的留作历史。没有接向量模型，所以只按字词找，标成“每次都要”的惯例不用找，每一轮都带上，一条不漏。这样的惯例伙伴和项目各最多 200 条、共 8000 字，再多就不收，由 agent 告诉人，合并几条或换掉旧的才能再记。
 
+`agentSession.status` 不用订阅，每个会话的状态一变就发来：`sessionId`、`agent`、`status`（在干活是 `working`，等人答复是 `attention`，闲着是 `idle`）、`accountId`（这一次用的哪个账号，本机的登录是 `null`），用完了在等时还有 `usageLimitContinue`。
+
+### 账号
+
+Claude 和 Codex 可以各有几个账号。`agent` 写 `claude` 或 `codex`，`accountId` 从 `accounts.list` 里来。
+
+| 方法 | 参数 | 做什么 |
+| --- | --- | --- |
+| `accounts.list` | 无 | 两家的账号，见下面 |
+| `accounts.subscribe`、`unsubscribe` | 无 | 开始或停止收 `accounts.event`，里面的 `makers` 和 `accounts.list` 答的一样。开始时先答一份现在的 |
+| `accounts.refresh` | 无 | 马上重读额度，答新的一份 |
+| `accounts.add` | `agent` | 登录一个新的，答 `accountId` |
+| `accounts.signIn` | `agent`、`accountId` | 重新登录这一个 |
+| `accounts.cancelSignIn` | `agent` | 不登了，正在等的那次 `add` 或 `signIn` 会答错误 |
+| `accounts.rename` | `agent`、`accountId`、`name` | 起名，`null` 去掉名字 |
+| `accounts.order` | `agent`、`accountIds` | 排先后，要写全 |
+| `accounts.select` | `agent`、`accountId` | 现在就用这一个，`null` 是本机的登录 |
+| `accounts.remove` | `agent`、`accountId` | 拿掉，连它的登录一起删。正用着它时改用排在最前的那个 |
+| `accounts.useComputer` | `agent`、`use` | 许不许用这台电脑上本来的登录，下次打开后台才生效 |
+
+`accounts.list` 按家答，每家的 `accounts` 照人排的先后。一个账号有 `email`、`name`、`workspace`、`needsSignIn`、`selected`、`limits`，用完了的还有 `usedUp.until`（什么时候恢复，说不准时是 `null`）。`limits` 是上一次读到的，没读过时没有：`session` 是 5 小时的，`weekly` 是一周的，各有 `usedPercent` 和 `resetsAt`；`status` 不是 `ok` 时 `error` 说为什么。`computer` 是本机的登录，没选用时是 `null`。
+
+时间都是 1970 年以来的毫秒数。
+
+## 账号和登录
+
+**登录在那一家自己的页面里完成。** `accounts.add` 在 Windows 上打开那一家的命令行窗口，它再打开浏览器，后台等到登完才答。用的是 PATH 上装好的 `claude` 或 `codex`，读 Codex 的额度也用它，`host.json` 里指定的程序管不到这两处。Codex 重新登录时换了一个人，这个账号就变成那个人的；Claude 会拒绝。
+
+**选用哪个账号，对这一家的所有会话都算数。** 一家的账号共用一份对话记录，所以换了账号，同一段对话接着聊。第一个账号加好就用它，后加的排着等。
+
+**本机本来的登录，不选就不碰。** 没选时，道衍不读 `~/.claude` 和 `~/.codex` 里的登录和设置，也不往里写，启动时不运行 PowerShell 的配置文件。`accounts.useComputer` 选了以后：
+
+- 重开后台，`accounts.select` 写 `null` 就用它。它用完了会换到排着的账号，但不会自己换回它，要人来选。想让这个人的这份订阅也参加轮换，就用 `accounts.add` 再登录一次。
+- 对话记录搬进本机那个目录，和人自己在命令行里聊的放在一起，好让两边都接得上。以后改回不用，也不会搬回来。
+- 别的账号也会用上本机那份设置和技能。
+
+**环境变量里的密钥不传给 agent。** `ANTHROPIC_API_KEY`、`OPENAI_API_KEY` 这类会盖过选好的账号，后台一启动就收走。选用了本机登录的那一家，用本机登录时才拿得到自己的。
+
+**别家只有一个账号**，登录信息放在数据目录的 `accounts/<名字>` 里。`agentSession.create` 的 `account` 可以另指一个目录，要写绝对路径。OpenCode 的两个名字共用 `accounts/opencode`，不能另指，它自己的设置文件仍然读本机的。`accounts.useComputer` 对它们也有用，选了就用本机的目录和密钥。
+
+## 额度和用完了怎么办
+
+额度照 Orca 的频率读：`accounts.subscribe` 之后，正在用的账号约 15 分钟一次，别的账号只在开始看的时候读一次。要新的就用 `accounts.refresh`，每个都重读。Claude 的问 `api.anthropic.com`，Codex 的问装好的 `codex` 和 `chatgpt.com`。带着账号时，后台自己只联这两处。
+
+一轮做到一半用完了，那一轮以失败结束，接着：
+
+1. 照人排的先后，从现在这个往后找，到底了绕回开头，换到第一个有余量的账号；读不到额度的放在最后试。在同一段对话里让 agent 从停下的地方接着做，原来的话不再说一遍。对话里留一条“Moved to …”，`agentSession.status` 的 `accountId` 变成新的。
+2. 都没有余量就等。`usageLimitContinue` 说在等什么：`resetsAt` 是这个账号恢复的时间，`continueAt` 是真正接着做的时间（和前者不同时才有），`switchResetAt` 是别的账号更早恢复的时间。`state` 是 `scheduled` 时到点自己接着做，`cancelled` 是人说了不要，`failed` 是试了几次都不成。
+3. 等的时候登录了新的账号，或者人用 `accounts.select` 换了一个，马上接着做。再选一次本来就在用的那个不算换。
+4. 等的时候后台被关掉或强行结束，再打开还在等。
+
+所以窗口看到一轮失败时，要先看 `agentSession.status`：还有 `usageLimitContinue`，或者又在 `working`，就不是真的失败。连着换或等了 5 次还没做完，就停下等人。那一家没说什么时候恢复的，要等有别的账号可换，或者人再说一句。
+
+这一套只有 Claude 和 Codex 有。
+
 ## 许可
 
 `permission` 是 `ask`（每次都问）、`accept-edits`、`auto` 或 `full-access`（完全放行），各家 agent 支持其中几种，给了它没有的就报错，并说出它有哪几种。不写就是 `ask`。Pi 和 Auggie 从来不问，所以只能写明 `full-access` 才开得了。
@@ -78,13 +136,15 @@ node apps/host/dist/main.js --data <放数据的目录，写绝对路径>
 
 ## 数据和进程
 
-所有东西都写在 `--data` 指的目录里，临时文件也是：内核的记录在 `daoris.db`，记忆在 `memory.db`，没有目录的项目在 `rooms/<编号>` 里干活。没有指定账号目录时，agent 在 `accounts/<名字>` 里登录，不碰本机已有的登录。`account` 可以另指一个，要写绝对路径。OpenCode 例外：它的两个名字共用 `accounts/opencode`，不能另指；它自己的设置文件仍然读本机的。`host.json` 里的 `commands` 可以指定某家 agent 用哪个程序启动。
+所有东西都写在 `--data` 指的目录里，临时文件也是，除非选用了本机的登录：内核的记录在 `daoris.db`，记忆在 `memory.db`，没有目录的项目在 `rooms/<编号>` 里干活。登录信息在 `accounts` 和 `state` 里，这个目录不要给别人。
+
+`host.json` 只认两样：`commands` 指定某家 agent 对话时用哪个程序启动，`computerSignIn` 列出选用本机登录的 agent。写了别的，或者 agent 的名字写错，后台说明原因，不启动。
 
 一个目录只许一个后台：第二个会说出谁在用，以退出码 3 结束。前一个被强行结束的，后来的可以直接接手。
 
-平时只有这一个进程。每个开着的会话多一个 agent 的进程；列模型、存回退点时会临时起几个很快结束的。没有守护进程。在 Windows 上，后台一结束，它启动的程序也跟着结束，被强行结束时也一样。
+平时只有这一个进程。每个开着的会话多一个 agent 的进程；列模型、读额度、存回退点时会临时起几个很快结束的。没有守护进程。在 Windows 上，后台一结束，它启动的程序也跟着结束，被强行结束时也一样。
 
-强行结束后再打开，会话都在。没答完的那一轮标成 `interrupted`，没答复的询问作废，并有一句话说明停在哪。Claude 和 Codex 已经写出来的都留着；Grok、OpenCode 这类走 ACP 的，正在写的那一段只留到上一次存盘的地方，可能丢掉大半。正常关掉时哪家都不丢。它不会自己重做，等人再说一句才接着往下。房间里的不用等：没做完的那一轮会用原来的会话接着做，强行结束前没答的问题还在 `person.waiting` 里。人刚答完、答复可能还没到 agent 手里就被强行结束的，会再问一次。
+强行结束后再打开，会话都在。没答完的那一轮标成 `interrupted`，没答复的询问作废，并有一句话说明停在哪。Claude 和 Codex 已经写出来的都留着；Grok、OpenCode 这类走 ACP 的，正在写的那一段只留到上一次存盘的地方，可能丢掉大半。正常关掉时哪家都不丢。它不会自己重做，等人再说一句才接着往下。用完了在等的不算，那些到点自己接着做。房间里的不用等：没做完的那一轮会用原来的会话接着做，强行结束前没答的问题还在 `person.waiting` 里。人刚答完、答复可能还没到 agent 手里就被强行结束的，会再问一次。
 
 ## 回退点
 
@@ -103,4 +163,4 @@ git for-each-ref --format='%(refname)' refs/orca/checkpoints | ForEach-Object { 
 
 ## 测试
 
-`test/stand-in.mjs` 代替四家 agent 的程序，说它们各自真实的协议。`test/notice.mjs` 是它在房间里照着做的剧本。测试时由 Node 自己禁止后台联网、禁止写测试目录以外的地方，房间的测试只放行本机回环，被禁止过一次测试就不通过；除了 `node`、`git` 和 Windows 自带的程序，什么都不许启动，所以不会碰到本机装着的、已经登录的 agent。
+`test/stand-in.mjs` 代替四家 agent 的程序，说它们各自真实的协议，也代替登录和额度，里面的登录信息都是假的。`test/notice.mjs` 是它在房间里照着做的剧本。测试时由 Node 自己禁止后台联网、禁止写测试目录以外的地方，主目录换成测试目录里的一个。对话和房间那两组只要被禁止过一次就不通过，房间的只放行本机回环；账号那一组只许想联那一家自己的服务器。除了 `node`、`git` 和 Windows 自带的程序，什么都不许启动，PATH 上也只有替身，所以不会碰到本机装着的、已经登录的 agent。登录本来会弹的窗口，测试时不弹。

@@ -1,7 +1,7 @@
 // Drives the built host as a window would: a separate process, JSON-RPC over its standard input and output.
 import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import type { TestContext } from 'node:test'
 import { pathToFileURL } from 'node:url'
@@ -19,7 +19,8 @@ export function place(name: string) {
   const dir = join(ROOT, '_fixtures', 'host-tests', name)
   rmSync(dir, { recursive: true, force: true })
   const at = (...path: string[]) => join(dir, ...path)
-  for (const folder of ['workspace', 'data']) mkdirSync(at(folder), { recursive: true })
+  // Without the last one PowerShell keeps its cache in whatever folder it is started in.
+  for (const folder of ['workspace', 'data', 'person/AppData/Local']) mkdirSync(at(folder), { recursive: true })
   // A repository of its own: Orca saves a point to go back to before each turn, in the repository it finds.
   const git = (...args: string[]) =>
     execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid', ...args], { cwd: at('workspace') })
@@ -28,8 +29,15 @@ export function place(name: string) {
   const standIn = join(import.meta.dirname, 'stand-in.mjs')
   const commands = Object.fromEntries(AGENTS.map((agent) => [agent, `"${process.execPath}" "${standIn}" ${agent}`]))
   writeFileSync(at('data', 'host.json'), JSON.stringify({ commands }))
+  // Signing in and reading limits use the program that is installed. PowerShell starts it, so ./watch.mjs would not see.
+  mkdirSync(at('programs'))
+  for (const agent of AGENTS) writeFileSync(at('programs', `${agent}.cmd`), `@${commands[agent]} %*\r\n`)
   return at
 }
+/** Git's own folder and Windows's: enough to work with, and no agent in them. */
+const GIT = join(execFileSync('git', ['--exec-path'], { encoding: 'utf8' }).trim(), '..', '..', 'bin')
+const WINDOWS = process.env.SystemRoot ?? 'C:\\Windows'
+const PROGRAMS = [GIT, join(WINDOWS, 'System32'), join(WINDOWS, 'System32', 'WindowsPowerShell', 'v1.0')]
 
 export async function until<T>(what: string, read: () => T | undefined | false | null, ms = 15_000): Promise<T> {
   for (const deadline = Date.now() + ms; ; await new Promise((next) => setTimeout(next, 20))) {
@@ -43,11 +51,17 @@ export async function until<T>(what: string, read: () => T | undefined | false |
  *  ./watch.mjs keeps to this machine. */
 export async function openHost(test: TestContext, at: (...path: string[]) => string, env: Record<string, string> = {}, ...more: string[]) {
   // No network, and no writing but in the test's folder. Its workers, and the programs it starts with Node, inherit this.
-  const kept = ['--permission', '--allow-fs-read=*', `--allow-fs-write=${at('*')}`]
+  const limits = ['--permission', '--allow-fs-read=*', `--allow-fs-write=${at('*')}`]
   const allowed = ['--allow-child-process', '--allow-worker', '--allow-addons']
   const watch = `--import=${pathToFileURL(join(import.meta.dirname, 'watch.mjs')).href}`
-  const child = spawn(process.execPath, [...kept, ...allowed, ...more, HOST, '--data', at('data')], {
-    env: { ...process.env, ...env, GIT_CEILING_DIRECTORIES: at(), NODE_OPTIONS: watch, WATCH: at('watch.jsonl') },
+  // Whoever runs the tests may have agents of their own on PATH, or be one, signed in.
+  const kept = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(PATH$|CLAUDE|ANTHROPIC|CODEX|OPENAI)/i.test(name)))
+  const child = spawn(process.execPath, [...limits, ...allowed, ...more, HOST, '--data', at('data')], {
+    // The person's home folder is one made up here, so that no test reads the real one.
+    env: {
+      ...kept, PATH: [at('programs'), ...PROGRAMS].join(delimiter), USERPROFILE: at('person'), HOME: at('person'), APPDATA: at('person'), LOCALAPPDATA: at('person'),
+      ...env, GIT_CEILING_DIRECTORIES: at(), NODE_OPTIONS: watch, WATCH: at('watch.jsonl')
+    },
     stdio: 'pipe',
     windowsHide: true
   })
@@ -60,13 +74,19 @@ export async function openHost(test: TestContext, at: (...path: string[]) => str
   const streamed: string[] = []
   const asking = new Map<string, { mayChange: string[]; commands: Record<string, string> }>()
   const notices: { method: string; params: any }[] = []
+  const statuses: any[] = []
+  const accounts: any[] = []
   let ready = false
   createInterface({ input: child.stdout }).on('line', (line) => {
     const frame = JSON.parse(line)
     if (frame.method === 'ready') ready = true
+    else if (frame.method === 'agentSession.status') statuses.push(frame.params)
+    else if (frame.method === 'accounts.event') accounts.push(frame.params.makers)
     else if (frame.method === 'agentSession.event') {
       const { sessionId, event, mayChange, commands } = frame.params
       asking.set(sessionId, { mayChange, commands })
+      if (event.page) for (const [itemId, item] of items) if (item.sessionId === sessionId) items.delete(itemId)
+      for (const gone of event.batch?.removedItemIds ?? []) items.delete(gone)
       for (const row of event.page?.items ?? event.batch?.items ?? []) {
         const item: Item = { ...row, sessionId }
         items.set(item.itemId, item)
@@ -99,6 +119,10 @@ export async function openHost(test: TestContext, at: (...path: string[]) => str
     asking,
     /** What it said of its own accord about rooms and the person, in order. */
     notices,
+    /** Every state a conversation was said to be in, in order. */
+    statuses,
+    /** Every state the accounts were said to be in, in order. */
+    accounts,
     log: () => log,
     find: (kind: string, which: (item: Item) => boolean = () => true) =>
       [...items.values()].findLast((item) => item.body.kind === kind && which(item)),

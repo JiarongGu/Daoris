@@ -12,6 +12,7 @@
 | `tools/refs.ts`、`tools/restore.ts` | 下面的几条命令，和按锁定的提交取回子模块 |
 | `tools/build.ts` | 打包：照引用文件去它们的源码里取，用它们自己的别名和 Orca 自己的打包配方 |
 | `tools/native.ts` | 用 Orca 的补丁和步骤编一个 Windows 原生模块，Orca 靠它证明进程的启动时间 |
+| `src/codex-home.ts` | 打包时在 Orca 管 Codex 的代码里顶替 `node:os`，见下面 |
 | [`systems.md`](systems.md) | 对照表：道衍的每个系统用哪一家的 |
 
 ## 取回
@@ -51,7 +52,9 @@ npm run refs -- use orca <完整的提交号>
 
 默认照它们的来。理由充分时，可以在打包时用道衍自己的文件顶替那一个，`refs/` 里的仍然不改。先确认换设置、换接法都解决不了。替换写在 `tools/build.ts`，理由写进提交说明和 [`systems.md`](systems.md) 的那一行。
 
-换掉的文件收不到对方以后的更新，每次换版本都要重新对一遍，这个代价也要算进理由里。现在一个都没有换。
+换掉的文件收不到对方以后的更新，每次换版本都要重新对一遍，这个代价也要算进理由里。它们的文件现在一个都没有换。
+
+换掉的只有一个 Node 自带的模块：Orca 管 Codex 的代码（`tools/build.ts` 里的 `CODEX_CODE` 列出是哪几个目录）里，`node:os` 换成 `src/codex-home.ts`，只改 `homedir` 的答案。那些代码把所有账号共用的对话记录放在 `主目录/.codex`，写死了，没有设置可改。不换，就会在人没有同意时写进这个人自己的 Codex。换 Orca 的版本以后，看一眼它有没有把这类代码挪到别的目录；`apps/host/test/accounts.test.ts` 会查这个人的目录里有没有多出文件。
 
 ## 不带进来的
 

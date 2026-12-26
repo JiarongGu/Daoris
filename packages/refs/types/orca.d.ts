@@ -60,7 +60,7 @@ export type Submission = { clientMessageId: string; dispatchState: string }
 export type Journal = { items: readonly Item[]; submissions: readonly Submission[] }
 /** What is new, and what is gone since the last. */
 type Rows = Journal & { removedItemIds: readonly string[] }
-export type HistoryPage = Rows & { hasOlder: boolean }
+export type HistoryPage = Rows & { epoch: string; hasOlder: boolean }
 
 /** Something sent that waits for the turn before it to end. A `returned` one waits for a person, and so does all that waits
  *  when an agent was stopped or its turn failed. */
@@ -78,7 +78,26 @@ export type ConversationRecord = {
   provider: string
   location: Location
   currentFence: number
+  /** The account its agent was last started under. */
+  launchedAccount?: { accountId?: string }
 }
+
+/** What a conversation stopped by a limit waits for. Times are in milliseconds since 1970. */
+export type LimitWait = {
+  turnItemId: string
+  resetsAt: number
+  /** When it goes on, where that is not `resetsAt`. */
+  continueAt?: number
+  /** When another account has room again, where that is sooner. */
+  switchResetAt?: number
+  state: 'scheduled' | 'cancelled' | 'failed' | 'off'
+}
+export type ConversationStatus = { sessionId: string; agent: string; status: 'working' | 'attention' | 'idle' | null; usageLimitContinue?: LimitWait }
+export type StatusEvent =
+  | { type: 'snapshot'; sessions: readonly ConversationStatus[] }
+  | { type: 'status'; session: ConversationStatus }
+  | { type: 'removed'; sessionIds: readonly string[] }
+  | { type: 'end' }
 
 type Caller = { callerKey: string }
 export interface ConversationHost {
@@ -87,6 +106,11 @@ export interface ConversationHost {
       getConversation(sessionId: string): ConversationRecord | null
       listConversations(): ConversationRecord[]
     }
+  }
+  subscribeStatus(input: { id: string; emit(event: StatusEvent): void }): () => void
+  readonly usageLimitContinue: {
+    cancel(cut: { sessionId: string; turnItemId: string; resetsAt: number }): Promise<void>
+    resume(cut: { sessionId: string; turnItemId: string; resetsAt: number }): Promise<void>
   }
   create(
     caller: Caller,
@@ -153,16 +177,17 @@ export declare function ensureStructuredAgentSessionHost(deps: {
   /** Without these two, Codex and Claude ignore the settings above and start what is installed. */
   resolveCodexCommand(options?: SearchOptions): Promise<Command>
   resolveClaudeCommand(options?: SearchOptions): Promise<Command>
+  bindClaudeRateLimits(folder: string, accountId: string | null): unknown
+  /** The account a conversation would be taken up under now. */
+  launchAccountHome(record: ConversationRecord, purpose?: 'read' | 'identity'): Promise<AccountHome | null>
+  prepareLaunchAccountHome: StructuredAgentAccountHomes['prepareForRecord']
+  usageLimitAutoContinue: LimitWaiting
 }): Promise<ConversationHost>
 export declare function stopStructuredAgentSessionRuntime(options?: { trigger?: 'quit' }): Promise<void>
 
 export declare function structuredAgentRuntimeMetadata(agent: string): {
   /** The variable is missing for OpenCode, whose account is not one folder. */
   definition: { agent: string; accountHomeVariable?: string }
-  resolveAccountHome(
-    request: { launchEnv: NodeJS.ProcessEnv; location: null; purpose: 'read'; workspacePath: null },
-    services: { stateDirectory: string; launchArgs(agent: string): readonly string[] }
-  ): Promise<AccountHome>
 } | null
 
 export declare function computeAgentSessionPayloadFingerprint(input: {
@@ -207,6 +232,176 @@ export declare function normalizeToolInput(input: unknown): unknown
 /** Null for an agent that never asks. */
 export declare function agentChatPermissionModes(agent: string): { modes: readonly PermissionMode[] } | null
 export declare const AGENT_CHAT_PERMISSION_MODE_OPTION_ID: string
+
+/** The two makers Orca keeps several accounts for by itself. */
+export type AccountMaker = 'claude' | 'codex'
+type SavedAccount = { id: string; email: string; displayName?: string; organizationName?: string | null; workspaceLabel?: string | null; needsSignIn?: true }
+type AccountsOf = { accounts: readonly SavedAccount[]; activeAccountId: string | null }
+export type LimitWindow = { usedPercent: number; windowMinutes: number; resetsAt: number | null }
+/** What was last read of an account's limits. */
+export type Limits = {
+  status: string
+  updatedAt: number
+  error: string | null
+  planType?: string | null
+  session: LimitWindow | null
+  weekly: LimitWindow | null
+  monthly?: LimitWindow | null
+  fableWeekly?: LimitWindow | null
+}
+type ReadLimits = { readonly read: unique symbol }
+export declare function getObservedAccountUsage(read: ReadLimits, account: { accountId: string | null; runtime: 'host'; wslDistro: null }): Limits | null
+
+export type Settings = {
+  agentCmdOverrides: Readonly<Record<string, string>>
+  agentStatusHooksEnabled: boolean
+  agentWorkspaceTrustEnabled: boolean
+  automaticAccountSwitching: boolean
+  /** Until when each account is used up, and what a limit stopped before these times is left alone. */
+  accountCooldowns?: object
+  accountFallbackCooldowns?: object
+  automaticAccountSwitchFloors?: object
+  claudeManagedAccounts: readonly { id: string }[]
+  codexManagedAccounts: readonly { id: string }[]
+  providerAccountOrder?: Partial<Record<AccountMaker, readonly string[]>>
+}
+export interface SettingsStore {
+  getSettings(): Settings
+  updateSettings(change: Partial<Settings>, options?: { notifyListeners?: boolean }): unknown
+  onSettingsChanged(listener: () => void): () => void
+  /** A change is saved within a second otherwise. */
+  flushPendingOrThrowAsync(): Promise<void>
+  flushFinalOrThrowAsync(): Promise<void>
+  freezeWritesAsync(): Promise<void>
+}
+export declare function createProfileStateStoreForStartup(options: {
+  dataFile: string
+  databaseFile: string
+  profileId: string
+  runtime: 'orcad'
+  storageAuthority: 'runtime'
+  leaveUsageSharingUnset: true
+}): Promise<{ store: SettingsStore }>
+
+export interface LimitsReader {
+  /** Limits are read on a timer only while someone looks. Says how to stop looking. */
+  addUsageViewer(): () => void
+  setProviderUsagePolicyResolver(policy: (maker: string) => 'enabled' | 'disabled'): void
+  onUsageRevision(listener: () => void): () => void
+  cachedAccountUsage(maker: AccountMaker, forSwitch: true): ReadLimits
+  bindClaudeRateLimits(folder: string, accountId: string | null): unknown
+  refreshIfStale(): Promise<unknown>
+  refresh(makers?: readonly AccountMaker[]): Promise<unknown>
+  fetchInactiveClaudeAccountsOnOpen(preview?: boolean, force?: boolean): Promise<void>
+  fetchInactiveCodexAccountsOnOpen(force?: boolean): Promise<void>
+}
+interface MakerAccounts {
+  addAccount(target: { runtime: 'host' }): Promise<unknown>
+  reauthenticateAccount(accountId: string): Promise<unknown>
+  cancelPendingLogin(): boolean
+  removeAccount(accountId: string): Promise<unknown>
+  selectAccount(accountId: string | null): Promise<unknown>
+}
+type AccountServices = { claudeAccounts: MakerAccounts; codexAccounts: MakerAccounts; rateLimits: LimitsReader }
+type CodexLaunch = { readonly codex: unique symbol }
+export declare function createOrcadAccountServices(options: {
+  store: SettingsStore
+  setClaudeStatusLineListener(listener: unknown): void
+  registerCleanup(cleanup: () => void): void
+  /** For an Orca elsewhere that lends this one its account. */
+  clientCodexHomes: { selectLaunchHome(): null; readLaunchHome(): null }
+  isWslHost(): false
+}): {
+  runtimeDeps: { prepareCodexStructuredLaunch: CodexLaunch; resolveCodexStructuredLaunchHome: CodexLaunch }
+  attachToRuntime(runtime: {
+    setAccountServices(services: AccountServices): void
+    setCommitMessageAgentEnvironmentResolvers(): void
+    getAutomaticSwitchRuntime(): { adapters: SwitchAdapters }
+  }): void
+}
+export declare class RuntimeAccountController {
+  setServices(services: AccountServices): void
+  hostAccountSelection(maker: AccountMaker): MakerAccounts
+  usageRateLimits(): LimitsReader
+  getSnapshot(): Promise<Record<AccountMaker, AccountsOf> & { claude: { systemDefaultEmail?: string }; codex: { systemDefault?: { email: string | null } } }>
+  renameAccount(maker: AccountMaker, accountId: string, name: string | null): Promise<unknown>
+}
+export declare class StructuredAgentAccountHomes {
+  constructor(host: {
+    getAccounts(): RuntimeAccountController
+    getCodexLaunchPreparer(): CodexLaunch
+    getCodexLaunchHomeReader(): CodexLaunch
+    requireStore(): SettingsStore
+    launchEnv(agent: string): Record<string, string>
+    resolveWorktreePath(workspace: string): Promise<string>
+  })
+  resolve(agent: string, purpose: 'read' | 'launch', scope?: { launchDirectory?: string }): Promise<AccountHome>
+  resolveForRecord(record: ConversationRecord, purpose?: 'read' | 'identity'): Promise<AccountHome | null>
+  prepareForRecord(record: ConversationRecord, folder: string, ...more: never[]): Promise<unknown>
+}
+
+type SwitchAdapters = ReadonlyMap<string, { targetHold?(accountId: string | null, model: undefined, now: number): number | null | undefined }>
+type Recovery = {
+  hasRecoveredAfter(maker: AccountMaker, key: string, since: number, now: number): boolean
+  activeCooldownKeys(maker: string, now: number): string[]
+  options: { readonly recovery: unique symbol }
+}
+export declare function createHostAccountRecovery(
+  settings: () => Settings,
+  launchEnv: (agent: string) => Record<string, string>,
+  accounts: RuntimeAccountController
+): Recovery
+export declare function createHostAutomaticSwitchAdapters(deps: {
+  settings(): Settings
+  isAgyHost(): false
+  stateKey(maker: string, now: number, extra?: string): string
+  hostAccountSelection(maker: AccountMaker): MakerAccounts
+  usageRateLimits(): LimitsReader
+  hasRecoveredAfter: Recovery['hasRecoveredAfter']
+  structuredAgentLaunchEnv(agent: string): Record<string, string>
+  launchHome(record: ConversationRecord): Promise<AccountHome | null>
+  hostLaunchHome(agent: string): Promise<AccountHome | null>
+  resolveWorkspacePath(workspace: string): Promise<string>
+  requireStore(): SettingsStore
+  /** Orca moves agents in its terminals too. */
+  terminalRuntime: Readonly<Record<string, unknown>>
+}): SwitchAdapters
+type LimitWaiting = {
+  isEnabled(): boolean
+  isAccountSwitchingEnabled(): boolean
+  subscribe(changed: () => void): () => void
+  isWorkspaceAsleep(): boolean
+  automaticSwitchAdapters: SwitchAdapters
+}
+export declare function usageLimitAccountSources(deps: {
+  rateLimits(): LimitsReader
+  settings(): Settings
+  shellEnvironment(): Promise<NodeJS.ProcessEnv>
+  shellEnvironmentRevision(): number
+  claudeLaunchEnv(): Record<string, string>
+}): { accountWitness(maker: string): string }
+export declare function usageLimitAutoContinueSwitchDeps(
+  settings: () => Settings,
+  limits: () => LimitsReader,
+  save: (change: Partial<Settings>) => void,
+  recovery: Recovery['options']
+): Pick<LimitWaiting, 'isEnabled'>
+export declare function isCompleteProviderAccountOrder(accounts: readonly { id: string }[], ids: readonly string[]): boolean
+export declare function normalizeProviderAccountOrder<T extends { id: string }>(accounts: readonly T[], ids: readonly string[] | undefined): readonly T[]
+/** Null for the sign-in the computer has anyway. */
+export declare function hostSelectionId(maker: AccountMaker, settings: Settings): string | null
+export declare const CLAUDE_NON_SUBSCRIPTION_ENV: readonly string[]
+/** It starts none for `cmd.exe`, which has no profile. */
+export declare function configureWindowsShellPathHydration(shell: string): void
+export declare function shareClaudeProfileHistory(folders: { profileHome: string; userHome: string; userConfigDir?: string }): Promise<unknown>
+export declare function shareCodexAccountHistory(folders: {
+  accountHome: string
+  storeHome: string
+  sqliteHome: string | null
+  indexPendingDir: string
+  platform: NodeJS.Platform
+  onWarning(error: unknown): void
+}): Promise<string>
 
 /** Throws an error whose `code` is `orcad_instance_lock_held` while another process holds the folder. */
 export declare function acquireOrcadInstanceLock(

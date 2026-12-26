@@ -19,11 +19,13 @@ Orca 的入口都在 `refs/orca/src/main/` 下，DeepSeek harness 的都在 `ref
 | 命令解析 | `../shared/agent-session/requests/tool-call-side-effects.ts` | 手写的，能认出只读命令，看不透的都算可能改动。DeepSeek harness 没有解析命令的产品代码 | 在用 |
 | 许可和问话 | 随会话主机；各家的模式在 `../shared/agent-launch/permissions/` | 每家 agent 自己的许可模式都对上了。DeepSeek harness 的许可服务只认它自己的会话 | 在用 |
 | 回退 | `native-chat/checkpoints/rewind-checkpoint-service.ts` | 每轮开始前用 git 存一个点，写在项目仓库的 `refs/orca/checkpoints` 下。现在只存，退回去的动作还没有接出来。DeepSeek harness 里没找到 | 在用 |
-| 账号 | `claude-accounts/service.ts`、`codex-accounts/service.ts` | 多账号、切换、各自的目录。DeepSeek harness 只有 DeepSeek 自己的账号 | 能打包 |
-| 额度和用量 | `rate-limits/service/rate-limit-service.ts`、`claude-usage/store.ts` | 会用账号去各家查额度，接入前要定多久查一次。DeepSeek harness 没有 | 能打包 |
+| 账号 | `orcad/account-launch/orcad-account-services.ts` | Claude 和 Codex 的多账号、登录、切换、各自的目录、共用对话记录，按 Orca 自己不带窗口的那套来装。DeepSeek harness 只有 DeepSeek 自己的账号 | 在用 |
+| 额度 | `rate-limits/service/rate-limit-service.ts` | 用账号去各家查还剩多少、什么时候恢复，正在用的约 15 分钟一次。它还会查别的十几家，道衍只开这两家。DeepSeek harness 没有 | 在用 |
+| 用完了换账号、等恢复 | `runtime/agent-session/installation/automatic-switch-host-adapters.ts`、`runtime/agent-session/installation/usage-limit-account-usage.ts` | 照人排的先后换，同一段对话接着做；都用完就等到恢复，后台重开也还在等。DeepSeek harness 没有 | 在用 |
+| 用量统计 | `claude-usage/store.ts` | 从本机的对话记录里算用了多少 | 能打包 |
 | 工作区和 git | `git/worktrees/creation/worktree-add.ts`、`git/worktrees/removal/worktree-removal.ts`、`git/source-control/` | 直接调用的函数，删工作树前另有 `workspaces/removal/worktree-removal-safety.ts` 把关。DeepSeek harness 的要先备好六个 Cordis 服务 | 能打包 |
 | 终端 | `providers/local-pty/local-pty-provider.ts` | 能在我们的进程里直接跑，不必起守护进程，代价是后台重启后终端不在了。DeepSeek harness 的也用 `node-pty`，但要 Cordis | 能打包 |
-| 设置 | `persistence/loading-store/store.ts` | 上面几样都从它的设置里读，用它最省事。它牵进 61 万行，道衍自己的设置要另放 | 能打包 |
+| 设置 | `persistence/profile-state/startup/profile-state-startup-authority.ts` | 账号、先后和谁用完了都存在它的设置里，所以带上它，放在数据目录的 `state/settings.db`。道衍自己的设置另放 | 在用 |
 | 给会话带 MCP 工具 | `mcp-servers/session-mcp-tools.ts` | 会话主机留了接口给它，地址和口令按各家的写法交过去。DeepSeek harness 的只给它自己的 agent 用。人自己的 MCP 服务名单还没接 | 在用 |
 | 一轮的答复 | `../shared/structured-agent-session-send-turn.ts`、`../shared/agent-session/requests/structured-agent-session-turn-reply.ts` | 说得出哪句话由哪一轮答的、最后说了什么。中途插话各家做法不同，也由会话主机处理 | 在用 |
 | 收回排着的话 | `native-chat/agent-session-wire/delivery/structured-agent-session-queued-stop.ts` | 停下、失败或重启后还排着的，由道衍收回来再说，免得说两遍。没有别的收回办法 | 在用 |
