@@ -20,7 +20,7 @@
 | 目录 | 是什么 |
 | --- | --- |
 | `apps/desktop` | Electron 窗口 |
-| `packages/ui`、`packages/documents` | 组件库，和它用来读写 Word、Excel、PDF、Markdown 的包 |
+| `packages/ui`、`packages/documents` | 组件库，和它用来读写 Word、Excel、PDF、Markdown 的包。样子、叫法和已经有的东西在 `packages/ui/DESIGN.md` |
 | `tools` | 检查和工作树 |
 | `apps/host` | 后台，一个普通的 Node 进程 |
 | `refs`、`packages/refs` | 锁定版本的 Orca 和 DeepSeek harness（git 子模块），和唯一能引用它们的包 |
@@ -34,6 +34,8 @@
 ```sh
 npm run refs                           # 取回 refs/ 里锁定的版本
 npm ci                                 # 主检出用这两条，工作树用 node tools/worktree-setup.mjs
+npm run browser -w @daoris/ui          # 组件库的测试要的浏览器，装一次，各份工作树共用
+npm run dev -w @daoris/ui              # 在 Storybook 里单独看组件
 npm run dev -w @daoris/desktop         # 开窗，改了页面立即刷新
 npm run package -w @daoris/desktop     # 打包到 apps/desktop/dist/win-unpacked
 npm run check                          # 核对 refs/、类型检查、打包后台、测试、查私有名字
