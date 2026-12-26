@@ -89,3 +89,13 @@ test("a sheet holds rules and nothing between them", () => {
     return rest.replace(/@[^{};]*;/g, "").trim() !== "";
   }), []);
 });
+
+test("a rule that looks inside with :has() names what it draws", () => {
+  // `:has(…) > *` makes the browser go over the whole page again for every line an answer grows by.
+  assert.deepEqual(sheets.flatMap(file => [...read(file).matchAll(/([^{};]+)\{/g)].flatMap(([, names]) => names!.split(/,(?![^(]*\))/)).map(one => one.trim()).filter(one => {
+    let flat = one, before;
+    do { before = flat; flat = flat.replace(/:(?:is|where)\(([^()]*)\)/g, "$1").replace(/\([^()]*\)/g, ""); } while (flat !== before);
+    const parts = flat.split(/\s*[>+~]\s*|\s+/);
+    return parts.slice(0, -1).some(part => part.includes(":has")) && !/[.#[\w]/.test(parts.at(-1)!.replace(/::?[\w-]+/g, ""));
+  }).map(one => `${file} ${one}`)), []);
+});

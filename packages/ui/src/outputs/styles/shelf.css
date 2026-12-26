@@ -34,7 +34,7 @@ button.du-outputs-shelf-mark:hover { background: var(--du-active); }
 /* 有得看的排两列，放不下两列就一列，只有一张就占满。没读到内容的那一件退回一行，横着占满。 */
 .du-outputs-cards:has(> [data-card]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(128px, 50% - 5px), 1fr)); grid-auto-flow: dense; gap: var(--du-space-2); padding: var(--du-space-half) var(--du-space-1) var(--du-space-2); }
 .du-outputs-cards > :not([data-card]) { grid-column: 1 / -1; }
-.du-outputs-cards:has(> [data-card]) > :not([data-card]) { margin-inline: calc(var(--du-space-1) * -1); }
+.du-outputs-cards:has(> [data-card]) > .du-outputs-row:not([data-card]) { margin-inline: calc(var(--du-space-1) * -1); }
 .du-outputs-row[data-card] > .du-outputs-row-line { flex-wrap: wrap; gap: 0; padding: 0; overflow: clip; border: 1px solid var(--du-line); border-radius: var(--du-radius); background: var(--du-surface); transition: border-color var(--du-fast); }
 .du-outputs-row[data-card] > .du-outputs-row-line:hover { border-color: var(--du-line-strong); }
 .du-outputs-row[data-card][data-current] > .du-outputs-row-line { border-color: var(--du-accent); }

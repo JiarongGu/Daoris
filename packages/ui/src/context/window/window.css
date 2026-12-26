@@ -58,8 +58,8 @@ button.du-context-gauge-row:focus-visible { outline-offset: -2px; }
 .du-context-gauge-notes > li > .du-context-faint { margin-inline-start: auto; font-size: var(--du-text-xs); overflow-wrap: anywhere; }
 .du-context-gauge-notes > [data-tone="warning"] > .du-context-num { color: var(--du-warning-ink); }
 /* 没有数的一条，说的就是没做成。原因另起一行，从头写。 */
-.du-context-gauge-notes > [data-tone]:not(:has(> .du-context-num)) > :first-child { color: var(--du-warning-ink); }
-.du-context-gauge-notes > [data-tone]:not(:has(> .du-context-num)) > .du-context-faint { flex-basis: 100%; margin-inline-start: 0; }
+.du-context-gauge-notes > [data-tone][data-untold] > :first-child { color: var(--du-warning-ink); }
+.du-context-gauge-notes > [data-tone][data-untold] > .du-context-faint { flex-basis: 100%; margin-inline-start: 0; }
 .du-context-gauge-notes > [data-tone="danger"] > .du-context-num { color: var(--du-danger-ink); }
 .du-context-gauge-foot { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--du-space-1h); padding: var(--du-space-2) var(--du-space-2) var(--du-space-2) var(--du-space-4); border-top: 1px solid var(--du-line); }
 .du-context-gauge-foot > .du-context-num { flex: 1 1 auto; color: var(--du-faint); font-size: var(--du-text-xs); }

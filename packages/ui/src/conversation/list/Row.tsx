@@ -99,8 +99,8 @@ export const Row = memo(function Row({ item, project, apart, now, say: own, acti
   // words not sent, then the last ones said. What came from elsewhere says so after that, and by a mark once there is nothing else to say of it.
   const place = apart && project && <span data-place>{project}</span>;
   const second = query ? (item.archived || project || said) && <small>{item.archived && <span>{own.archivedTag}</span>}{project && <span><Marked text={project} query={query} /></span>}{said && !hits?.length && <span><Marked text={said} query={query} /></span>}</small>
-    : doing && preview ? <small data-state={state}>{place}<span>{doing}</span>{origin && <span>{origin}</span>}</small>
-    : preview === true && (draft || said) ? <small>{place}{draft && <b>{say.draft}</b>}{(draftText ?? said) && <span>{draftText ?? said}</span>}</small>
+    : doing && preview ? <small data-state={state} data-placed={!!place || undefined}>{place}<span>{doing}</span>{origin && <span>{origin}</span>}</small>
+    : preview === true && (draft || said) ? <small data-placed={!!place || undefined}>{place}{draft && <b>{say.draft}</b>}{(draftText ?? said) && <span>{draftText ?? said}</span>}</small>
     : place && <small>{place}</small>;
   const trailing = background > 0 && state !== "running";
   return <li className="du-conversation-row" data-id={id} data-picked={selected || undefined} data-current={current || undefined} data-unread={unread > 0 || undefined} data-carried={carried || undefined} data-landing={landing}>

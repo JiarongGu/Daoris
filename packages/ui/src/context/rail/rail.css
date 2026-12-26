@@ -66,10 +66,8 @@ button.du-context-rail-open:hover, .du-context-rail-line:has(:focus-visible) > b
 .du-context-rail-note, .du-context-rail-meter { margin-inline: var(--_rail-text) var(--du-space-2); }
 .du-context-rail-note { display: -webkit-box; margin-bottom: var(--du-space-1h); overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--du-subtle); font-size: var(--du-text-xs); line-height: var(--du-leading-normal); overflow-wrap: anywhere; }
 .du-context-rail-meter { padding-bottom: var(--du-space-2); }
-.du-context-rail-under { padding: var(--du-space-1) var(--du-space-2) var(--du-space-2); }
+.du-context-rail-under > * { margin: var(--du-space-1) var(--du-space-2) var(--du-space-2); }
 /* 下级也是行时往里收一格。和它们并排的别的内容照旧留边，不跟着缩进 */
-.du-context-rail-under:is(:empty, :has(.du-context-rail-rows)) { padding: 0; }
-.du-context-rail-under:has(.du-context-rail-rows) > * { margin: var(--du-space-1) var(--du-space-2) var(--du-space-2); }
 .du-context-rail-under > :has(> .du-context-rail-rows) { margin: 0 0 0 var(--du-space-4); }
 
 /* 次序有意义时，上一个记号到下一个记号连一条线 */

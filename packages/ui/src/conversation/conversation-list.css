@@ -101,8 +101,8 @@ h3.du-conversation-list-heading[data-sign]:hover .du-conversation-row-mark > svg
 .du-conversation-row-words > small[data-state="failed"] { color: var(--du-danger-ink); }
 .du-conversation-row-words > small > [data-place] { font-weight: var(--du-weight-normal); color: var(--du-subtle); }
 /* A long name leaves room for what is said after it. */
-.du-conversation-row-words > small:has(> [data-place] + *) { display: flex; }
-.du-conversation-row-words > small:has(> [data-place] + *) > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.du-conversation-row-words > small[data-placed] { display: flex; }
+.du-conversation-row-words > small[data-placed] > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .du-conversation-row-words > small > [data-place]:not(:last-child) { flex: none; max-width: 50%; }
 .du-conversation-row-open > .du-conversation-row-mark > svg { color: var(--du-faint); }
 .du-conversation-row-words > small > * + *::before { content: "·"; margin-inline: var(--du-space-1); font-weight: var(--du-weight-normal); color: var(--du-subtle); }

@@ -32,19 +32,20 @@ export function useAction<A extends unknown[]>(handler: ((...args: A) => Handled
   return { run, busy: busy !== undefined, error, clear };
 }
 
-/** Whether what is inside is taller than `limit` pixels. It follows the width, because the same words take more lines in a narrow window. `again` changes when the element was drawn anew. */
-export function useTaller(ref: RefObject<HTMLElement | null>, limit: number, again?: unknown): boolean {
+/** Whether what is inside is taller than `limit` pixels. It follows the width, because the same words take more lines in a narrow window. `again` changes when the element was drawn anew.
+ * With `low` it is known not to be and is not measured: in a long conversation each measuring lays out a row that is out of sight. */
+export function useTaller(ref: RefObject<HTMLElement | null>, limit: number, again?: unknown, low = false): boolean {
   const [taller, setTaller] = useState(false);
   useLayoutEffect(() => {
     const node = ref.current;
-    if (!node) return;
+    if (!node || low) return setTaller(false);
     const read = () => setTaller(node.scrollHeight > limit);
     read();
     if (typeof ResizeObserver === "undefined") return;
     const watch = new ResizeObserver(read);
     watch.observe(node);
     return () => watch.disconnect();
-  }, [ref, limit, again]);
+  }, [ref, limit, again, low]);
   return taller;
 }
 

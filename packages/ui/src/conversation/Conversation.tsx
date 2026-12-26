@@ -88,12 +88,9 @@ export function ConversationOutline({ flow, entries, from = 3, most = 40, classN
       // Near the end a jump cannot bring its place up to the line. What was pressed is what is read until the reader moves on.
       if (aimed.current) { setAt(aimed.current.at); return setPart(aimed.current.part); }
       const line = readingLine(room, askedRoom);
-      let found: string | undefined;
-      for (const id of stops) {
-        const row = room.querySelector(`[data-entry="${CSS.escape(id)}"]`), node = row?.querySelector("[data-late]") ?? row;
-        if (!node || node.getBoundingClientRect().top > line) break;
-        found = id;
-      }
+      // From the end: at the foot, where most reading is done, the first one looked at is the answer.
+      const rows = new Map([...room.querySelectorAll<HTMLElement>("[data-entry]")].map(row => [row.dataset.entry, row]));
+      const found = stops.findLast(id => { const row = rows.get(id), node = row?.querySelector("[data-late]") ?? row; return !!node && node.getBoundingClientRect().top <= line; });
       setAt(found ?? stops[0]);
       let section: string | undefined;
       for (const one of sections) {

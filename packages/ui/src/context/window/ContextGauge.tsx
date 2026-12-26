@@ -150,7 +150,7 @@ function Inside({ usage, name, loading, error, onRetry, asides, onCompact, compa
           <section key={id} className="du-context-gauge-aside" aria-label={title}>
             <h4>{title}</h4>
             <ul className="du-context-gauge-notes">
-              {lines.map((line) => <li key={line.id} data-tone={line.tone}><span>{line.label}</span>{line.value && <span className="du-context-num">{line.value}</span>}{line.note && <span className="du-context-faint">{line.note}</span>}</li>)}
+              {lines.map((line) => <li key={line.id} data-tone={line.tone} data-untold={!line.value || undefined}><span>{line.label}</span>{line.value && <span className="du-context-num">{line.value}</span>}{line.note && <span className="du-context-faint">{line.note}</span>}</li>)}
             </ul>
           </section>
         ))}

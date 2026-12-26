@@ -168,6 +168,8 @@ export interface MessageProps extends Pick<ConversationHandlers, "onQuote" | "on
 
 /** 交给智能体的话超过这么高就先收起，不管是人说的还是从别处来的。 */
 const tallest = 264;
+/** So few plain words stay below it in the narrowest window and the largest letters. */
+const fewLines = (text: string) => text.length / 8 + text.split("\n").length <= 9;
 
 /** What came back to an agent that goes on with it. The agent's own words tell what came of it, so this is one line like the rest of the way there, and opens to what was written. */
 function CameBack({ message, menu, content, onQuote, onOpenLink, onToOrigin, size, children }: Pick<MessageProps, "message" | "menu" | "content" | "onQuote" | "onOpenLink" | "onToOrigin"> & { size: ConversationSize; children: ReactNode }) {
@@ -186,7 +188,7 @@ function CameBack({ message, menu, content, onQuote, onOpenLink, onToOrigin, siz
 export function Message({ message, head = true, latest, foot = true, joined, size, content, menu, onQuote, onEdit, onRetry, onBranch, onCancel, onVersion, onOpenAttachment, onOpenLink, onOpenParticipant, onOpenQuote, onToOrigin, onToStart, className, style, ref }: MessageProps) {
   const words = useWords(), reading = useReadingWords(), scale = useSize(size), [editing, setEditing] = useState(false), [open, turn] = useFoldable("text", ({ part, text }) => part === "text" && !!text), body = useRef<HTMLDivElement>(null), press = useRef<HTMLButtonElement>(null), back = useRef(false);
   const retry = useAction(onRetry), cancel = useAction(onCancel), { id, from, text, state = "done", attachments = [], quote, version, given } = message;
-  const person = from.kind === "person", taller = useTaller(body, tallest, editing), settled = state !== "sending" && state !== "queued" && state !== "streaming";
+  const person = from.kind === "person", taller = useTaller(body, tallest, editing, person && !given && !content && fewLines(text)), settled = state !== "sending" && state !== "queued" && state !== "streaming";
   // The press that opened the editor is gone while it is open, so the focus is given back once it is drawn again.
   useEffect(() => { if (!editing && back.current) { back.current = false; press.current?.focus(); } }, [editing]);
 
