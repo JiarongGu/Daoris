@@ -1,10 +1,10 @@
 // 定时工作：按时自己开始的事，接下来哪些会跑，以前跑得怎么样。
 import { useMemo, type ReactNode } from "react";
-import { nextRuns, ruleProblem, type ScheduleRule } from "../core/schedule.ts";
-import { DAY, HOUR, momentText, spanParts } from "../core/time.ts";
+import type { ScheduleRule } from "../core/schedule.ts";
+import { DAY, HOUR, moment, momentText, spanParts } from "../core/time.ts";
 import { todayIn, zoneCity } from "../core/dates.ts";
 import { useClock, useOperationsSettings, useWords } from "../settings.tsx";
-import type { Handled, Participant, PlaceData, ScheduleOutcome, Tone } from "../types.ts";
+import type { Handled, Moment, Participant, PlaceData, ScheduleOutcome, Tone } from "../types.ts";
 import { useAct } from "../parts/act.ts";
 import { Countdown, Problem } from "../parts/bits.tsx";
 import { Button, Hint, Icon, IconButton, Menu, ParticipantMark, Switch, type IconName, type MenuEntry, Badge, Empty } from "../parts/shared.ts";
@@ -25,6 +25,8 @@ export interface ScheduleData {
   /** IANA 时区，例如 Asia/Shanghai。 */
   zone: string;
   on: boolean;
+  /** 接下来的每一次，从早到晚。由宿主算；没有下一次就不写。 */
+  next?: readonly Moment[];
   who?: Participant;
   place?: PlaceData;
   overlap?: Overlap;
@@ -32,7 +34,7 @@ export interface ScheduleData {
   /** 最近的在最后。 */
   outcomes?: readonly ScheduleOutcome[];
   running?: boolean;
-  /** 现在跑不了的原因，例如所用的账号已退出。 */
+  /** 现在跑不了的原因，例如账号已退出、没有选日子。 */
   problem?: string;
 }
 
@@ -75,14 +77,8 @@ export function OutcomeStrip({ outcomes, most = 10, onOpen }: { outcomes: readon
 }
 
 export function ScheduleRow({ schedule, onOpen, onToggle, onRunNow, onEdit, onCopy, onDelete, onOutcome }: { schedule: ScheduleData } & ScheduleHandlers) {
-  const words = useWords(), w = words.schedule, act = useAct(), text = useRuleText(), now = useClock();
-  const { id, rule, zone, on } = schedule;
-  // 每分钟的钟走一格才重算，不跟着秒走。
-  const minute = Math.floor(now / 60_000) * 60_000;
-  const next = useMemo(() => (on ? nextRuns(rule, zone, minute, 1)[0] : undefined), [rule, zone, on, minute]);
-  // 开着却永远不会跑的，说清楚哪里不对；等事件的和只跑一次的本来就没有下一次。
-  const wrong = on && next === undefined && rule.kind !== "event" && rule.kind !== "once" && rule.kind !== "manual" ? ruleProblem(rule, zone, minute) : undefined;
-  const problem = schedule.problem ?? (wrong && w.problems[wrong]);
+  const words = useWords(), w = words.schedule, act = useAct(), text = useRuleText();
+  const { id, rule, zone, on, problem } = schedule, next = on ? schedule.next?.[0] : undefined;
   const entries: (MenuEntry | false)[] = [
     !!onRunNow && { id: "now", label: w.runNow, description: w.runNowDetail, icon: <Icon name="play" />, disabled: schedule.running, onSelect: () => act.run("now", () => onRunNow(id)) },
     !!onEdit && { id: "edit", label: w.edit, icon: <Icon name="edit" />, onSelect: () => onEdit(id) },
@@ -149,7 +145,7 @@ export function UpcomingRuns({ schedules, hours = 24, most = 6, onOpen }: Upcomi
   const { words, zone, locale } = useOperationsSettings(), w = words.schedule, now = useClock();
   const minute = Math.floor(now / 60_000) * 60_000, end = minute + hours * HOUR;
   const runs = useMemo(() => schedules.filter((one) => one.on)
-    .flatMap((one) => nextRuns(one.rule, one.zone, minute, 300).filter((at) => at < end).map((at) => ({ at, schedule: one })))
+    .flatMap((one) => (one.next ?? []).map((at) => ({ at: moment(at)!, schedule: one })).filter(({ at }) => at > minute && at < end))
     .sort((a, b) => a.at - b.at), [schedules, minute, end]);
   const step = hours <= 12 ? 2 : hours <= 24 ? 4 : hours <= 72 ? 12 : 24;
   const ticks = useMemo(() => {

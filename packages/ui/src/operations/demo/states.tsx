@@ -1,13 +1,13 @@
 // 各种处境：正常之外的样子都摆出来。空的、正在读的、坏了的、写得特别长的、不能按的，各自该说什么。
 import { useState, type ReactNode } from "react";
 import {
-  AlertCenter, BackgroundList, BatonTrack, CheckpointList, CrewBoard, CrewLine, findLoop, LimitMeter, LinkBanner, LoopNotice, PairingCard, PhaseTag, PlaceList, RecoveryPanel, RemotePanel, RepairRounds, ResourcePanel, ReviewGate, RuleField, RunControls, RunList, RunNotice,
+  AlertCenter, BackgroundList, BatonTrack, CheckpointList, CrewBoard, CrewLine, LimitMeter, LinkBanner, LoopNotice, PairingCard, PhaseTag, PlaceList, RecoveryPanel, RemotePanel, RepairRounds, ResourcePanel, ReviewGate, RuleField, RunControls, RunList, RunNotice,
   ScheduleList, SetupProgress, StageTrack, TakeoverBar, AccountCard, RelayPanel, UpcomingRuns, type Attempt, type Phase, type RunData, type ScheduleRule,
 } from "../index.ts";
 import { CarryList } from "../switching/switch.tsx";
-import { fitCarry } from "../core/carry.ts";
+import { phaseActs } from "./host.ts";
 import { Button } from "../parts/shared.ts";
-import { carryItems, crewAgents, critic, lead, money, placeOf, places, seedFailure, seedRoles, seedSchedules, setupSteps, site, writer } from "./data.ts";
+import { carryItems, carryPlans, crewAgents, critic, lead, money, placeOf, places, seedFailure, seedRoles, seedSchedules, setupSteps, site, writer } from "./data.ts";
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const fail = (text: string) => () => wait(900).then(() => { throw new Error(text); });
@@ -32,7 +32,7 @@ export function StateGallery() {
   const [now] = useState(() => Date.now()), [rule, setRule] = useState<ScheduleRule>({ kind: "monthly", days: [31, -1], times: ["09:00", "18:00"] }), [room, setRoom] = useState(60_000);
   const long: RunData = { id: "long", title: "把三年里所有摊主发来的消息按人、按年份、按说的是什么事分开，合并重复的，再把还没有回的单独列一张表出来给我", phase: "running", who: { ...lead, name: "名字特别特别长的一位帮手", model: "A-very-long-model-name-that-never-breaks-2026-12" }, now: "正在读 https://example.invalid/a/very/long/address/without/any/space/that/has/to/break/somewhere.html", project: "一个名字也很长的项目，长到一行放不下", place: placeOf("copy"), startedAt: now - 27 * hour, progress: { done: 18_204, total: 1_204_551 }, changes: { files: 1_284, added: 120_481, removed: 98_112 }, background: 12 };
   const loops: Attempt[][] = [
-    ["甲", "乙", "甲", "乙"].map((shape, own) => ({ id: `s${own}`, at: now - (20 - own * 4) * minute, text: own % 2 ? "把按钮放回右边" : "把按钮挪到左边", result: "unclear", shape })),
+    [0, 1, 2, 3].map((own) => ({ id: `s${own}`, at: now - (20 - own * 4) * minute, text: own % 2 ? "把按钮放回右边" : "把按钮挪到左边", result: "unclear" })),
     [5, 5, 6, 5].map((open, own) => ({ id: `o${own}`, at: now - (20 - own * 4) * minute, text: `第 ${own + 1} 轮修补`, result: "failed", open })),
   ];
   return (
@@ -41,11 +41,11 @@ export function StateGallery() {
 
       <Chapter id="runs" title="运行">
         <Sample wide title="十五种处境" note="每种能做什么写在一张表里，按钮跟着表走；宿主没给回调的也不画">
-          <ul className="du-operations-demo-phases">{phases.map((phase) => <li key={phase}><PhaseTag phase={phase} /><RunControls run={{ id: phase, title: phase, phase, who: lead }} look="compact" {...every} /></li>)}</ul>
+          <ul className="du-operations-demo-phases">{phases.map((phase) => <li key={phase}><PhaseTag phase={phase} /><RunControls run={{ id: phase, title: phase, phase, who: lead, acts: phaseActs[phase] }} look="compact" {...every} /></li>)}</ul>
         </Sample>
         <Sample title="还在读" note="先画出形状，不闪"><RunList runs={[]} loading /></Sample>
         <Sample title="一件都没有"><RunList runs={[]} /></Sample>
-        <Sample title="写得特别长" note="收在一行里，悬停看全文；数目太大就改说百分比"><RunList runs={[long]} {...every} /></Sample>
+        <Sample title="写得特别长" note="收在一行里，悬停看全文；数目太大就改说百分比"><RunList runs={[{ ...long, acts: phaseActs.running }]} {...every} /></Sample>
         <Sample title="按了没成" note="原因写在按下的地方，不弹走"><RunList runs={[{ id: "bad", title: "按一下暂停试试", phase: "running", who: lead, startedAt: now - 3 * minute }]} onPause={fail("那台电脑没有回应，仍在继续")} onStop={fail("那台电脑没有回应，仍在继续")} /></Sample>
         <Sample wide title="被拦住时说清楚等什么">
           <div className="du-operations-demo-stack">
@@ -85,7 +85,8 @@ export function StateGallery() {
             ways={[{ id: "split", icon: "share", label: "交给别人", detail: "分一件事给另一位，它自己还在这里", onSelect: noop }]} />
         </Sample>
         <Sample title="还没读到，也没换过"><RelayPanel who={writer} now="Meadow · Spring" keeps={[{ id: "talk", icon: "chat", label: "这段对话" }]} leaves={[]} /></Sample>
-        <Sample wide title="编队里有不妥，只看不能改" note="没有给 onChange"><CrewBoard roles={[{ ...seedRoles[0]!, holders: [] }, { ...seedRoles[1]!, holders: ["money"], backups: [] }, { ...seedRoles[4]!, holders: ["writer"], backups: [], apartFrom: ["words"] }, seedRoles[2]!]} agents={crewAgents} /></Sample>
+        <Sample wide title="编队里有不妥，只看不能改" note="没有给 onChange"><CrewBoard roles={[{ ...seedRoles[0]!, holders: [], now: ["critic"] }, { ...seedRoles[1]!, holders: ["money"], backups: [], now: [] }, { ...seedRoles[4]!, holders: ["writer"], backups: [] }, seedRoles[2]!]} agents={crewAgents}
+          issues={[{ role: "build", kind: "spent", weight: "must", who: "money" }, { role: "check", kind: "same-maker", weight: "should", who: "writer", other: "words" }]} /></Sample>
         <Sample wide title="接力里有一棒掉了"><BatonTrack legs={[{ id: "1", who: lead, role: "动手", state: "done", startedAt: now - hour, endedAt: now - 40 * minute }, { id: "2", who: money, role: "核对数目", state: "failed", text: "额度用完，没有接住", startedAt: now - 40 * minute, endedAt: now - 38 * minute }, { id: "3", who: writer, role: "文字", state: "next" }]} /></Sample>
         <Sample title="几位成员，各有几件"><CrewLine who={lead} turn="busy" load={{ you: 1, busy: 2, waiting: 3 }} open={false} onPress={noop} /><CrewLine who={writer} turn="held" tag="复核" said="在等场地的回信" at={now - hour} lines={["春游通知"]} onPress={noop} /><CrewLine who={money} turn="off" lines={["额度用完，没有人能顶替"]} /></Sample>
         <Sample title="窄栏里的接力"><BatonTrack column legs={[{ id: "1", who: writer, role: "文字", state: "done" }, { id: "2", who: critic, role: "复核", state: "returned", said: "需要修改" }, { id: "3", who: writer, role: "文字", state: "now", startedAt: now - 5 * minute }]} /></Sample>
@@ -94,7 +95,7 @@ export function StateGallery() {
       <Chapter id="time" title="定时">
         <Sample title="还没有定时工作"><ScheduleList schedules={[]} onCreate={noop} /></Sample>
         <Sample title="一天里什么都没有"><UpcomingRuns schedules={[]} /></Sample>
-        <Sample title="哪天都没选、那一刻已经过去" note="不会假装下次还会跑"><ScheduleList onToggle={fail("没存上，开关还是原来的样子")} schedules={[{ ...seedSchedules(now)[0]!, id: "never", title: "忘了选日子的月报", rule: { kind: "monthly", days: [], times: ["09:00"] }, outcomes: [] }, { ...seedSchedules(now)[0]!, id: "past", title: "只跑一次，已经跑过", rule: { kind: "once", at: "2025-01-06T09:00" } }]} /></Sample>
+        <Sample title="哪天都没选、那一刻已经过去" note="不会假装下次还会跑"><ScheduleList onToggle={fail("没存上，开关还是原来的样子")} schedules={[{ ...seedSchedules(now)[0]!, id: "never", title: "忘了选日子的月报", rule: { kind: "monthly", days: [], times: ["09:00"] }, next: undefined, problem: "至少选一天", outcomes: [] }, { ...seedSchedules(now)[0]!, id: "past", title: "只跑一次，已经跑过", rule: { kind: "once", at: "2025-01-06T09:00" }, next: undefined }]} /></Sample>
         <Sample title="换一种方式，刚才填的还在"><RuleField value={rule} onChange={setRule} zone="Asia/Shanghai" events={[{ id: "a", label: "报名表多了一行" }]} /></Sample>
         <Sample title="不能改"><RuleField value={{ kind: "interval", minutes: 30, from: "09:00", until: "18:00", weekdays: [1, 2, 3, 4, 5] }} onChange={noop} zone="Asia/Shanghai" disabled /></Sample>
       </Chapter>
@@ -114,10 +115,10 @@ export function StateGallery() {
       <Chapter id="limits" title="额度">
         <Sample title="从宽裕到读不到" note="读不到就说读不到，不写成零">
           <div className="du-operations-demo-stack">
-            <LimitMeter window={{ id: "a", label: "5 小时", used: 0.2, resetsAt: now + 3 * hour, length: 5 * hour }} />
-            <LimitMeter window={{ id: "b", label: "照这样用，撑不到重置", used: 0.72, resetsAt: now + 3 * hour, length: 5 * hour }} />
-            <LimitMeter window={{ id: "c", label: "每周", used: 0.93, resetsAt: now + 2 * day, length: 7 * day }} />
-            <LimitMeter window={{ id: "d", label: "每周", scope: "Spring", used: 1, resetsAt: now + 2 * day }} />
+            <LimitMeter window={{ id: "a", label: "5 小时", used: 0.2, level: "clear", resetsAt: now + 3 * hour, elapsed: 0.4 }} />
+            <LimitMeter window={{ id: "b", label: "照这样用，撑不到重置", used: 0.72, level: "clear", resetsAt: now + 3 * hour, elapsed: 0.4, runsOutAt: now + 47 * minute }} />
+            <LimitMeter window={{ id: "c", label: "每周", used: 0.93, level: "close", resetsAt: now + 2 * day, elapsed: 0.71, runsOutAt: now + 9 * hour }} />
+            <LimitMeter window={{ id: "d", label: "每周", scope: "Spring", used: 1, level: "spent", resetsAt: now + 2 * day }} />
             <LimitMeter window={{ id: "e", label: "重置之后还没再读", used: 0.9, resetsAt: now - minute }} />
             <LimitMeter window={{ id: "f", label: "今天" }} />
           </div>
@@ -131,7 +132,7 @@ export function StateGallery() {
         <Sample title="还没请人看"><ReviewGate verdicts={[]} pass={{ label: "放出去", onPass: noop }} /></Sample>
         <Sample title="等自己说一句，还能看以前几轮"><ReviewGate me="2" onDecide={fail("没有存上，再试一次")} rounds={[{ id: "r1", title: "第一版", at: now - 3 * day, verdicts: [{ id: "1", who: critic, state: "changes", text: "漏了雨天怎么办" }] }]} verdicts={[{ id: "1", who: critic, angle: "能不能用", state: "passed", at: now - minute }, { id: "2", who: writer, state: "todo", holds: true }]}>第二版改了三处，都在“报名”一节。</ReviewGate></Sample>
         <Sample title="都过了，可以放行"><ReviewGate verdicts={[{ id: "1", who: critic, angle: "能不能用", state: "passed", at: now - minute }, { id: "2", who: writer, angle: "读起来", state: "waived", text: "只改了一个字，不用再看", at: now - minute }]} pass={{ label: "放出去", onPass: fail("场馆网站正在维护，十分钟后再放") }} /></Sample>
-        {loops.map((attempts, at) => <Sample key={at} title={at ? "一轮轮地修，问题没少" : "改过去又改回来"}><LoopNotice finding={findLoop(attempts)!} attempts={attempts} paused={at === 0} onChoose={() => wait(700)} choices={[{ id: "a", title: "换个思路", asks: "告诉它往哪里想", recommended: true }, { id: "b", title: "停下来等我看" }]} /></Sample>)}
+        {loops.map((attempts, at) => <Sample key={at} title={at ? "一轮轮地修，问题没少" : "改过去又改回来"}><LoopNotice finding={{ kind: at ? "no-progress" : "back-and-forth", count: at ? 3 : 2, attempts: attempts.map((one) => one.id) }} attempts={attempts} paused={at === 0} onChoose={() => wait(700)} choices={[{ id: "a", title: "换个思路", asks: "告诉它往哪里想", recommended: true }, { id: "b", title: "停下来等我看" }]} /></Sample>)}
         <Sample wide title="修到了上限" note="到了就该问人，不再自己修"><RepairRounds most={3} rounds={[{ id: "1", number: 1, found: 4, fixed: 3, open: 1 }, { id: "2", number: 2, found: 3, fixed: 1, open: 3 }, { id: "3", number: 3, found: 2, fixed: 2, open: 3, text: "修一处坏一处" }]} /></Sample>
       </Chapter>
 
@@ -146,6 +147,6 @@ export function StateGallery() {
 }
 
 function CarrySample({ room }: { room: number }) {
-  const [plan, setPlan] = useState(() => fitCarry(carryItems, room));
-  return <CarryList items={carryItems} plan={plan} onChange={setPlan} room={room} />;
+  const [plan, setPlan] = useState(carryPlans[room]!);
+  return <CarryList items={carryItems} plan={plan} onChange={setPlan} room={room} fitted={room > 3_000 ? carryPlans[room] : undefined} />;
 }

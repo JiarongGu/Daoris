@@ -5,7 +5,7 @@ import { Button } from "../../foundation/button.tsx";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
 import { cx } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
-import { compactNumber, estimateTokens } from "../core/text.ts";
+import { compactNumber } from "../core/text.ts";
 import type { Actor, Awaitable, LoadStatus, RootProps, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Load, Meta, Section } from "../parts/basics.tsx";
@@ -76,7 +76,7 @@ export function InstructionStack({ layers, status = "ready", error, onRetry, onT
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const task = useTask();
   const titleOf = (layerId: string | undefined) => layers.find((each) => each.id === layerId)?.title ?? "";
-  const size = (layer: InstructionLayer) => layer.tokens ?? estimateTokens(layer.text);
+  const size = (layer: InstructionLayer) => layer.tokens ?? 0;
   const active = layers.filter((layer) => layer.enabled !== false);
   const total = useMemo(() => active.reduce((sum, layer) => sum + size(layer), 0), [active]);
   const flip = (layerId: string) => { const next = new Set(open); if (!next.delete(layerId)) next.add(layerId); setOpen(next); };
@@ -121,7 +121,7 @@ export function InstructionStack({ layers, status = "ready", error, onRetry, onT
                         <span>{w.kinds[layer.kind]}</span>
                         {layer.applies && <span className="du-context-mono">{w.applies(layer.applies)}</span>}
                         {layer.parentId && <span>{w.importedBy(titleOf(layer.parentId))}</span>}
-                        <span className="du-context-num">{common.tokens(compactNumber(size(layer)))}</span>
+                        {layer.tokens !== undefined && <span className="du-context-num">{common.tokens(compactNumber(layer.tokens))}</span>}
                         {layer.by && <ActorName actor={layer.by} mark={false} />}
                         {layer.updatedAt !== undefined && <Timestamp at={layer.updatedAt} />}
                       </Meta>

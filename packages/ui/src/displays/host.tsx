@@ -46,15 +46,11 @@ function roads(placeOf: Host["placeOf"], went: Went | undefined): Pick<Host, "pl
       const at = to === undefined ? undefined : placeOf(to);
       return at !== undefined && (went !== undefined || at.href !== undefined);
     },
-    visit: (visit, native) => {
+    visit: (visit) => {
       const at = placeOf(visit.to);
       if (!at) return false;
       const said = went?.({ ...visit, outside: at.outside });
       if (went && (said === true || !at.outside)) return true;
-      if (!native && at.href !== undefined) {
-        if (at.outside || visit.newWindow) window.open(at.href, "_blank", "noopener,noreferrer");
-        else window.location.assign(at.href);
-      }
       return false;
     },
   };
@@ -84,7 +80,7 @@ export interface DisplayProviderProps {
   displays?: readonly Display[];
   /** 现在在哪个地方，例如打开着的会话。 */
   place?: string;
-  /** 去一个地方。界面里的地方要由它来走；网址返回 true 表示已经自己打开，否则交给浏览器。 */
+  /** 去一个地方。界面里的地方要由它来走；网址返回 true 表示已经自己打开，否则链接照网页的办法走。 */
   onVisit?: (visit: DisplayVisit) => boolean | void;
   /** 对一个显示做一件事。返回 Promise 时按钮显示进行中，失败的原因写在那个面板里。 */
   onAction?: (event: DisplayActionEvent) => unknown;
@@ -137,7 +133,7 @@ export function DisplayLink({ to, children, button, icon, variant, tone, size = 
   if (!host.leads(to)) return <span className={className}>{children}</span>;
   const { outside, href } = host.placeOf(to) ?? { outside: false };
   const go = (event: MouseEvent) => {
-    if (host.visit({ ...spot, to, newWindow: commandKey(event) }, href !== undefined)) event.preventDefault();
+    if (host.visit({ ...spot, to, newWindow: commandKey(event) })) event.preventDefault();
   };
   const look = { variant, tone, size };
   if (href !== undefined) {

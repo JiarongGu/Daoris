@@ -55,7 +55,7 @@ export function WindowDemo() {
       <Piece name="ContextBudget" note="拖动就是指定，其余自动让位；拖过头会提示">
         <ContextBudget total={184_000} value={plan} onSave={async (next) => { await act(`onSave(${Object.keys(next).length} 项指定)`); setPlan(next); }}
           presets={[{ id: "long", label: "长对话", hint: "多留给来回讨论", plan: { knowledge: 30_000, messages: 130_000 } }, { id: "read", label: "读大量资料", hint: "多留给知识", plan: { knowledge: 110_000, messages: 50_000 } }]}
-          shares={[{ id: "instructions", label: "指令", hue: 2, min: 1000, max: 20_000, needed: 2300 }, { id: "memory", label: "记忆", hue: 1, max: 20_000, needed: 1900 }, { id: "knowledge", label: "知识", hue: 3, needed: 52_000, description: "全文带上的，加上查找取用的" }, { id: "messages", label: "对话", hue: 7, min: 20_000, needed: 107_000 }]} />
+          shares={[{ id: "instructions", label: "指令", hue: 2, min: 1000, max: 20_000, auto: 2300, needed: 2300 }, { id: "memory", label: "记忆", hue: 1, max: 20_000, auto: 1900, needed: 1900 }, { id: "knowledge", label: "知识", hue: 3, auto: 52_000, needed: 52_000, description: "全文带上的，加上查找取用的" }, { id: "messages", label: "对话", hue: 7, min: 20_000, needed: 107_000 }]} />
       </Piece>
       <Piece wide name="ContextInventory" note="票价公告已过期，可以就地换新；任务和指令锁住，只能去源头改">
         <ContextInventory parts={contextParts} entries={stage === "ready" ? list : []} status={status} error="没能读到这个智能体的上下文。" onRetry={retry} onOpen={(origin) => say(`onOpen(${origin.title})`)}

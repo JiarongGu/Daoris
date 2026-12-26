@@ -5,8 +5,8 @@ export { PluginStages, pluginItem, ServiceLayer, ServiceStands, type PluginStage
 export { ServiceFindings, type ServiceFindingsProps } from "./Findings.tsx";
 export { KindRoutes, type KindRoutesProps } from "./Routes.tsx";
 export { ServiceChanges, type ServiceChangesProps } from "./ServiceChanges.tsx";
-export { arrangeChanges, compareServices, useServiceLog, type ServiceLog, type ServiceLogOptions } from "./changes.ts";
-export { kindRoutes, layerKey, phaseOf, pluginsOf, serviceFindings, standKey, workOf, type KindPlace, type KindRoute } from "./model.ts";
+export { arrangeChanges, type ServiceLog } from "./changes.ts";
+export { kindRoutes, layerKey, phaseOf, pluginsOf, standKey, workOf, type KindPlace, type KindRoute } from "./model.ts";
 export { serviceWords, useServiceWords, type ServiceWords } from "./words.tsx";
 export type {
   LayerNow, LayerWork, PluginEntry, PluginLayer, PluginPair, PluginPhase, PluginState, ServiceChange, ServiceEvent, ServiceFinding, ServiceStance, ServiceStand, ServiceTarget,

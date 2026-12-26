@@ -1,7 +1,6 @@
 export type { Actor, Awaitable, Hue, LoadStatus, Origin, OriginKind, Revision, RevisionAction, RootProps, Scope, ScopeKind, TimeInput } from "./core/types.ts";
 export { contextWords, useContextWords, type ContextWords } from "./core/words.tsx";
 export { diffText, type DiffKind, type DiffPart } from "./core/diff.ts";
-export { estimateTokens } from "./core/text.ts";
 export { ScopeTag, type ScopeTagProps } from "./parts/basics.tsx";
 export { ProvenanceTrail, RevisionHistory, TextDiff, type ProvenanceTrailProps, type RevisionHistoryProps, type TextDiffProps } from "./parts/history.tsx";
 
@@ -31,7 +30,7 @@ export { ContextGauge, type ContextAside, type ContextCompaction, type ContextGa
 export { ContextBreakdown, useUsageReading, type ContextBreakdownProps, type UsageReading } from "./window/breakdown.tsx";
 export { ContextMap, type ContextMapProps } from "./window/usage.tsx";
 export { ContextInventory, type ContextInventoryProps } from "./window/inventory.tsx";
-export { allocateBudget, ContextBudget, type BudgetPlan, type BudgetShare, type ContextBudgetProps } from "./window/budget.tsx";
+export { ContextBudget, type BudgetPlan, type BudgetShare, type ContextBudgetProps } from "./window/budget.tsx";
 export { CompactionMark, CompactionPanel, type CompactionFate, type CompactionItem, type CompactionMarkProps, type CompactionPanelProps, type CompactionPhase } from "./window/compaction.tsx";
 export { ContextFlow, type ContextFlowProps, type FlowEvent, type FlowPoint } from "./window/handover.tsx";
 

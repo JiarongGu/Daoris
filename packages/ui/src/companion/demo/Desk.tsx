@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { AttachmentTray, Composer, ComposerBar, ComposerBox, ComposerEditor, ComposerShelf, SendControl, type PromptEditorHandle, type PromptSubmission } from "../../prompt/index.ts";
 import { Button, Floating, IconButton } from "../base.ts";
 import {
-  AppMark, AppShelf, CompanionHandle, CompanionWindow, dockSpot, DropIntake, GatherBar, LinkGate, materialAttachment, MaterialList, NoticeStack, readSessionLink, RegionPicker, RewritePanel, SelectionPopup, SessionSwitch,
+  AppMark, AppShelf, CompanionHandle, CompanionWindow, dockSpot, DropIntake, GatherBar, LinkGate, materialAttachment, MaterialList, NoticeStack, RegionPicker, RewritePanel, SelectionPopup, SessionSwitch,
   SharingBar, TrayIcon, TrayPanel, trayStatus, WindowPicker,
   type Adoption, type AppLink, type DesktopNotice, type DockSpot, type DroppedStuff, type GatherSource, type HandleMove, type LinkReading, type Material, type RegionPick, type ReturnDelivery, type SelectionAction, type SourceApp, type WindowShare,
 } from "../index.ts";
@@ -133,7 +133,7 @@ export function Desk() {
     // 带来的文字只放进输入框，发不发由人决定。
     if (draft) after(() => editor.current?.insert(draft), 60);
   };
-  const receive = (address: string) => { setReading(readSessionLink(address, { schemes: ["demo"] })); show("link"); };
+  const receive = () => { setReading({ ok: true, scheme: "demo", link: { session: "weekly", from: "邮件", draft: "把第二节缩成三句话，数字都保留。" } }); show("link"); };
   const target = reading?.ok ? sessions.find((item) => item.id === reading.link.session) : undefined;
 
   /* ---- 把手 ---- */
@@ -157,7 +157,7 @@ export function Desk() {
         <Button size="sm" variant="solid" icon="chat" onClick={() => show("talk")}>唤起小窗</Button>
         <Button size="sm" icon="crop" onClick={() => { setOpen(false); setRegion(true); }}>截屏</Button>
         <Button size="sm" icon="edit" onClick={disturb}>别人改了原文</Button>
-        <Button size="sm" icon="link" onClick={() => receive(`demo://session/weekly?from=${encodeURIComponent("邮件")}&draft=${encodeURIComponent("把第二节缩成三句话，数字都保留。")}`)}>收到一个链接</Button>
+        <Button size="sm" icon="link" onClick={receive}>收到一个链接</Button>
         <Button size="sm" icon="bell" onClick={() => setNotices((old) => [...old, { ...firstNotices[3]!, id: `n${next()}`, at: Date.now() }])}>来一条通知</Button>
       </div>
       <div ref={stage} className="du-companion-demo-stage">

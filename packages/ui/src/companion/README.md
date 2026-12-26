@@ -20,7 +20,7 @@ import { Companion } from "@daoris/ui";
 | 拖入与连着的应用 | `DropIntake` `AppShelf` `AppLinks` `SharingBar` | `glanceDrop` `readDrop` `beginAppDrag` |
 | 选中文字 | `SelectionPopup` `SelectionToolbar` `RewritePanel` `VersionCompare` | `revisionParts` `hunksOf` `mergeRevision` |
 | 放回来源 | `ReturnBar` `DeliveryMark` | |
-| 回到会话 | `SessionReturn` `LinkGate` | `buildSessionLink` `readSessionLink` |
+| 回到会话 | `SessionReturn` `LinkGate` | |
 | 通知 | `NoticeStack` `NoticeCard` `QuickReply` | `pileNotices` |
 | 托盘 | `TrayPanel` `TrayIcon` | `trayStatus` `groupTray` `trayImage` |
 
@@ -72,7 +72,7 @@ import { Companion } from "@daoris/ui";
 
 链接谁都能写，所以：
 
-1. 先用 `readSessionLink` 读。只认你给的 `schemes`，太长、残缺和别家的地址都会说明原因；看不见的控制字符和改变文字方向的标记会被去掉。
+1. 宿主先读地址，把结果写成 `LinkReading`。只认自己的 `scheme`，太长、残缺的说明是哪一种；看不见的控制字符和改变文字方向的标记要去掉。
 2. 再用 `LinkGate` 问一声。`from` 只当作对方自称；会话标题用自己这边存着的。
 3. `draft` 只放进输入框。不要替人发送，也不要因为链接就跳过权限确认。
 

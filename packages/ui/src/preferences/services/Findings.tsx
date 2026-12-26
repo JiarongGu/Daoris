@@ -20,7 +20,7 @@ function describe(words: ServiceWords, found: ServiceFinding): { title: ReactNod
 }
 
 export interface ServiceFindingsProps {
-  /** 用 serviceFindings 从读数里取，也可以加上宿主自己知道的。 */
+  /** 宿主认出来的问题，急的在前。 */
   findings: readonly ServiceFinding[];
   /** 现在有没有读数。没有就不说“没有问题”。 */
   watched?: boolean;

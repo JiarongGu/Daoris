@@ -5,7 +5,7 @@ import { Button } from "../../foundation/button.tsx";
 import { Icon } from "../../foundation/icon.tsx";
 import { cx, type Tone, isComposing } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
-import { compactNumber, estimateTokens, matches, percent } from "../core/text.ts";
+import { compactNumber, matches, percent } from "../core/text.ts";
 import type { Awaitable, Hue, LoadStatus, Origin, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { hueStyle, Load, Meta, originIcon, Section } from "../parts/basics.tsx";
@@ -82,7 +82,7 @@ export function KnowledgeNoteDialog({ note, onSubmit, onClose }: KnowledgeNoteDi
       footer={<><Button onClick={onClose} disabled={task.pending}>{common.cancel}</Button><Button type="submit" variant="solid" busy={task.pending}>{note ? common.save : w.noteAdd}</Button></>}>
       <div className="du-context-stack">
         <Field label={w.noteTitle} optional>{(field) => <Input {...field} value={title} placeholder={first} maxLength={120} onChange={setTitle} />}</Field>
-        <Field label={w.noteBody} error={tried && !text.trim() && common.required} action={text && `${common.about} ${common.tokens(compactNumber(estimateTokens(text)))}`}>
+        <Field label={w.noteBody} error={tried && !text.trim() && common.required}>
           {(field) => <Area {...field} data-autofocus="" autoFocus minRows={10} maxRows={18} value={text} placeholder={w.noteBodyPlaceholder} onChange={setText} />}
         </Field>
       </div>

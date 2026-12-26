@@ -2,8 +2,8 @@ import { useState } from "react";
 import { WordsProvider } from "../../foundation/words.tsx";
 import { Button, Segmented, Switch } from "../base.ts";
 import {
-  AppLinks, companionWords, DropIntake, LinkGate, MaterialList, NoticeStack, readSessionLink, ReturnBar, RewritePanel, SessionReturn, TrayIcon, TrayPanel, WindowPicker,
-  type CompanionStatus, type IncomingDrag, type LinkGateProps, type Material, type ReturnDelivery,
+  AppLinks, companionWords, DropIntake, LinkGate, MaterialList, NoticeStack, ReturnBar, RewritePanel, SessionReturn, TrayIcon, TrayPanel, WindowPicker,
+  type CompanionStatus, type IncomingDrag, type LinkGateProps, type LinkReading, type Material, type ReturnDelivery,
 } from "../index.ts";
 import { apps, links, notices, paragraphs, results, sessions, shots, targets, tasks, trayItems, trayKeys, wait, ways } from "./data.ts";
 import { Piece } from "./kit.tsx";
@@ -27,12 +27,12 @@ const deliveries: Record<ReturnDelivery["state"], [string, ReturnDelivery]> = {
   unavailable: ["放不回", { state: "unavailable" }],
 };
 
-const gates: Record<string, [string, Pick<LinkGateProps, "state" | "session" | "place">, string]> = {
-  ask: ["找到了", { state: "ask", session: sessions[1]! }, `demo://session/layout?from=${encodeURIComponent("日历")}&draft=${encodeURIComponent("先看靠窗的那种，顺便算一下能放几张桌子。")}`],
-  checking: ["正在找", { state: "checking" }, "demo://session/layout"],
-  missing: ["没有了", { state: "missing" }, `demo://session/old?draft=${encodeURIComponent("接着上次的清单往下做")}`],
-  elsewhere: ["在别处", { state: "elsewhere", place: "在“店里的电脑”上，那台现在没有开。" }, "demo://session/away"],
-  invalid: ["看不懂", {}, "other://session/layout"],
+const gates: Record<string, [string, Pick<LinkGateProps, "state" | "session" | "place">, LinkReading]> = {
+  ask: ["找到了", { state: "ask", session: sessions[1]! }, { ok: true, scheme: "demo", link: { session: "layout", from: "日历", draft: "先看靠窗的那种，顺便算一下能放几张桌子。" } }],
+  checking: ["正在找", { state: "checking" }, { ok: true, scheme: "demo", link: { session: "layout" } }],
+  missing: ["没有了", { state: "missing" }, { ok: true, scheme: "demo", link: { session: "old", draft: "接着上次的清单往下做" } }],
+  elsewhere: ["在别处", { state: "elsewhere", place: "在“店里的电脑”上，那台现在没有开。" }, { ok: true, scheme: "demo", link: { session: "away" } }],
+  invalid: ["看不懂", {}, { ok: false, fault: "scheme" }],
 };
 
 const drags: Record<string, [string, IncomingDrag | null]> = {
@@ -97,14 +97,14 @@ export function ReturnStates() {
   const [english, setEnglish] = useState(false);
   const [list, setList] = useState(notices);
   const [held, setHeld] = useState(false);
-  const [, props, address] = gates[gate]!;
+  const [, props, reading] = gates[gate]!;
   const drop = (ids: readonly string[]) => setList((old) => old.filter((item) => !ids.includes(item.id)));
   return (
     <WordsProvider locale={english ? "en" : "zh"}>
       <div className="du-companion-demo-grid">
         <Piece title="收到外来的链接" note="链接谁都能写，所以先问一声。带来的文字全部摆出来，只进输入框。">
           <Segmented size="sm" aria-label="链接的情形" value={gate} onChange={setGate} options={Object.entries(gates).map(([value, [label]]) => ({ value, label }))} />
-          <LinkGate key={gate} reading={readSessionLink(address, { schemes: ["demo"] })} {...props} onOpen={() => wait(900)} onNew={() => wait(500)} onFind={() => {}} onCancel={() => setGate("ask")} />
+          <LinkGate key={gate} reading={reading} {...props} onOpen={() => wait(900)} onNew={() => wait(500)} onFind={() => {}} onCancel={() => setGate("ask")} />
         </Piece>
         <Piece title="回到会话" note="停在哪里一眼看得到，地址可以贴到别处。">
           <SessionReturn session={sessions[0]!} places={["main", "here"]} onOpen={() => {}} />

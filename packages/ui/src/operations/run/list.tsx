@@ -1,7 +1,7 @@
 // 所有正在跑、在等、跑完的事。需要人的排最前；上下键在行之间走，空格选中，几个一起处理。
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { MeterTrack } from "../../foundation/meter.tsx";
-import { canAct, groupOf, groupRuns, isLive, phaseGroups } from "../core/lifecycle.ts";
+import { groupOf, groupRuns, isLive, phaseGroups } from "../core/lifecycle.ts";
 import { useWords } from "../settings.tsx";
 import type { PhaseGroup, RunAct, RunData, RunHandlers } from "../types.ts";
 import { useAct } from "../parts/act.ts";
@@ -157,7 +157,7 @@ export function RunList({ runs, current, label, grouped = true, folded, onFolded
         <div className="du-operations-batch" role="toolbar" aria-label={words.batch}>
           <strong>{words.picked(live.length)}</strong>
           {batch.map((one) => {
-            const ids = live.filter((id) => handler[one] && canAct(runs.find((run) => run.id === id)!.phase, one));
+            const ids = live.filter((id) => handler[one] && (runs.find((run) => run.id === id)!.acts?.includes(one) ?? true));
             return ids.length > 0 && <Button key={one} size="sm" tone={one === "stop" ? "danger" : "neutral"} busy={act.busy === one} disabled={!!act.busy && act.busy !== one} onClick={() => together(one, ids)}>{words.acts[one]}{ids.length < live.length && ` ${ids.length}`}</Button>;
           })}
           <Button size="sm" variant="ghost" shortcut="esc" onClick={() => setChosen([])}>{words.unpick}</Button>

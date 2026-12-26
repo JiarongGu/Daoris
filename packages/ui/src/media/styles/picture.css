@@ -58,8 +58,7 @@ button.du-media-picture-frame:disabled {
 /* 还没到的时候，一道很淡的光慢慢扫过 */
 .du-media-picture-frame[data-phase="loading"]::after,
 .du-media-picture-frame[data-phase="pending"]::after,
-.du-media-album-pending::after,
-.du-media-audio-drawing::after {
+.du-media-album-pending::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -98,8 +97,7 @@ button.du-media-picture-frame:disabled {
 
 @media (prefers-reduced-motion: reduce) {
   .du-media-picture-frame::after,
-  .du-media-album-pending::after,
-  .du-media-audio-drawing::after {
+  .du-media-album-pending::after {
     animation: none !important;
   }
 }

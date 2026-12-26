@@ -159,7 +159,7 @@ export function AssetPreview({ asset, deck, paint, actions, facts = [], details 
     }
     // 换素材时整个换新，缩放和进度不会串到下一份上
     if (kind === "image") return <ZoomPane key={asset.id} src={src} alt={name} width={asset.width} height={asset.height} />;
-    if (kind === "audio") return <AudioPlayer key={asset.id} src={src} title={name} deck={deck} peaks={asset.peaks ?? "auto"} duration={asset.duration} artwork={asset.thumb} />;
+    if (kind === "audio") return <AudioPlayer key={asset.id} src={src} title={name} deck={deck} peaks={asset.peaks} duration={asset.duration} artwork={asset.thumb} />;
     if (kind === "video") {
       return (
         <VideoPlayer key={asset.id} src={src} title={name} poster={asset.thumb} deck={deck} paint={paint} tracks={asset.tracks}

@@ -267,7 +267,7 @@ Mac 上 Ctrl 都可以换成 ⌘。输入法选词时的回车不会提交。对
 ## 组件不做的事
 
 - 不判断哪些记忆冲突、哪句指令被取代、来源可不可靠。这些由宿主算好传入。
-- `estimateTokens` 是粗略估算，要准请传 `countTokens` 或真实用量。
+- 词元数都由宿主给：`InstructionEditor` 的 `countTokens`、`InstructionLayer.tokens`、`BudgetShare.auto`。不给就不显示。
 - 列表没有虚拟滚动，条数很多时请由宿主分页。
 - 拖入文件只收浏览器交出的 `File`，不读取内容，也不展开文件夹。
 - Word、PDF 等格式的导出由宿主完成，组件只交出 Markdown。

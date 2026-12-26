@@ -20,13 +20,3 @@ export function toCsv<Row>(rows: readonly Row[], columns: readonly DataColumn<Ro
 export function toTsv(lines: readonly (readonly string[])[]): string {
   return lines.map((line) => line.map((text) => text.replace(/[\t\r\n]+/gu, " ")).join("\t")).join("\n");
 }
-
-/** 开头的标记让表格软件认出这是中文。 */
-export function downloadCsv(name: string, csv: string): void {
-  const link = document.createElement("a");
-  const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
-  link.href = url;
-  link.download = name.endsWith(".csv") ? name : `${name}.csv`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}

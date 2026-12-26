@@ -16,11 +16,11 @@ import "@daoris/ui/style.css";
 ## 通用约定
 
 - **数据归宿主。** 组件从不自己改运行、定时或额度。按下之后变成什么样，等宿主更新数据。
-- **给了哪个回调，才有哪个按钮。** 再看此刻的处境允不允许。两边都点头才画出来。
+- **给了哪个回调，才有哪个按钮。** `RunData.acts` 再写明此刻能做哪几样；不写就都能做。
 - **回调可以返回 Promise。** 等待时，按下的那个按钮显示进行中；被拒绝时，把 `Error.message` 写在按下的地方，已经填的内容保留。
 - **读不到就说读不到。** `used` 不写表示未知，画成斜纹，不会当作 0。过了重置时刻的旧读数留在条上，变成灰色，并写明之后没有新读数；它不再算作现在的余量。
 - **时刻**接受毫秒、ISO 字符串或 `Date`。定时规则里的时刻是所选时区的墙上时间，夏令时由日历组换算。
-- **倒数到点只通知，不行动。** 到了会调用 `onDue`，真正继续或重试的是宿主。
+- **结论由宿主给。** 接下来哪几次、额度紧不紧、谁在顶替、是不是在打转，都从属性进来。这里不推算，倒数到点也不替宿主动手。
 - **宽窄**看组件自己有多宽，不看窗口。放进侧栏会自动折成窄的样子。
 - 颜色、字号、间距都取自基础层变量，深浅色跟着 `data-theme`；类名都以 `du-operations-` 开头。开了“减少动态效果”时不播放动画。
 
@@ -48,8 +48,7 @@ import "@daoris/ui/style.css";
 | 等着 `held` | `queued` `paused` `limited` 额度用完在等重置 |
 | 已结束 `finished` | `done` `stopped` |
 
-每种处境能做什么写在 `core/lifecycle.ts` 的一张表里。`actsOf` `canAct` `phaseAfter` 都可以给宿主用，两边就不会说两样话。
-`phaseGroups` 是四组的次序，`groupOf` `groupRuns` `countPhases` 用来分组和计数；`isLive` 说时间还在不在走，`isSettled` 说是不是已经有了结果。
+`phaseGroups` 是四组的次序，`groupOf` `groupRuns` `countPhases` 用来分组和计数；`isLive` 说时间还在不在走。
 
 | 组件 | 用处 |
 | --- | --- |
@@ -103,13 +102,11 @@ import "@daoris/ui/style.css";
 | `ScheduleList` `ScheduleRow` | 定时工作：规则、下一次、最近几次的结果、开关 |
 | `UpcomingRuns` | 接下来一段时间里的每一次，按先后排 |
 | `OutcomeStrip` | 最近几次的结果，每格一次 |
-| `ScheduleEditor` | 新建和修改。写的时候就列出接下来五次；有说不通的地方不让存 |
+| `ScheduleEditor` | 新建和修改。写的时候问宿主的 `check(rule, zone)`：接下来几次、哪里说不通、要不要提醒；说不通的不让存 |
 | `RuleField` | 只要“什么时候”这一格 |
 
-纯函数：`nextRuns(rule, zone, after, count)` 算接下来几次；`ruleProblem` 说哪里不对；`runsPerDay` 估一天几次；`useRuleText()` 把规则说成一句话；`workdays` `weekend` 是现成的两组星期。
+每件定时工作接下来的时刻写在 `ScheduleData.next`，由宿主算。`useRuleText()` 把规则说成一句话。
 
-- 没有 31 日的月份跳过 31 日；`-1` 是当月最后一天，两者落在同一天只跑一次。
-- 拨快的那一夜，两个时刻落到同一刻，只跑一次。
 - `overlap` 管“上次还没做完”，`missed` 管“到点时电脑关着”。
 
 ## 从别的设备接着做
@@ -124,23 +121,20 @@ import "@daoris/ui/style.css";
 
 | 组件 | 用处 |
 | --- | --- |
-| `LimitMeter` | 一个窗口用了多少，时间过去了几成。给了 `length` 就估算会不会提前用完；不想估算时给 `ahead={false}` |
+| `LimitMeter` | 一个窗口用了多少。给了 `elapsed` 就画出时间走到哪里，给了 `runsOutAt` 就说照现在的用法哪一刻用完 |
 | `useLimitLines` | 同样的几个窗口写成一行行文字，用在菜单和小提示里。读法和 `LimitMeter` 一致，倒数会自己走 |
-| `AccountCard` `LimitBoard` | 一个账号的几个窗口；多个账号按余量排，读不到的不当作有余量 |
+| `AccountCard` `LimitBoard` | 一个账号的几个窗口；多个账号照给的次序排 |
 | `LimitNotice` | 用完之后怎么办。选项由宿主给，这里不猜 |
 | `ResourcePanel` | 处理器、内存等，以及同时能跑几件 |
 
-纯函数：`levelOf` `forecast` `tightest` `accountLevel` `freeAt` `byRoom`。几个窗口都用完时，`freeAt` 取最晚重置的那个。
-来源已经给出结论时写 `level`（`clear`、`close`、`spent`）和 `state`，组件照它说，不再按用量猜。来源不按百分比报时，`value` 写它自己的数。`readAt` 是什么时候读到的。窗口名字和长短由宿主读懂后传进来，这里不认识任何一家的写法。
+紧不紧写在 `level`（`clear`、`close`、`spent`）和 `state`，组件照它说，不按用量猜。来源不按百分比报时，`value` 写它自己的数。`readAt` 是什么时候读到的。窗口名字和长短由宿主读懂后传进来，这里不认识任何一家的写法。
 走势图没有内置：`LimitBoard` 的 `aside` 或旁边都可以放数据组的 `Sparkline`。
 
 ## 换人做与带过去什么
 
 `SwitchForm` 和 `SwitchDialog` 是同一份，前者直接放在页面里。先选人，再决定每样东西是原样带、只带摘要，还是留下，并实时画出对方装得下多少。`CarryList` 是其中的清单，可以单独用。
 
-`fitCarry(items, room)` 给出一个装得下的带法：先都原样带；装不下时，从 `weight` 最小、最占地方的开始压成摘要；还不够才留下。`fixed` 的一定原样带，连它们都放不下时结果仍然超出，界面会说明这个去处不合适。
-
-其余几个小函数：`roomOf(target)` 对方装得下多少（默认留两成余地），`wayOf` `sizeOf` 一样东西实际怎么带、占多少，`carried` 一共带多少。
+对方装得下多少写在 `room`，配好的带法写在 `plan`，都由宿主给；人还可以逐样改。`fixed` 的一定原样带。`wayOf` `sizeOf` 说一样东西实际怎么带、占多少，`carried` 说一共带多少。
 
 ### 同一位换个模型
 
@@ -163,7 +157,7 @@ import "@daoris/ui/style.css";
 | `CrewLine` | 一位成员一行：是谁、处境、手上几件。给 `open` 就能展开，展开的内容由使用方放在它下面 |
 | `LoadBar` | 手上各有几件，一件一格，旁边写成文字 |
 
-`checkCrew(roles, agents)` 逐个职责看：必需的没人担也没人顶、担任的人用不了又没人顶、和 `apartFrom` 里的职责出自同一厂家（自己审自己）。`acting` `standIn` 说这一刻真正是谁在做。
+担任的人用不了时，宿主把顶替的写进 `CrewRole.now`；排得不妥的地方写进 `issues`，`must` 是跑不起来，`should` 是能跑但不稳妥。
 
 会话组的 `HandoffTrail` 说的是“经过了谁”；`BatonTrack` 还要说出“退回来了”“还没轮到谁”和每一棒的职责，所以分开。单次交接的内容直接用会话组的 `HandoffCard`，选人交接用 `SwitchForm`。
 
@@ -175,15 +169,9 @@ import "@daoris/ui/style.css";
 | `RepairRounds` | 一轮轮修补：找到几个、修好几个、还剩几个。到了 `most` 就该问人 |
 | `LoopNotice` | 看出在打转时出现：依据是哪几次、怎么拉回来 |
 
-`readGate(verdicts, version)` 说能不能放行；没有任何结论时不放行。`findLoop(attempts)` 认三种打转：
+过不过由宿主说：每条结论的 `holds` 说它还拦着没有；没有任何结论时不放行。打转也由宿主认出来，写成 `finding`：同一种失败连着来（`same-failure`）、改过去又改回来（`back-and-forth`）、一轮轮地修问题没少（`no-progress`）。
 
-| 种类 | 什么时候算 |
-| --- | --- |
-| `same-failure` | 同一种失败（`sign` 相同）连着三次，中间没有通过 |
-| `back-and-forth` | 内容（`shape`）甲乙甲乙，至少回到原样两次 |
-| `no-progress` | 连着三轮，剩下的问题（`open`）没有变少 |
-
-它只数发生过的事，不猜原因。一条条意见的全文用会话组的 `ReviewCard`。
+一条条意见的全文用会话组的 `ReviewCard`。
 
 ## 通知与恢复
 

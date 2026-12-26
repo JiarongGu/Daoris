@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NumberField } from "../../forms/inputs/Number.tsx";
-import { MeterTrack, toneOfShare } from "../../foundation/meter.tsx";
+import { MeterTrack } from "../../foundation/meter.tsx";
 import { cx } from "../../foundation/utils.ts";
 import { PickerChip } from "../parts/chip.tsx";
 import type { BudgetUnit, BudgetValue } from "../types.ts";
@@ -46,7 +46,7 @@ export function BudgetControl({ units, value, onChange, used }: BudgetControlPro
         <span>{unit.name}</span>
       </label>
       {value && used !== undefined && (
-        <div className="du-prompt-budget-used"><span>{used >= value.limit ? words.budget.reached : words.budget.used(write(used), write(value.limit))}</span><MeterTrack label={words.budget.title} share={used / Math.max(value.limit, 1e-9)} tone={toneOfShare(used / Math.max(value.limit, 1e-9), [0.8, 1], "neutral")} /></div>
+        <div className="du-prompt-budget-used"><span>{used >= value.limit ? words.budget.reached : words.budget.used(write(used), write(value.limit))}</span><MeterTrack label={words.budget.title} share={used / Math.max(value.limit, 1e-9)} tone={used >= value.limit ? "danger" : "neutral"} /></div>
       )}
       <p className="du-prompt-panel-note">{words.budget.detail}</p>
     </div>

@@ -79,13 +79,6 @@
   min-width: 0;
 }
 
-.du-media-audio-drawing {
-  position: relative;
-  overflow: hidden;
-  border-radius: var(--du-radius-sm);
-  background: var(--du-muted);
-}
-
 .du-media-audio-row {
   display: grid;
   grid-template-columns: 1fr auto 1fr;

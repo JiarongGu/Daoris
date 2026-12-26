@@ -3,7 +3,7 @@ import { Icon } from "./core/icons.tsx";
 import { Button, IconButton } from "../foundation/button.tsx";
 import { useDeckSource, useDeckState, useMediaDeck, type MediaDeck } from "./core/deck.ts";
 import { cx } from "./core/hooks.ts";
-import { usePeaks, type Peaks, type UsePeaksOptions } from "./core/peaks.ts";
+import type { Peaks } from "./core/peaks.ts";
 import { formatTime } from "./core/time.ts";
 import type { Chapter, Marker, Span } from "./core/types.ts";
 import { useMediaWords } from "./core/words.tsx";
@@ -23,10 +23,8 @@ export interface AudioPlayerProps {
   artwork?: string;
   /** 自带一台播放机，好让字幕稿、标记列表和它同步。 */
   deck?: MediaDeck;
-  /** 波形峰值；"auto" 从文件里算；不给就用普通进度条。 */
-  peaks?: Peaks | "auto";
-  /** 自动波形的采样点数和文件大小预算。仅在 peaks 为 auto 时使用。 */
-  peakOptions?: UsePeaksOptions;
+  /** 波形峰值，由宿主算好给进来；不给就用普通进度条。 */
+  peaks?: Peaks;
   /** 文件读到之前先显示的总长，秒。 */
   duration?: number;
   /** compact：一行，适合会话里的语音；full：带标题、波形和全部控制。 */
@@ -48,7 +46,7 @@ export interface AudioPlayerProps {
 
 /** 音频播放器。同一页里一次只响一个。 */
 export function AudioPlayer({
-  src, title, subtitle, artwork, deck: given, peaks, peakOptions, duration = 0, layout = "full", chapters, markers, onMarkerMove, onMarkerAdd,
+  src, title, subtitle, artwork, deck: given, peaks, duration = 0, layout = "full", chapters, markers, onMarkerMove, onMarkerAdd,
   sectionable = false, onSectionChange, actions, onEnded, className, style,
 }: AudioPlayerProps) {
   const words = useMediaWords();
@@ -56,10 +54,8 @@ export function AudioPlayer({
   const deck = given ?? own;
   const state = useDeckState(deck);
   useDeckSource(deck, src);
-  const drawn = usePeaks(peaks === "auto" ? src : undefined, peakOptions);
   const [selection, setSelection] = useState<Span | null>(null);
   const compact = layout === "compact";
-  const levels = peaks === "auto" ? drawn.peaks : peaks;
   const broken = state.problem !== null && state.problem !== "blocked";
   const disabled = !src || broken;
   const looping = state.section !== null;
@@ -74,12 +70,10 @@ export function AudioPlayer({
     if (!section || looping) deck.setSection(section);
   };
 
-  const track = levels ? (
-    <Waveform peaks={levels} deck={deck} duration={duration} disabled={disabled} height={compact ? 30 : 76} markers={compact ? undefined : markers}
+  const track = peaks ? (
+    <Waveform peaks={peaks} deck={deck} duration={duration} disabled={disabled} height={compact ? 30 : 76} markers={compact ? undefined : markers}
       onMarkerMove={onMarkerMove} selection={selection} onSelectionChange={sectionable && !compact ? select : undefined} maxZoom={compact ? 1 : undefined}
       label={`${title}，${words.progress}`} />
-  ) : peaks === "auto" && drawn.status === "loading" ? (
-    <div className="du-media-audio-drawing" role="status" aria-label={words.loading} style={{ height: compact ? 30 : 76 }} />
   ) : (
     <SeekBar deck={deck} duration={duration} disabled={disabled} chapters={chapters} markers={markers} label={`${title}，${words.progress}`} />
   );
@@ -108,9 +102,6 @@ export function AudioPlayer({
             {actions && <div className="du-media-audio-acts">{actions}</div>}
           </header>
           <div className="du-media-audio-track">{track}</div>
-          {peaks === "auto" && (drawn.status === "failed" || drawn.status === "large") && !broken && (
-            <p className="du-media-hint">{drawn.status === "large" ? words.waveformLarge : words.waveformFailed}</p>
-          )}
           {selection && (
             <div className="du-media-section">
               <span>{words.section}</span>

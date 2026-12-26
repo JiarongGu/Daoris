@@ -58,18 +58,16 @@ export interface RunNoticeProps {
   run: Pick<RunData, "phase" | "hold" | "problem">;
   /** 右边的操作。 */
   action?: ReactNode;
-  /** 等的时刻到了。继续不继续由宿主决定。 */
-  onDue?: () => void;
 }
 
 /** 被什么拦住、出了什么错。没有要说的就什么都不画。 */
-export function RunNotice({ run, action, onDue }: RunNoticeProps) {
+export function RunNotice({ run, action }: RunNoticeProps) {
   const words = useWords(), { hold, problem } = run;
   if (!hold && !problem) return null;
   return (
     <div className="du-operations du-operations-notice" data-tone={problem ? "danger" : phaseTone[run.phase]} role={problem ? "alert" : "status"}>
       <Icon name={problem ? "alert" : holdIcon[hold!.reason]} size="md" />
-      <span>{problem ?? hold!.text}{!problem && hold!.until !== undefined && <> · <Countdown to={hold!.until} prefix={words.goesOnIn} {...(onDue ? { onDone: onDue } : {})} /></>}</span>
+      <span>{problem ?? hold!.text}{!problem && hold!.until !== undefined && <> · <Countdown to={hold!.until} prefix={words.goesOnIn} /></>}</span>
       {action && <div className="du-operations-acts">{action}</div>}
     </div>
   );

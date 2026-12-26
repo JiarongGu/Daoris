@@ -3,7 +3,7 @@ export { DataTable, type DataTableProps } from "./table/DataTable.tsx";
 export { BulkBar, DataPager, DataTableTools, type BulkBarProps, type DataPagerProps, type DataTableToolsProps } from "./table/Tools.tsx";
 export { BarCell, StatusCell, TagsCell, TitleCell, type BarCellProps, type StatusCellProps, type TagsCellProps, type TitleCellProps } from "./table/cells.tsx";
 export { emptyView as emptyTableView } from "./table/layout.ts";
-export { downloadCsv, toCsv } from "./table/csv.ts";
+export { toCsv } from "./table/csv.ts";
 export type { CellContext, CellEditor, CellValue, DataColumn, DataTableHandle, DataTableView, Density, MoreRows, PinSide, SortDirection, SortRule } from "./table/types.ts";
 
 // 筛选

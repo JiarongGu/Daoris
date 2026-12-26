@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BarCell, BulkBar, DataPager, DataPanel, DataTable, DataTableTools, downloadCsv, emptyTableView, FacetList, choiceOf, Facts, FilterBar, formatDate, formatDuration, formatMoney, formatNumber, RangeHistogram, setRule, StatusCell, TagsCell, TitleCell, useFilters, ViewTabs, type DataColumn, type DataTableHandle, type DataTableView, type FilterField, type FilterRule, type MoreRows, type NumberRange, type SavedView } from "../index.ts";
+import { BarCell, BulkBar, DataPager, DataPanel, DataTable, DataTableTools, emptyTableView, FacetList, choiceOf, Facts, FilterBar, formatDate, formatDuration, formatMoney, formatNumber, RangeHistogram, setRule, StatusCell, TagsCell, TitleCell, useFilters, ViewTabs, type DataColumn, type DataTableHandle, type DataTableView, type FilterField, type FilterRule, type MoreRows, type NumberRange, type SavedView } from "../index.ts";
 import { Button } from "../../foundation/button.tsx";
 import { formatBytes } from "../../foundation/format.ts";
 import { Timestamp } from "../../foundation/time.tsx";
@@ -64,7 +64,7 @@ function Workbench() {
         onSave={(name) => { const id = `v${views.length}${name}`; setViews([...views, { id, name, state: { rules, view } }]); setCurrent(id); report("onSave", name); }}
         onUpdate={(id) => setViews(views.map((item) => item.id === id ? { ...item, state: { rules, view } } : item))} onRename={(id, name) => setViews(views.map((item) => item.id === id ? { ...item, name } : item))}
         onDelete={(id) => { setViews(views.filter((item) => item.id !== id)); show(views[0]!); }} />
-      <DataTableTools columns={columns} view={view} onViewChange={setView} defaultView={base} onExport={() => { downloadCsv("会话", table.current?.toCsv() ?? ""); report("onExport"); }} />
+      <DataTableTools columns={columns} view={view} onViewChange={setView} defaultView={base} onExport={() => report("onExport", `${table.current?.toCsv().length ?? 0} 个字`)} />
     </div>
     <div className="du-data-demo-tools"><FilterBar fields={fields} rules={rules} onRulesChange={setRules} query={query} onQueryChange={setQuery} placeholder="搜索任务、项目、发起人" facet={filters.facet} count={filters.rows.length} total={rows.length} /></div>
     <div className="du-data-demo-split" data-side={side || undefined}>
@@ -77,7 +77,7 @@ function Workbench() {
           rowActions={(row) => [{ id: "open", label: "打开会话", icon: "external", onSelect: () => report("打开", row.id) }, { id: "copy", label: "复制编号", icon: "copy", description: row.id, onSelect: () => void navigator.clipboard?.writeText(row.id) }, { id: "pause", label: row.state === "paused" ? "继续" : "暂停", icon: "pause", disabled: row.state === "done", onSelect: () => setRows(rows.map((item) => item.id === row.id ? { ...item, state: item.state === "paused" ? "running" : "paused" } : item)) }, { type: "separator" }, { id: "delete", label: "删除", icon: "trash", danger: true, onSelect: () => setRows(rows.filter((item) => item.id !== row.id)) }]}
           detail={(row) => <Facts columns={3} facts={[{ key: "id", label: "编号", value: row.id, copy: row.id, mono: true }, { key: "started", label: "开始", value: formatDate(row.started, "full") }, { key: "tools", label: "工具调用", value: `${row.tools} 次` }, { key: "tokens", label: "用量", value: formatNumber(row.tokens) }, { key: "tags", label: "标签", value: row.tags.join("、") }, { key: "note", label: "备注", value: row.note }]} />}
           onCellEdit={async (row, key, value) => { report("onCellEdit", `${row.id} · ${key} → ${value}`); await wait(700); if (key === "title" && String(value).includes("失败")) throw new Error("服务器没有接受这个名字"); setRows((old) => old.map((item) => item.id === row.id ? { ...item, [key]: value } : item)); }} />
-        <BulkBar count={selected.size} onClear={() => setSelected(new Set())}><Button size="sm" variant="ghost" icon="archive" onClick={() => { setRows(rows.filter((row) => !selected.has(row.id))); setSelected(new Set()); report("归档", `${selected.size} 项`); }}>归档</Button><Button size="sm" variant="ghost" icon="download" onClick={() => downloadCsv("选中的会话", table.current?.toCsv() ?? "")}>导出</Button></BulkBar>
+        <BulkBar count={selected.size} onClear={() => setSelected(new Set())}><Button size="sm" variant="ghost" icon="archive" onClick={() => { setRows(rows.filter((row) => !selected.has(row.id))); setSelected(new Set()); report("归档", `${selected.size} 项`); }}>归档</Button><Button size="sm" variant="ghost" icon="download" onClick={() => report("导出", `${selected.size} 项`)}>导出</Button></BulkBar>
       </div>
     </div>
   </DataPanel>;

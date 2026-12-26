@@ -1,5 +1,3 @@
-import { useEffect, useState } from "react";
-
 /** 一串 0 到 1 的峰值，均匀分布在整段声音上。 */
 export type Peaks = ArrayLike<number>;
 
@@ -48,50 +46,4 @@ export async function decodePeaks(data: ArrayBuffer, count = 1200): Promise<{ pe
   const audio = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(data);
   const channels = Array.from({ length: audio.numberOfChannels }, (_, index) => audio.getChannelData(index));
   return { peaks: peaksFrom(channels, count), duration: audio.duration };
-}
-
-export type PeaksStatus = "idle" | "loading" | "ready" | "failed" | "large";
-
-export interface UsePeaksOptions {
-  count?: number;
-  /** 超过这么多字节就不解码，状态是 large。解码后的声音比文件大十倍以上。默认 60 MiB。 */
-  limit?: number;
-}
-
-export interface PeaksResult {
-  status: PeaksStatus;
-  peaks?: Float32Array;
-  duration?: number;
-}
-
-/** 读取地址并算出波形。src 为空时不动；换地址或卸载时取消前一次。 */
-export function usePeaks(src: string | undefined, { count = 1200, limit = 60 * 1024 * 1024 }: UsePeaksOptions = {}): PeaksResult {
-  const [found, setFound] = useState<PeaksResult & { src?: string; count?: number; limit?: number }>({ status: "idle" });
-  useEffect(() => {
-    if (!src) return;
-    const stop = new AbortController();
-    const settle = (result: PeaksResult) => {
-      if (!stop.signal.aborted) setFound({ ...result, src, count, limit });
-    };
-    void (async () => {
-      try {
-        const response = await fetch(src, { signal: stop.signal });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        // 有的来源不报大小，读完再看一次；解码才是最占内存的一步
-        const announced = Number(response.headers.get("content-length") ?? 0);
-        const data = announced > limit ? undefined : await response.arrayBuffer();
-        if (!data || data.byteLength > limit) {
-          settle({ status: "large" });
-          stop.abort();
-          return;
-        }
-        settle({ status: "ready", ...await decodePeaks(data, count) });
-      } catch {
-        settle({ status: "failed" });
-      }
-    })();
-    return () => stop.abort();
-  }, [src, count, limit]);
-  if (!src) return { status: "idle" };
-  return found.src === src && found.count === count && found.limit === limit ? found : { status: "loading" };
 }

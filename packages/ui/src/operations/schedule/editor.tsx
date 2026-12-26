@@ -1,7 +1,7 @@
 // 新建和修改一件定时工作。写的时候就看得见接下来几次在哪一刻，保存前把说不通的地方指出来。
 import { useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { isEveryDay, isWorkdays, nextRuns, ruleProblem, runsPerDay, workdays, type ScheduleRule } from "../core/schedule.ts";
-import { momentText } from "../core/time.ts";
+import { isEveryDay, isWorkdays, workdays, type RuleCheck, type ScheduleRule } from "../core/schedule.ts";
+import { moment, momentText } from "../core/time.ts";
 import { addDays, joinDateTime, todayIn, type Weekday } from "../core/dates.ts";
 import { useClock, useOperationsSettings, useWords } from "../settings.tsx";
 import type { Handled, Participant, PlaceData } from "../types.ts";
@@ -113,6 +113,8 @@ export interface ScheduleEditorProps {
   events?: readonly { id: string; label: string }[];
   /** 排在最前面的时区。不给就用常用的几个，本机的和原来的总在里面；其余的可以搜。 */
   zones?: readonly string[];
+  /** 这条规则接下来在哪几刻跑、说不说得通。写的时候就会问。 */
+  check?: (rule: ScheduleRule, zone: string) => RuleCheck;
   onSave: (draft: ScheduleDraft) => Handled;
   onCancel?: () => void;
   /** 内容有没有改过。关掉窗口前要不要问，由外面决定。 */
@@ -123,7 +125,7 @@ export interface ScheduleEditorProps {
 
 const usual = ["Asia/Shanghai", "Asia/Tokyo", "Asia/Singapore", "Australia/Sydney", "Europe/London", "Europe/Berlin", "America/New_York", "America/Los_Angeles", "UTC"];
 
-export function ScheduleEditor({ value, agents = [], places = [], events, zones, onSave, onCancel, onDirtyChange, footer }: ScheduleEditorProps) {
+export function ScheduleEditor({ value, agents = [], places = [], events, zones, check, onSave, onCancel, onDirtyChange, footer }: ScheduleEditorProps) {
   const { words, zone: here, locale } = useOperationsSettings(), w = words.schedule, act = useAct(), now = useClock(), form = useRef<HTMLFormElement>(null), id = useId();
   const [draft, setDraft] = useState<ScheduleDraft>(() => ({
     title: "", prompt: "", rule: { kind: "daily", times: ["09:00"], weekdays: workdays }, zone: here, who: agents[0]?.id, place: places.find((one) => !one.blocked)?.id, overlap: "skip", missed: "run-once", ...value,
@@ -133,9 +135,8 @@ export function ScheduleEditor({ value, agents = [], places = [], events, zones,
     setDraft((was) => ({ ...was, ...change }));
     if (!dirty) { setDirty(true); onDirtyChange?.(true); }
   };
-  const { rule, zone } = draft, minute = Math.floor(now / 60_000) * 60_000;
-  const wrong = ruleProblem(rule, zone, minute), next = useMemo(() => (wrong ? [] : nextRuns(rule, zone, minute, 5)), [rule, zone, minute, wrong]);
-  const often = runsPerDay(rule), all = [...new Set([...(zones ?? usual), here, zone])];
+  const { rule, zone } = draft, { next = [], error: wrong, warning } = useMemo(() => check?.(rule, zone) ?? {}, [check, rule, zone]);
+  const all = [...new Set([...(zones ?? usual), here, zone])];
   const send = (event: FormEvent) => {
     event.preventDefault();
     event.stopPropagation();
@@ -151,13 +152,13 @@ export function ScheduleEditor({ value, agents = [], places = [], events, zones,
     <form ref={form} className="du-operations du-operations-editor" onSubmit={send} noValidate aria-busy={!!act.busy || undefined}>
       <Field label={w.name} required error={tried && !draft.title.trim() ? w.needName : undefined}><TextField value={draft.title} onChange={(title: string) => set({ title })} placeholder={w.nameHint} /></Field>
       <Field label={w.prompt} required error={tried && !draft.prompt.trim() ? w.needPrompt : undefined} hint={w.promptDetail}><TextArea value={draft.prompt} onChange={(prompt: string) => set({ prompt })} minRows={3} maxRows={12} placeholder={w.promptHint} /></Field>
-      <div data-wrong={wrong || undefined}>
-        <Field label={w.when} group error={wrong && (tried || dirty) ? w.problems[wrong] : undefined} warning={often > 24 ? w.often(often) : undefined}><RuleField value={rule} zone={zone} onChange={(next) => set({ rule: next })} {...(events ? { events } : {})} /></Field>
+      <div data-wrong={wrong ? "" : undefined}>
+        <Field label={w.when} group error={wrong && (tried || dirty) ? wrong : undefined} warning={warning}><RuleField value={rule} zone={zone} onChange={(next) => set({ rule: next })} {...(events ? { events } : {})} /></Field>
       </div>
       {rule.kind !== "event" && rule.kind !== "manual" && (
         <div className="du-operations-next">
           <ZonePicker label={w.zone} value={zone} favorites={all} onChange={(next) => set({ zone: next })} />
-          {next.length > 0 && <div><h4 id={`${id}-next`}>{w.nextFew}</h4><ol aria-labelledby={`${id}-next`}>{next.map((at) => <li key={at}>{momentText(at, now, zone, locale)}{zone !== here && <small>{w.here(momentText(at, now, here, locale))}</small>}</li>)}</ol></div>}
+          {next.length > 0 && <div><h4 id={`${id}-next`}>{w.nextFew}</h4><ol aria-labelledby={`${id}-next`}>{next.map((one) => { const at = moment(one)!; return <li key={at}>{momentText(at, now, zone, locale)}{zone !== here && <small>{w.here(momentText(at, now, here, locale))}</small>}</li>; })}</ol></div>}
         </div>
       )}
       <div className="du-operations-pair">

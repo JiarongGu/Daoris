@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
+import { useCallback, useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { cx, useLatest, useReducedMotion } from "../core/foundation.ts";
 import type { Area, ContentTarget, Rect } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
-import { assemblePreview, localOnlyPolicy } from "./bridge.ts";
 import "./frame.css";
 
 export type ConsoleLevel = "log" | "info" | "warn" | "error";
@@ -24,7 +23,7 @@ export type PreviewEvent =
   | { type: "ready"; title: string }
   | { type: "console"; level: ConsoleLevel; text: string }
   | { type: "error"; message: string; source?: string; stack?: string }
-  /** 策略拦下了一次对外请求。rule 是 frame-src 时，多半是页面想自己跳去别处；画面上会说明，并能回到原来的页面。 */
+  /** 策略拦下了一次对外请求。 */
   | { type: "blocked"; address: string; rule: string }
   /** 页面里点了一个链接。预览不会自己走掉，去不去由应用决定。 */
   | { type: "link"; address: string }
@@ -44,19 +43,14 @@ export interface PreviewHandle {
 }
 
 export interface PreviewFrameProps {
-  /** 要显示的页面源代码。改动即重新载入。 */
+  /** 要显示的页面源代码。改动即重新载入。内容安全策略、点选和报错用的脚本，由宿主先写进去。 */
   html?: string | undefined;
-  /** 或者一个地址，例如本机的预览服务。页面里放了 previewBridge(token) 才有点选和报错。 */
+  /** 或者一个地址，例如本机的预览服务。 */
   src?: string | undefined;
   title: string;
-  /** 内容安全策略。默认不许任何对外请求，也不许页面自己跳走；false 是都不管。只对 html 生效。 */
-  policy?: string | false | undefined;
-  /**
-   * 沙箱许可。默认许脚本；策略里写明 form-action 'none' 时也许表单，页面能收到提交事件，但什么都发不出去。
-   * 绝不要给不可信的内容加 allow-same-origin。
-   */
+  /** 沙箱许可，默认只许脚本。绝不要给不可信的内容加 allow-same-origin。 */
   sandbox?: string | undefined;
-  /** 与页面约好的暗号。用 src 时要和放进页面的一致。 */
+  /** 与页面里那段脚本约好的暗号。对不上的消息一律不听。 */
   token?: string | undefined;
   /** 点选元素：移动时描边，点下去报告，页面自己不响应。 */
   picking?: boolean | undefined;
@@ -94,12 +88,11 @@ function readFacts(value: unknown): ElementFacts {
 let picks = 0;
 
 /** 隔离的网页预览。页面在自己的沙箱里跑，碰不到外面；外面靠消息知道它出了什么错、用户点了哪里。 */
-export function PreviewFrame({ html, src, title, policy = localOnlyPolicy, sandbox, token, picking = false, marks, vars, reloads = 0, onEvent, onCall, ref, className }: PreviewFrameProps) {
+export function PreviewFrame({ html, src, title, sandbox = "allow-scripts", token, picking = false, marks, vars, reloads = 0, onEvent, onCall, ref, className }: PreviewFrameProps) {
   const frame = useRef<HTMLIFrameElement>(null);
   const own = useId();
   const word = token ?? own;
   const [ready, setReady] = useState(0);
-  const allowed = sandbox ?? (html !== undefined && policy && policy.includes("form-action 'none'") ? "allow-scripts allow-forms" : "allow-scripts");
   const emit = useLatest(onEvent);
   const answer = useLatest(onCall);
   const calm = useReducedMotion();
@@ -107,19 +100,14 @@ export function PreviewFrame({ html, src, title, policy = localOnlyPolicy, sandb
   const line = useLatest(t.stage.line);
   const refused = useLatest(() => t.stage.noCall);
   const callable = onCall !== undefined;
-  // 里面那层只用第一次的标题：给产物改个名，不该让页面重来、把填到一半的内容弄丢。
-  const [firstTitle] = useState(title);
-  const built = useMemo(() => (html === undefined ? undefined : assemblePreview(html, word, policy, allowed, firstTitle, { strayed: t.stage.strayed, back: t.stage.strayedBack }, t.elements)), [html, word, policy, allowed, firstTitle, t.stage.strayed, t.stage.strayedBack, t.elements]);
-  const page = built?.html;
-  const nested = built?.nested ?? false;
-  /** 真正的页面。套了壳的在里面一层。 */
-  const inside = useCallback((): Window | null | undefined => { const outer = frame.current?.contentWindow; return nested ? outer?.[0] : outer; }, [nested]);
+  const inside = useCallback((): Window | null | undefined => frame.current?.contentWindow, []);
 
   // 换了页面：画好之前先不露面，免得闪一下白；上一页批注的位置也不再算数。
-  const source = `${reloads}/${page ?? src ?? ""}`;
+  const source = `${reloads}/${html ?? src ?? ""}`;
   const [shown, setShown] = useState<string>();
   const show = useLatest(() => setShown(source));
-  useEffect(() => { emit({ type: "areas", areas: {} }); }, [source, emit]);
+  const heard = useLatest(() => ready > 0);
+  useEffect(() => { if (heard()) emit({ type: "areas", areas: {} }); }, [source, emit, heard]);
 
   const post = (message: Record<string, unknown>) => inside()?.postMessage({ ...message, daoris: word }, "*");
   const send = useLatest(post);
@@ -127,16 +115,15 @@ export function PreviewFrame({ html, src, title, policy = localOnlyPolicy, sandb
   useImperativeHandle(ref, () => ({
     reveal: (locator) => send({ type: "reveal", locator, calm }),
     deselect: () => send({ type: "deselect" }),
-    focus: () => { frame.current?.focus(); if (nested) inside()?.focus(); },
-  }), [send, calm, nested, inside]);
+    focus: () => frame.current?.focus(),
+  }), [send, calm]);
 
   useEffect(() => {
     const listen = (event: MessageEvent) => {
       const node = frame.current;
       const data = record(event.data);
       if (!node || !event.source || data.daoris !== word) return;
-      // 壳只会报告一件事：里面的页面想自己跳走，被拦下了。
-      if (event.source !== inside() && !(nested && data.type === "blocked" && event.source === node.contentWindow)) return;
+      if (event.source !== inside()) return;
       // 预览可能被缩放过，页面里的坐标要按比例换到外面来。
       const outer = node.getBoundingClientRect();
       const scale = node.offsetWidth > 0 ? outer.width / node.offsetWidth : 1;
@@ -178,7 +165,7 @@ export function PreviewFrame({ html, src, title, policy = localOnlyPolicy, sandb
     };
     window.addEventListener("message", listen);
     return () => window.removeEventListener("message", listen);
-  }, [word, emit, line, answer, refused, send, show, callable, inside, nested]);
+  }, [word, emit, line, answer, refused, send, show, callable, inside]);
 
   // 页面每次准备好，都把现在的状态再交代一遍。
   const markKey = JSON.stringify(marks ?? {});
@@ -192,7 +179,7 @@ export function PreviewFrame({ html, src, title, policy = localOnlyPolicy, sandb
   useEffect(() => { if (ready) send({ type: "vars", values: JSON.parse(varKey) as unknown }); }, [ready, varKey, send]);
 
   return (
-    <iframe key={reloads} ref={frame} title={title} sandbox={allowed} referrerPolicy="no-referrer" data-shown={shown === source || undefined} onLoad={() => show()} className={cx("du-artifacts-preview", className)}
-      {...(page === undefined ? { src } : { srcDoc: page })} />
+    <iframe key={reloads} ref={frame} title={title} sandbox={sandbox} referrerPolicy="no-referrer" data-shown={shown === source || undefined} onLoad={() => show()} className={cx("du-artifacts-preview", className)}
+      {...(html === undefined ? { src } : { srcDoc: html })} />
   );
 }

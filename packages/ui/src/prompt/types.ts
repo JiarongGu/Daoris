@@ -196,6 +196,8 @@ export interface UsageWindow {
   label: string;
   /** 0 到 1，可以超过 1。没有报告就不写，也就不画进度。 */
   used?: number;
+  /** 紧不紧，由宿主说。不给就只摆用量。 */
+  level?: "clear" | "close" | "spent";
   /** 厂家原来的说法：142 / 500 次。 */
   value?: string;
   resets?: Moment;

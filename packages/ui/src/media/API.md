@@ -6,7 +6,7 @@
 import { Media } from "@daoris/ui";
 import "@daoris/ui/style.css";
 
-<Media.AudioPlayer src={url} title="采访录音" peaks="auto" />
+<Media.AudioPlayer src={url} title="采访录音" peaks={peaks} />
 ```
 
 每个参数的说明写在类型上，画廊的“公开接口”页会列出来。这里讲怎么选、怎么拼，和用之前要知道的事。
@@ -77,8 +77,8 @@ const deck = Media.useMediaDeck();
 - 裁剪结果的坐标是转过九十度之后的图上的像素。`renderCrop` 从别的网站取图时，对方要允许跨域读取，否则会失败并提示。
 - `Cropper` 默认留一圈边，框住大部分画面。编辑已有图片时加 `whole`，开始和重置都是整张；再给 `onKeep`，原样没动时就不重新生成。放在弹窗里、直接收文件内容的是 Forms 的 `ImageEditor`，它的文字也由 `MediaWordsProvider` 换。
 - 手里是 `Blob` 不是地址时，用 `useObjectUrl` 换成能放进 `src` 的地址，换掉或离开时自己释放。
-- `peaks="auto"` 会把整个文件读进内存解码，默认超过 60 MiB 时不画波形，不影响播放。通过 AudioPlayer 的 peakOptions.limit 配置字节数，或传入 Infinity 取消预算。长录音请提前算好峰值传进来。
-- 用了内容安全策略时，本地文件和自动波形需要在 `img-src`、`media-src`、`connect-src` 里允许 `blob:`。
+- 波形的峰值由宿主给。拿到文件内容后，`decodePeaks(data)` 解码并取峰值；已经有采样时用 `peaksFrom(channels)`。解码后的声音比文件大十倍以上，长录音请提前算好。
+- 用了内容安全策略时，本地文件需要在 `img-src`、`media-src` 里允许 `blob:`。
 - 小窗播放只对有真实画面的视频出现；用 `paint` 画的画面没有小窗。系统不许全屏时，会改为铺满当前窗口。
 - `describeFile` 得到的素材占着内存，用完调用 `releaseAsset`。
 - SRT 没有说话人字段，导出时写成“姓名：内容”，再读回来会成为正文的一部分。需要保留说话人请用 VTT。

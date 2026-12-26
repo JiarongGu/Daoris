@@ -229,7 +229,9 @@ export interface MethodTrial {
   stage: "trial" | "adopted" | "retired";
   wins: number;
   losses: number;
-  /** 试够几次才好判断。 */
+  /** 证据够不够推广，由宿主说。 */
+  ready?: boolean;
+  /** 还要试到几次才好判断。 */
   needed?: number;
   /** 和原来比，例如“返工从 3 次降到 1 次”。 */
   against?: string;
@@ -256,8 +258,8 @@ export function MethodTrials({ methods, onAdopt, onRetire, onOpenEvidence, class
         <ul className="du-context-methods">
           {methods.map((method) => {
             const tried = method.wins + method.losses;
-            const missing = Math.max(0, (method.needed ?? 3) - tried);
-            const good = missing === 0 && method.wins >= tried * 0.7;
+            const missing = Math.max(0, (method.needed ?? tried) - tried);
+            const good = missing === 0 && !!method.ready;
             return (
               <li key={method.id} className="du-context-panel du-context-pad du-context-stack" data-stage={method.stage}>
                 <div className="du-context-row du-context-wrap"><h3 className="du-context-strong du-context-grow">{method.title}</h3><Badge tone={method.stage === "adopted" ? "success" : method.stage === "trial" ? "accent" : "neutral"}>{w.stages[method.stage]}</Badge></div>

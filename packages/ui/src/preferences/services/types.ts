@@ -79,7 +79,7 @@ export type LayerWork = "unobserved" | "unseen" | "gone" | "nowhere" | "quiet" |
 
 interface Found { id: string; target: ServiceTarget }
 
-/** 从一份读数里直接看得出来的问题。told 留给宿主：读数之外才知道的事。 */
+/** 需要留意的一处。前几种读数里就看得出来，told 是读数之外才知道的事。 */
 export type ServiceFinding = Found & (
   | { what: "failed"; text?: string }
   | { what: "gone" }

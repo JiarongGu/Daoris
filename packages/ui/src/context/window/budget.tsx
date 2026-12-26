@@ -1,9 +1,9 @@
 import { RangeInput } from "../../foundation/input.tsx";
-import { useMemo, type CSSProperties } from "react";
+import { type CSSProperties } from "react";
 import { Button } from "../../foundation/button.tsx";
 import { useControlled } from "../../foundation/hooks.ts";
 import { useTask } from "../core/hooks.ts";
-import { clamp, compactNumber } from "../core/text.ts";
+import { compactNumber } from "../core/text.ts";
 import type { Awaitable, Hue, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { hueStyle, Section } from "../parts/basics.tsx";
@@ -20,44 +20,14 @@ export interface BudgetShare {
   hue?: Hue;
   min?: number;
   max?: number;
-  /** 现在实际需要多少，用来自动分配和提示不够。 */
+  /** 没有指定时，宿主自动分给它多少。跟着 onDraftChange 重算。 */
+  auto?: number;
+  /** 现在实际需要多少，用来提示不够。 */
   needed?: number;
 }
 
 /** 指定了词元数的分类；没有出现的就是自动。 */
 export type BudgetPlan = Readonly<Record<string, number>>;
-
-/** 指定的先占，剩下的按需要分给自动的，各自不越过上下限。 */
-export function allocateBudget(total: number, shares: readonly BudgetShare[], plan: BudgetPlan): Map<string, number> {
-  const result = new Map<string, number>();
-  const bound = (share: BudgetShare, value: number) => clamp(value, share.min ?? 0, share.max ?? total);
-  let left = total;
-  let open: BudgetShare[] = [];
-  for (const share of shares) {
-    const fixed = plan[share.id];
-    if (fixed === undefined) { open.push(share); continue; }
-    const value = bound(share, fixed);
-    result.set(share.id, value);
-    left -= value;
-  }
-  // 碰到上下限的先定下来，其余的重新分，直到不再有人越界
-  while (open.length > 0) {
-    const weight = open.reduce((sum, share) => sum + (share.needed ?? 1), 0) || 1;
-    const room = Math.max(0, left);
-    const stuck = open.filter((share) => { const want = (room * (share.needed ?? 1)) / weight; return bound(share, want) !== want; });
-    if (stuck.length === 0) {
-      for (const share of open) result.set(share.id, Math.round((room * (share.needed ?? 1)) / weight));
-      break;
-    }
-    for (const share of stuck) {
-      const value = bound(share, (room * (share.needed ?? 1)) / weight);
-      result.set(share.id, Math.round(value));
-      left -= value;
-    }
-    open = open.filter((share) => !stuck.includes(share));
-  }
-  return result;
-}
 
 export interface ContextBudgetProps extends RootProps {
   total: number;
@@ -81,7 +51,7 @@ export function ContextBudget({ total, shares, value, draft, onDraftChange, onSa
   const { budget: w, common } = useContextWords();
   const [plan, setPlan] = useControlled(draft, value, onDraftChange);
   const task = useTask();
-  const given = useMemo(() => allocateBudget(total, shares, plan), [total, shares, plan]);
+  const given = new Map(shares.map((share) => [share.id, plan[share.id] ?? share.auto ?? 0]));
   const sum = [...given.values()].reduce((all, each) => all + each, 0);
   const over = sum - total;
   const step = Math.max(1, Math.round(total / 200));

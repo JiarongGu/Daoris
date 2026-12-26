@@ -1,7 +1,7 @@
 // 半路换人、换型号。对方的窗口有多大、带什么过去、哪些只带摘要，换之前就看得清楚。
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { commandKey, isComposing } from "../../foundation/utils.ts";
-import { carried, fitCarry, roomOf, sizeOf, wayOf, type CarryItem, type CarryWay } from "../core/carry.ts";
+import { carried, sizeOf, wayOf, type CarryItem, type CarryPlan, type CarryWay } from "../core/carry.ts";
 import type { LimitLevel } from "../core/limits.ts";
 import { fold } from "../../foundation/search.ts";
 import { useWords } from "../settings.tsx";
@@ -14,10 +14,12 @@ import "./switch.css";
 
 export interface SwitchTarget {
   who: Participant;
-  /** 对方一次能装多少字元。不知道就不写，也就不算装不装得下。 */
+  /** 对方一次能装多少字元。 */
   window?: number;
-  /** 给它开工留的余地。默认留两成。 */
-  reserve?: number;
+  /** 扣掉它开工要留的余地，还装得下多少。不写就不算装不装得下。 */
+  room?: number;
+  /** 宿主替它配好的带法：什么原样带，什么只带摘要。 */
+  plan?: CarryPlan;
   limit?: LimitLevel;
   /** 适合在哪里，或者为什么推荐。 */
   detail?: string;
@@ -34,19 +36,20 @@ export interface CarryListProps {
   onChange: (plan: Record<string, CarryWay>) => void;
   /** 装得下多少。不知道就不写。 */
   room?: number | undefined;
+  /** 宿主配好的、装得下的带法。给了，超出时才有“帮我配到装得下”。 */
+  fitted?: CarryPlan | undefined;
   disabled?: boolean;
 }
 
 /** 带什么过去。上面一条按种类分色，超出的部分看得见；每一件可以原样、只带摘要、不带。 */
-export function CarryList({ items, plan, onChange, room, disabled }: CarryListProps) {
+export function CarryList({ items, plan, onChange, room, fitted, disabled }: CarryListProps) {
   const words = useWords(), w = words.switching, total = carried(items, plan), over = room !== undefined && total > room, scale = Math.max(total, room ?? 0, 1);
-  const best = useMemo(() => room === undefined ? undefined : fitCarry(items, room), [items, room]), fits = !!best && carried(items, best) <= room!;
   return (
     <div className="du-operations du-operations-carry">
       <div className="du-operations-carry-head">
         <h4>{w.carries}</h4>
         {room !== undefined && <span data-over={over || undefined} role="status">{over ? w.over(words.size(total - room)) : w.fits(words.size(total), words.size(room))}</span>}
-        {over && fits && <Button size="xs" variant="soft" tone="accent" disabled={disabled} onClick={() => onChange(best!)}>{w.makeFit}</Button>}
+        {over && fitted && <Button size="xs" variant="soft" tone="accent" disabled={disabled} onClick={() => onChange({ ...fitted })}>{w.makeFit}</Button>}
       </div>
       {room !== undefined && <div className="du-operations-carry-bar" role="img" aria-label={w.fits(words.size(total), words.size(room))}>
         {items.map((item, at) => { const size = sizeOf(item, plan); return size > 0 && <i key={item.id} data-hue={at % 8 + 1} data-brief={wayOf(item, plan) === "brief" || undefined} style={{ inlineSize: `${(size / scale) * 100}%` }} title={`${item.label} · ${words.size(size)}`} />; })}
@@ -93,13 +96,13 @@ const nothing: readonly CarryItem[] = [], seekable = 6;
 function useSwitch({ targets, items = nothing, onTarget, onSwitch }: SwitchFormProps, open = true) {
   const words = useWords(), w = words.switching, act = useAct(), clear = act.clear, tell = useLatest(onTarget), [query, setQuery] = useState("");
   const [to, setTo] = useState<string>(), [plan, setPlan] = useState<Record<string, CarryWay>>({}), [note, setNote] = useState("");
-  const target = targets.find((one) => one.who.id === to), room = target && roomOf(target);
+  const target = targets.find((one) => one.who.id === to), room = target?.room;
   const take = (id: string) => {
-    const next = targets.find((one) => one.who.id === id), fits = next && roomOf(next);
+    const next = targets.find((one) => one.who.id === id);
     if (!next) return;
     setTo(id);
-    // 换一个窗口大小不同的人，带法要重新配。
-    setPlan(fits === undefined ? {} : fitCarry(items, fits));
+    // 换一个人，带法跟着换成配给他的那份。
+    setPlan({ ...next.plan });
     tell(id);
   };
   useEffect(() => {
@@ -124,7 +127,7 @@ function useSwitch({ targets, items = nothing, onTarget, onSwitch }: SwitchFormP
           description: [one.who.role, [one.who.maker, one.who.model].filter(Boolean).join(" "), one.window !== undefined && words.size(one.window), one.detail].filter(Boolean).join(" · "),
         }))} />
         {!shown.length && <p className="du-operations-quiet">{words.noMatch(query.trim())}</p>}
-        {target && items.length > 0 && <CarryList items={items} plan={plan} room={room} disabled={!!act.busy} onChange={setPlan} />}
+        {target && items.length > 0 && <CarryList items={items} plan={plan} room={room} fitted={target.plan} disabled={!!act.busy} onChange={setPlan} />}
         <Field label={w.note} optional><TextArea value={note} onChange={setNote} minRows={2} maxRows={6} placeholder={w.noteHint} /></Field>
         <Problem>{act.problem}</Problem>
       </div>

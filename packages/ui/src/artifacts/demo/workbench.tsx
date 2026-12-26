@@ -114,8 +114,8 @@ export function WorkbenchScene() {
       {paged && (
         <div className="du-artifacts-demo-fill">
           <PreviewFrame ref={frame} html={content.html} title={`${artifact.title}的预览`} reloads={context.reloads} picking={picking && !drawing} marks={marks} vars={tweakVars(tweaks)} onEvent={onPreview} />
-          <RegionPicker active={picking && drawing} onCancel={() => setPicking(false)}
-            onPick={(area) => { log("onPick", `${Math.round(area.width * 100)}% × ${Math.round(area.height * 100)}%`); setPicking(false); setChips((old) => [...old, { id: newId("area"), kind: "area", label: `图上的一块 ${old.length + 1}`, area }]); }} />
+          <RegionPicker active={picking} onCancel={() => setPicking(false)}
+            onPick={(area) => { log("onPick", `${Math.round(area.width * 100)}% × ${Math.round(area.height * 100)}%`); setPicking(false); setChips((old) => [...old, { id: newId("area"), kind: "area", label: `${drawing ? "图上" : "页面"}的一块 ${old.length + 1}`, area }]); }} />
           <AnnotationLayer annotations={host.notes} areas={areas} activeId={activeNote} onActivate={setActiveNote} draft={draft} draftArea={draft ? areas?.draft : undefined}
             onSubmitDraft={async (target, text) => { await host.annotate(target, text); setDraft(undefined); }} onCancelDraft={() => setDraft(undefined)} {...paint} />
         </div>

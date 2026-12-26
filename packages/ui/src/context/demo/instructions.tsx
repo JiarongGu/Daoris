@@ -33,7 +33,7 @@ export function InstructionsDemo() {
       <Piece wide name="InstructionEditor" note="Ctrl+S 保存。先改几个字，再按“模拟同事保存”，会先给你看差别">
         <div className="du-context-stack">
           <div className="du-context-actions"><Button size="sm" onClick={() => setIncoming({ text: `${saved.text}\n每页最多三个数字。`, by: su, at: Date.now() })}>模拟同事保存</Button></div>
-          <InstructionEditor key={stage} value={text} status={status} error="没有读到这份指令，先别急着重写。" onRetry={retry} savedAt={saved.at} savedBy={saved.by} limit={400} incoming={incoming} onTakeIncoming={() => { if (incoming) setSaved({ text: incoming.text, at: incoming.at, by: incoming.by }); setIncoming(undefined); say("onTakeIncoming()"); }}
+          <InstructionEditor key={stage} countTokens={(one) => Math.round(one.length * 1.2)} value={text} status={status} error="没有读到这份指令，先别急着重写。" onRetry={retry} savedAt={saved.at} savedBy={saved.by} limit={400} incoming={incoming} onTakeIncoming={() => { if (incoming) setSaved({ text: incoming.text, at: incoming.at, by: incoming.by }); setIncoming(undefined); say("onTakeIncoming()"); }}
             onSave={async (next) => { await act("onSave()"); setSaved({ text: next, at: Date.now(), by: me }); setHistory((old) => [{ id: crypto.randomUUID(), text: next, action: "corrected", at: Date.now(), by: me }, ...old]); setIncoming(undefined); }}
             issues={text.includes("不用“我们”") ? [{ id: "i1", tone: "warning", message: "“语气参考.md”里有三处用了“我们”，和这一条不一致。", quote: "不用“我们”" }, { id: "i2", message: "官网公告已经在知识里并设成总是带上，这一条可以省去。", quote: "一律以官网公告为准" }] : []}
             templates={[{ id: "t1", label: "写给孩子的文字", hint: "句长、用词和提问", text: "每段不超过三句。\n遇到难词，马上用一句话解释。" }, { id: "t2", label: "引用与核对", hint: "来源、数字和专名", text: "数字和专名写出来源，查不到就标“待核”。" }]} />

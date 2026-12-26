@@ -7,7 +7,7 @@ import { SessionFace } from "./SessionReturn.tsx";
 import "./link.css";
 
 export interface LinkGateProps {
-  /** readSessionLink 读出来的结果。读不懂时直接说是哪一种不对。 */
+  /** 宿主读出来的结果。读不懂时直接说是哪一种不对。 */
   reading: LinkReading;
   /** checking 正在找；ask 找到了，等人答应；missing 没有；elsewhere 在另一台设备上；opening 正在打开。 */
   state?: "checking" | "ask" | "missing" | "elsewhere" | "opening";

@@ -11,7 +11,7 @@ import "./styles/base.css";
 import "./styles/wave.css";
 
 export interface WaveformProps {
-  /** 0 到 1 的峰值，用 peaksFrom、decodePeaks 或 usePeaks 得到。 */
+  /** 0 到 1 的峰值，用 peaksFrom 或 decodePeaks 得到。 */
   peaks: Peaks;
   /** 接上播放机后，时间、总长和跳转都由它负责。 */
   deck?: MediaDeck;

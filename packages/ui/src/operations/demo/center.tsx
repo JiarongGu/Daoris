@@ -4,7 +4,7 @@ import { HandoffCard, ReviewCard } from "../../conversation/index.ts";
 import { Sparkline, SpanTimeline, type Span } from "../../data/index.ts";
 import { useToast } from "../../foundation/toast.tsx";
 import {
-  AlertBell, AlertCenter, BackgroundList, BackgroundTray, BatonTrack, CheckpointList, countPhases, CrewBoard, findLoop, GiveBackDialog, groupOf, isLive, LimitBoard, LimitNotice, LinkBanner, LoopNotice, MoveDialog,
+  AlertBell, AlertCenter, BackgroundList, BackgroundTray, BatonTrack, CheckpointList, countPhases, CrewBoard, GiveBackDialog, groupOf, isLive, LimitBoard, LimitNotice, LinkBanner, LoopNotice, MoveDialog,
   OperationsCenter, PlacePicker, RecoveryPanel, RemotePanel, RepairRounds, ResourcePanel, ReviewGate, RunCounts, RunHeader, RunList, ScheduleEditor, ScheduleList, SetupProgress, StageTrack, SwitchDialog, TakeoverBar, UpcomingRuns,
   type AlertHandlers, type BackgroundHandlers, type CenterSection, type PhaseGroup, type RunData, type RunHandlers, type ScheduleData, type ScheduleDraft,
 } from "../index.ts";
@@ -12,9 +12,9 @@ import { moment } from "../core/time.ts";
 import { useClock } from "../settings.tsx";
 import { phaseTone } from "../run/phase.tsx";
 import { Button, ConfirmDialog, Dialog } from "../parts/shared.ts";
-import { carryItems, crewAgents, events, moveChecks, places, switchTargets, team, usage } from "./data.ts";
+import { carryItems, checkRule, crewAgents, events, moveChecks, places, switchTargets, team, usage } from "./data.ts";
 import { judged } from "./data.ts";
-import type { Host } from "./host.ts";
+import { phaseActs, type Host } from "./host.ts";
 
 const loopChoices = [
   { id: "new", title: "换个思路", detail: "把你的提示告诉它，之前四种做法不再试", asks: "告诉它往哪里想", recommended: true, icon: "bulb" as const },
@@ -31,7 +31,8 @@ export function LiveCenter({ host }: { host: Host }) {
   // 对话框关上时还要演完收起的动画，所以记着上一次是谁。
   const [dialog, setDialog] = useState<{ kind: "move" | "switch" | "give-back"; run: string }>(), [shown, setShown] = useState(false), [place, setPlace] = useState("cloud");
   const [editing, setEditing] = useState<ScheduleData>(), [editor, setEditor] = useState(false), [dirty, setDirty] = useState(false), [leaving, setLeaving] = useState(false);
-  const { runs, background } = world, run = runs.find((one) => one.id === open), subject = runs.find((one) => one.id === dialog?.run);
+  const { background } = world, runs = world.runs.map((one) => ({ ...one, acts: phaseActs[one.phase] })), run = runs.find((one) => one.id === open), subject = runs.find((one) => one.id === dialog?.run);
+  const [check] = useState(() => checkRule(Date.now()));
   const ask = (kind: "move" | "switch" | "give-back") => (id: string) => { setDialog({ kind, run: id }); setShown(true); };
   const show = (id: string) => { setOpen(id); host.change((was) => ({ runs: was.runs.map((one) => (one.id === id ? { ...one, unread: false } : one)) })); };
 
@@ -64,7 +65,7 @@ export function LiveCenter({ host }: { host: Host }) {
     },
     onRead: host.readAlerts, onSnooze: host.snooze, onRemove: host.removeAlerts, onMute: host.mute,
   };
-  const loop = world.looping ? findLoop(world.attempts) : undefined;
+  const loop = world.looping ? { kind: "same-failure" as const, count: world.attempts.length, attempts: world.attempts.map((one) => one.id), sign: world.attempts[0]!.sign } : undefined;
   const loopNotice = loop && <LoopNotice finding={loop} attempts={world.attempts} choices={loopChoices} onChoose={(choice) => host.unloop(choice)} onDismiss={() => host.unloop("go-on")} />;
   const tray = { items: background, ...onItem, onStopAll: host.stopAll, onClear: host.clearItems };
   const spent = world.accounts.find((one) => one.id === "meadow"), stuck = runs.find((one) => one.id === "budget" && one.phase === "limited");
@@ -143,7 +144,7 @@ export function LiveCenter({ host }: { host: Host }) {
       {subject && dialog?.kind === "give-back" && <GiveBackDialog open={shown} onOpenChange={setShown} agent={subject.who} onGiveBack={(draft) => host.giveBack(subject.id, draft)} done={[{ id: "login", label: "在场馆网站登录", detail: "用短信验证" }, { id: "form", label: "填了押金登记表", detail: "800 元，到账后三天内退" }, { id: "file", label: "改了 场馆/押金.md", detail: "多 4 行" }]} />}
 
       <Dialog open={editor} onOpenChange={setEditor} title={editing ? "改这件定时工作" : "新建定时工作"} width="lg" beforeClose={() => { if (dirty) setLeaving(true); return !dirty; }}>
-        <ScheduleEditor key={editing?.id ?? "new"} agents={team} places={places} events={events} onDirtyChange={setDirty} {...(editing ? { value: draftOf(editing) } : {})} onCancel={() => (dirty ? setLeaving(true) : setEditor(false))} onSave={async (draft) => { await host.saveSchedule(editing?.id, draft); setDirty(false); setEditor(false); toast.show({ title: "存好了", tone: "success" }); }} />
+        <ScheduleEditor key={editing?.id ?? "new"} check={check} agents={team} places={places} events={events} onDirtyChange={setDirty} {...(editing ? { value: draftOf(editing) } : {})} onCancel={() => (dirty ? setLeaving(true) : setEditor(false))} onSave={async (draft) => { await host.saveSchedule(editing?.id, draft); setDirty(false); setEditor(false); toast.show({ title: "存好了", tone: "success" }); }} />
       </Dialog>
       <ConfirmDialog open={leaving} onOpenChange={setLeaving} title="改动还没存" description="关上之后，刚才改的就没了。" confirmLabel="不存了" cancelLabel="接着改" tone="danger" onConfirm={() => { setDirty(false); setEditor(false); }} />
     </>
@@ -158,11 +159,11 @@ function RunDetail({ run, host, on, onItem, loop }: { run: RunData; host: Host; 
   const notice = run.id === "notice" && run.phase === "needs-you" ? <><Button size="sm" action={() => host.answer("17:00")}>17:00</Button><Button size="sm" action={() => host.answer("18:00")}>18:00</Button></> : run.phase === "limited" ? <Button size="sm" onClick={() => on.onSwitch?.(run.id)}>换人做</Button> : undefined;
   return (
     <div className="du-operations-demo-stack">
-      <RunHeader run={{ ...run, ...(person ? { hold: undefined } : {}), ...(run.id === "photos" && world.failure ? { problem: undefined } : {}) }} above={run.project} onRename={host.rename} onOpenPlace={() => toast.show("宿主可以在这里打开文件夹")} onOpenChanges={() => toast.show("宿主可以在这里打开差异对比")} noticeAction={notice} onDue={(id) => { void host.resume(id).catch(() => {}); }} {...on}
+      <RunHeader run={{ ...run, ...(person ? { hold: undefined } : {}), ...(run.id === "photos" && world.failure ? { problem: undefined } : {}) }} above={run.project} onRename={host.rename} onOpenPlace={() => toast.show("宿主可以在这里打开文件夹")} onOpenChanges={() => toast.show("宿主可以在这里打开差异对比")} noticeAction={notice} {...on}
         {...(person ? { onTakeOver: undefined } : {})} {...(run.phase === "manual" ? { onGiveBack: undefined } : {})} />
       {person && <TakeoverBar state="asked" agent={run.who} task={run.hold!.text} onTake={() => host.takeOver(run.id)} onDecline={() => host.resume(run.id)} />}
       {run.phase === "manual" && <TakeoverBar state="mine" agent={run.who} task={run.title} since={world.taken} onGiveBack={() => on.onGiveBack?.(run.id)} />}
-      {run.id === "photos" && world.failure && <RecoveryPanel failure={world.failure} onRecover={(option) => (option === "other" ? on.onSwitch?.(run.id) : host.recover(option))} onRetryNow={host.retryNow} onHold={host.holdRetry} onDue={() => { void host.retryNow().catch(() => {}); }} />}
+      {run.id === "photos" && world.failure && <RecoveryPanel failure={world.failure} onRecover={(option) => (option === "other" ? on.onSwitch?.(run.id) : host.recover(option))} onRetryNow={host.retryNow} onHold={host.holdRetry} />}
       {loop}
       {stages && <Block title="做到哪里"><StageTrack stages={stages} /></Block>}
       {items.length > 0 && <Block title="同时在后台"><BackgroundList items={items} {...onItem} /></Block>}

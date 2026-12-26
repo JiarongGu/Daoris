@@ -58,11 +58,11 @@ export const instructionText = `读者是第一次来的家庭，孩子大约六
 
 export const layers: InstructionLayer[] = [
   { id: "org", kind: "managed", title: "自然馆对外文字规定", text: "涉及未成年人的照片需要监护人同意。不评价其他场馆。引用资料注明出处。", locked: "由馆办公室统一规定，项目里不能修改", updatedAt: ago(200 * day), tokens: 46 },
-  { id: "mine", kind: "person", title: "我的习惯", text: "回答先说结论。物种只写中文名就好。给我看改动时标出改了哪里。", updatedAt: ago(33 * day), by: me, replaced: [{ quote: "物种只写中文名就好。", byLayerId: "project" }] },
-  { id: "project", kind: "project", title: "春季导览手册", text: instructionText, updatedAt: ago(6 * day), by: me },
-  { id: "voice", kind: "imported", title: "语气参考.md", path: "docs/语气参考.md", parentId: "project", text: "像一位耐心的讲解员，不卖弄知识。可以留一个问题让孩子自己找答案。", updatedAt: ago(41 * day), by: su },
-  { id: "captions", kind: "path", title: "图注规则", applies: "pages/captions/**", text: "图注不超过二十五字。句子短一点，一句只说一件事。", updatedAt: ago(12 * day), by: writer },
-  { id: "local", kind: "local", title: "只在这台电脑", text: "预览用左右对开的版式。", enabled: false, updatedAt: ago(3 * day), by: me },
+  { id: "mine", kind: "person", title: "我的习惯", text: "回答先说结论。物种只写中文名就好。给我看改动时标出改了哪里。", tokens: 34, updatedAt: ago(33 * day), by: me, replaced: [{ quote: "物种只写中文名就好。", byLayerId: "project" }] },
+  { id: "project", kind: "project", title: "春季导览手册", text: instructionText, tokens: 210, updatedAt: ago(6 * day), by: me },
+  { id: "voice", kind: "imported", title: "语气参考.md", path: "docs/语气参考.md", parentId: "project", text: "像一位耐心的讲解员，不卖弄知识。可以留一个问题让孩子自己找答案。", tokens: 38, updatedAt: ago(41 * day), by: su },
+  { id: "captions", kind: "path", title: "图注规则", applies: "pages/captions/**", text: "图注不超过二十五字。句子短一点，一句只说一件事。", tokens: 29, updatedAt: ago(12 * day), by: writer },
+  { id: "local", kind: "local", title: "只在这台电脑", text: "预览用左右对开的版式。", tokens: 14, enabled: false, updatedAt: ago(3 * day), by: me },
 ];
 
 export const knowledge: KnowledgeItem[] = [

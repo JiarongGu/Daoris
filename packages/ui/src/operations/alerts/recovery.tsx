@@ -12,15 +12,13 @@ import "./alerts.css";
 export interface RecoveryPanelProps {
   failure: FailureData;
   onRecover?: (option: string) => Handled;
-  /** 倒数到点，或者人等不及。 */
+  /** 人等不及，现在就试。 */
   onRetryNow?: () => Handled;
   /** 不要自己再试。 */
   onHold?: () => Handled;
-  /** 倒数到了。真正去试的是宿主。 */
-  onDue?: () => void;
 }
 
-export function RecoveryPanel({ failure, onRecover, onRetryNow, onHold, onDue }: RecoveryPanelProps) {
+export function RecoveryPanel({ failure, onRecover, onRetryNow, onHold }: RecoveryPanelProps) {
   const words = useWords(), w = words.recovery, act = useAct(), name = useId();
   const { options = [], attempts = [], kept = [], lost = [], raw } = failure;
   const [picked, setPicked] = useState(options.find((one) => one.recommended && !one.disabled)?.id), [open, setOpen] = useState(false), [all, setAll] = useState(false);
@@ -43,7 +41,7 @@ export function RecoveryPanel({ failure, onRecover, onRetryNow, onHold, onDue }:
       )}
       {auto && (
         <div className="du-operations-recovery-auto">
-          <span role="status"><Countdown to={failure.retryAt!} prefix={w.retriesIn} {...(onDue ? { onDone: onDue } : {})} />{failure.retries && <span className="du-operations-quiet"> · {w.tries(failure.retries.done, failure.retries.total)}</span>}</span>
+          <span role="status"><Countdown to={failure.retryAt!} prefix={w.retriesIn} />{failure.retries && <span className="du-operations-quiet"> · {w.tries(failure.retries.done, failure.retries.total)}</span>}</span>
           <div className="du-operations-acts">
             {onHold && <Button size="sm" variant="ghost" busy={act.busy === "hold"} disabled={act.busy === "now"} onClick={() => act.run("hold", onHold)}>{w.hold}</Button>}
             {onRetryNow && <Button size="sm" icon="refresh" busy={act.busy === "now"} disabled={act.busy === "hold"} onClick={() => act.run("now", onRetryNow)}>{w.now}</Button>}

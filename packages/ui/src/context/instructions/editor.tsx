@@ -4,7 +4,7 @@ import { useControlled } from "../../foundation/hooks.ts";
 import { MeterTrack } from "../../foundation/meter.tsx";
 import { cx, isComposing, type Tone } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
-import { compactNumber, estimateTokens } from "../core/text.ts";
+import { compactNumber } from "../core/text.ts";
 import type { Actor, Awaitable, LoadStatus, RootProps, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Fold, Load, Meta } from "../parts/basics.tsx";
@@ -47,6 +47,7 @@ export interface InstructionEditorProps extends RootProps {
   onTakeIncoming?: () => void;
   /** 词元上限；超出时不能保存。 */
   limit?: number;
+  /** 数一段文字占多少词元。不给就不显示数目，也不管上限。 */
   countTokens?: (text: string) => number;
   templates?: readonly { id: string; label: string; hint?: string; text: string }[];
   issues?: readonly InstructionIssue[];
@@ -58,7 +59,7 @@ export interface InstructionEditorProps extends RootProps {
 
 /** 写指令。Ctrl+S 保存；别人同时改了会先给你看差别。 */
 export function InstructionEditor({
-  value, status: loaded = "ready", error, onRetry, draft, onDraftChange, onSave, savedAt, savedBy, incoming, onTakeIncoming, limit, countTokens = estimateTokens, templates, issues = [], readOnly, label, placeholder, minRows = 8, className, id,
+  value, status: loaded = "ready", error, onRetry, draft, onDraftChange, onSave, savedAt, savedBy, incoming, onTakeIncoming, limit, countTokens, templates, issues = [], readOnly, label, placeholder, minRows = 8, className, id,
 }: InstructionEditorProps) {
   const { instruction: w, common } = useContextWords();
   const [text, setText] = useControlled(draft, value, onDraftChange);
@@ -73,9 +74,9 @@ export function InstructionEditor({
     if (draft === undefined && text === base) setText(value);
   }
   const dirty = text !== value;
-  const tokens = useMemo(() => countTokens(text), [countTokens, text]);
-  const over = limit !== undefined && tokens > limit;
-  const near = limit !== undefined && !over && tokens > limit * 0.85;
+  const tokens = useMemo(() => countTokens?.(text), [countTokens, text]);
+  const over = limit !== undefined && tokens !== undefined && tokens > limit;
+  const near = limit !== undefined && tokens !== undefined && !over && tokens > limit * 0.85;
   const clash = incoming && incoming.text !== value && dirty;
   const save = () => { if (dirty && !over && !readOnly) void task.run(() => onSave(text)); };
   const key = (event: KeyboardEvent) => {
@@ -108,7 +109,7 @@ export function InstructionEditor({
           <Meta id={status} className="du-context-grow">
             {dirty ? <span className="du-context-dirty">{w.unsaved}</span> : savedAt !== undefined && <Timestamp at={savedAt} prefix={`${w.savedAt} `} />}
             {!dirty && savedBy && <ActorName actor={savedBy} mark={false} />}
-            <span className="du-context-num">{common.about} {common.tokens(compactNumber(tokens))}{limit !== undefined && ` / ${compactNumber(limit)}`}</span>
+            {tokens !== undefined && <span className="du-context-num">{common.about} {common.tokens(compactNumber(tokens))}{limit !== undefined && ` / ${compactNumber(limit)}`}</span>}
           </Meta>
           {!readOnly && (
             <div className="du-context-actions">
@@ -120,7 +121,7 @@ export function InstructionEditor({
             </div>
           )}
         </footer>
-        {limit !== undefined && (near || over) && <MeterTrack size="sm" share={tokens / Math.max(1, limit)} tone={over ? "danger" : "warning"} label={w.title} text={over ? w.over : w.near} />}
+        {limit !== undefined && (near || over) && <MeterTrack size="sm" share={tokens! / Math.max(1, limit)} tone={over ? "danger" : "warning"} label={w.title} text={over ? w.over : w.near} />}
       </div>
       {(near || over) && <p className={over ? "du-context-field-error" : "du-context-field-hint"}>{over ? w.over : w.near}</p>}
       {task.error && !comparing && <Callout size="sm" tone="danger" live>{task.error}</Callout>}

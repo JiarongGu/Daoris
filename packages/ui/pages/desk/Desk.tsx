@@ -5,7 +5,6 @@
 */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { arrangeConversations, ConversationList, seekEntries, type ConversationFlowHandle, type ConversationListItem, type ConversationListProps } from "../../src/conversation/index.ts";
-import { downloadCsv } from "../../src/data/index.ts";
 import { createToaster, IconButton, ToastProvider, useLatest } from "../../src/foundation/index.ts";
 import { HistoryButtons, isMac, StatusBar, StatusItem, TitleBar, useWorkspace, Workspace } from "../../src/navigation/index.ts";
 import { OutputLayout, outputsFromConversation, OutputsProvider, type OutputItem, type OutputsView } from "../../src/outputs/index.ts";
@@ -23,8 +22,7 @@ const firstReading: Record<string, string> = { proposal: "proposal-2", flow: "fl
 const startView = (session: string): Partial<OutputsView> => ({ placement: firstReading[session] && window.innerWidth >= 1040 ? "side" : "closed", reading: firstReading[session] });
 
 function save({ name, text }: SavedFile) {
-  if (name.endsWith(".csv")) { downloadCsv(name, text); return; }
-  const link = document.createElement("a"), url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+  const link = document.createElement("a"), url = URL.createObjectURL(new Blob([name.endsWith(".csv") ? "\uFEFF" : "", text], { type: "text/plain;charset=utf-8" }));
   link.href = url;
   link.download = name;
   link.click();

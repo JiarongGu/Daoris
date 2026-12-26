@@ -12,16 +12,11 @@
   background: var(--du-line);
 }
 
-.du-media-note,
-.du-media-hint {
+.du-media-note {
   margin: 0;
   font-size: var(--du-text-xs);
   line-height: var(--du-leading);
   color: var(--du-danger-ink);
-}
-
-.du-media-hint {
-  color: var(--du-subtle);
 }
 
 /* ---------- 滑块 ---------- */

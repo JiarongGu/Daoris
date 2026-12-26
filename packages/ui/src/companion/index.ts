@@ -32,7 +32,7 @@ export { DeliveryMark, ReturnBar, type DeliveryMarkProps, type ReturnBarProps } 
 
 export { SessionReturn, type SessionPlace, type SessionReturnProps } from "./link/SessionReturn.tsx";
 export { LinkGate, type LinkGateProps } from "./link/LinkGate.tsx";
-export { buildSessionLink, readSessionLink, type LinkFault, type LinkReading } from "./core/link.ts";
+export type { LinkFault, LinkReading } from "./core/link.ts";
 
 export { NoticeCard, NoticeStack, type NoticeActs, type NoticeCardProps, type NoticeStackProps } from "./notice/NoticeStack.tsx";
 export { QuickReply, type QuickReplyProps } from "./notice/QuickReply.tsx";

@@ -27,7 +27,7 @@ export function MemoryDemo() {
     { origin: { id: "w3", kind: "task", title: "寒假活动海报", by: writer, at: ago(30 * day) }, state: "fine", note: "海报上没有落款" },
   ]);
   const [methods, setMethods] = useState<MethodTrial[]>([
-    { id: "t1", title: "先让孩子试读，再定稿", text: "每章写完找两个孩子读一遍，记下在哪里停住。", stage: "trial", wins: 5, losses: 1, needed: 5, against: "返工从平均 3 次降到 1 次", by: writer, scope: scopes[1], evidence: [{ id: "ev1", kind: "task", title: "第一章", note: "改了两处难词" }, { id: "ev2", kind: "task", title: "第二章", note: "放弃了时间线的写法" }] },
+    { id: "t1", title: "先让孩子试读，再定稿", text: "每章写完找两个孩子读一遍，记下在哪里停住。", stage: "trial", wins: 5, losses: 1, needed: 5, ready: true, against: "返工从平均 3 次降到 1 次", by: writer, scope: scopes[1], evidence: [{ id: "ev1", kind: "task", title: "第一章", note: "改了两处难词" }, { id: "ev2", kind: "task", title: "第二章", note: "放弃了时间线的写法" }] },
     { id: "t2", title: "校对不看写作过程", text: "校对只拿到成稿和资料，不看讨论。", stage: "trial", wins: 1, losses: 0, needed: 4, by: checker },
     { id: "t3", title: "图注由画图的人先写", text: "插画师交图时附一句说明。", stage: "retired", wins: 1, losses: 3 },
   ]);

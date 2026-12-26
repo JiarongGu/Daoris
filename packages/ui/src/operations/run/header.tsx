@@ -18,8 +18,6 @@ export interface RunHeaderProps extends RunHandlers {
   onRename?: (run: string, title: string) => Handled;
   onOpenPlace?: (place: string) => void;
   onOpenChanges?: (run: string) => void;
-  /** 等的时刻到了。 */
-  onDue?: (run: string) => void;
   /** 提示条右边的操作，例如“换人做”。 */
   noticeAction?: ReactNode;
   /** 标题上方，例如返回和项目名。 */
@@ -28,7 +26,7 @@ export interface RunHeaderProps extends RunHandlers {
   extra?: ReactNode;
 }
 
-export function RunHeader({ run, onRename, onOpenPlace, onOpenChanges, onDue, noticeAction, above, extra, ...on }: RunHeaderProps) {
+export function RunHeader({ run, onRename, onOpenPlace, onOpenChanges, noticeAction, above, extra, ...on }: RunHeaderProps) {
   const words = useWords(), { place, changes, progress } = run, live = isLive(run.phase);
   const where = place && <><Icon name={placeIcon[place.kind]} size="sm" />{place.name}{run.branch && <span className="du-operations-mono">{run.branch}</span>}</>;
   return (
@@ -51,7 +49,7 @@ export function RunHeader({ run, onRename, onOpenPlace, onOpenChanges, onDue, no
       {progress && progress.total > 0 && live && (
         <div className="du-operations-header-progress"><MeterTrack share={progress.done / progress.total} tone="accent" label={words.progress} text={words.of(progress.done, progress.total)} /><span>{run.now ?? words.of(progress.done, progress.total)}</span></div>
       )}
-      <RunNotice run={run} action={noticeAction} {...(onDue ? { onDue: () => onDue(run.id) } : {})} />
+      <RunNotice run={run} action={noticeAction} />
     </header>
   );
 }

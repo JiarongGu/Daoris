@@ -57,6 +57,8 @@ export interface RunData {
   /** 花了多少，写成给人看的字：“18.4 万字”“约 ¥3.2”。 */
   spent?: string;
   unread?: boolean;
+  /** 此刻能对它做什么。不给就是宿主给了回调的都能做。 */
+  acts?: readonly RunAct[];
   /** 它下面同时在跑的后台任务与程序。 */
   background?: number;
 }

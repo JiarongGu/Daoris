@@ -1,4 +1,4 @@
-import type { LayerWork, PluginEntry, PluginLayer, PluginPair, PluginPhase, ServiceFinding, ServiceStance, ServiceStand, ServiceTarget } from "./types.ts";
+import type { LayerWork, PluginEntry, PluginLayer, PluginPair, PluginPhase, ServiceStance, ServiceStand, ServiceTarget } from "./types.ts";
 
 /* 只把一份读数换个角度摆出来。谁能收到什么、要不要放行，都由内核决定，这里不推算。 */
 
@@ -61,27 +61,6 @@ export function pluginWork({ now }: PluginPair): LayerWork | undefined {
 export function isWatched(entries: readonly PluginEntry[]): boolean | undefined {
   const layers = entries.flatMap((entry) => entry.state === "running" || entry.state === "leaving" ? entry.layers : []).filter((layer) => workOf(layer) !== "unobserved");
   return layers.length ? layers.some((layer) => layer.now) : undefined;
-}
-
-/** 从读数里直接看得出来的问题，急的在前。没有读数就不作判断。 */
-export function serviceFindings(entries: readonly PluginEntry[]): ServiceFinding[] {
-  const urgent: ServiceFinding[] = [], open: ServiceFinding[] = [], held: ServiceFinding[] = [];
-  for (const { name: plugin, now: entry } of pluginsOf(entries)) {
-    if (entry?.state === "failed") urgent.push({ id: `${plugin} failed`, what: "failed", target: { plugin }, text: entry.problem });
-    for (const [layer, item] of layersOf(entry)) {
-      const { now } = item, id = `${plugin} ${layer}`;
-      if (!now) continue;
-      if (!now.attached) {
-        if (entry!.state !== "failed") urgent.push({ id: `${id} gone`, what: "gone", target: { plugin, layer } });
-        continue;
-      }
-      if (now.untaken.length) open.push({ id: `${id} untaken`, what: "untaken", target: { plugin, layer }, kinds: now.untaken });
-      for (const [stand, { does, kinds, waiting, inHand }] of standsOf(item)) {
-        if (waiting) held.push({ id: `${id} ${stand}`, what: "waiting", target: { plugin, layer, stand }, waiting, inHand, does, kinds });
-      }
-    }
-  }
-  return [...urgent, ...open, ...held];
 }
 
 /* ---------- 换成按消息看 ---------- */

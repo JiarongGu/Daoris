@@ -21,7 +21,7 @@ export {
   type DeckOptions, type DeckProblem, type DeckState, type MediaDeck,
 } from "./core/deck.ts";
 export { useZoom, type ZoomControl, type ZoomOptions } from "./core/zoom.ts";
-export { decodePeaks, peaksFrom, usePeaks, type Peaks, type PeaksResult, type PeaksStatus, type UsePeaksOptions } from "./core/peaks.ts";
+export { decodePeaks, peaksFrom, type Peaks } from "./core/peaks.ts";
 export { cueIndexAt, cuesAt, formatCaptions, parseCaptions, type CaptionProblem } from "./core/captions.ts";
 export { renderCrop, type CropOutput, type CropValue } from "./core/crop.ts";
 export { useObjectUrl } from "./core/source.ts";

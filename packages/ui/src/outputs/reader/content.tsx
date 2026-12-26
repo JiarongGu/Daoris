@@ -10,6 +10,8 @@ import { Picture, ZoomPane } from "../../media/index.ts";
 import { isLive } from "../core/gather.ts";
 import { ChangeFiles } from "../parts/changes.tsx";
 import { useOutputParts, useOutputs } from "../provider.tsx";
+import type { ToolOutput } from "../../conversation/types.ts";
+import { ToolOutputView } from "../../conversation/tool-card.tsx";
 import type { OutputContent, OutputItem, OutputShown } from "../types.ts";
 import { useWords } from "../words.ts";
 import "../styles/parts.css";
@@ -17,6 +19,16 @@ import "../styles/reader.css";
 
 type Table = Extract<OutputContent, { type: "table" }>;
 type Row = Table["rows"][number];
+
+/** 对话里能画的查找结果和网址，在旁边也照样画。 */
+function Found({ outputs, shown }: { outputs: readonly ToolOutput[]; shown: OutputShown }) {
+  const { handlers: { onOpenFile, onOpenUrl } } = useOutputParts();
+  return (
+    <div className="du-outputs-found du-conversation" tabIndex={shown.look === "reader" ? 0 : undefined}>
+      {outputs.map((output, at) => <ToolOutputView key={at} output={output} live={shown.live && at === outputs.length - 1} {...(onOpenFile ? { onOpenTarget: (path: string) => onOpenFile(path, undefined, shown.item) } : {})} {...(onOpenUrl ? { onLink: (url: string) => onOpenUrl(url, shown.item) } : {})} />)}
+    </div>
+  );
+}
 
 export interface OutputContentViewProps {
   item: OutputItem;
@@ -74,6 +86,7 @@ function Drawn({ item, content, look = "reader", lines = 12, tight, file, onFile
           onOpenFile={onOpenFile && ((one) => onOpenFile(one.path, undefined, item))} />
       );
     }
+    case "found": return <Found outputs={content.outputs} shown={{ item, look, live }} />;
     case "custom": return <>{content.render({ item, look, live })}</>;
   }
 }

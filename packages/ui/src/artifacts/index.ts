@@ -37,7 +37,6 @@ export { SlideShow, type SlideShowProps } from "./slides/Show.tsx";
 
 /* 浏览器与应用预览 */
 export { PreviewFrame, type ConsoleLevel, type ElementFacts, type PreviewEvent, type PreviewFrameProps, type PreviewHandle } from "./browser/PreviewFrame.tsx";
-export { localOnlyPolicy, previewBridge } from "./browser/bridge.ts";
 export {
   AddressBar, BrowserTabs, BrowserWorkbench, commonDevices, DeviceBar, ViewportFrame, type AddressBarProps, type AddressSuggestion, type BrowserPanel, type BrowserTab, type BrowserTabsProps, type BrowserWorkbenchProps, type DeviceBarProps, type DevicePreset,
   type ViewportFrameProps, type ViewportSize,

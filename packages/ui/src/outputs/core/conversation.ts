@@ -3,16 +3,12 @@
   算过的都记在原来的条目上，条目没变就还给同一个对象，长对话里不会反复重画。
 */
 import { startsTurn } from "../../conversation/core/story";
-import { ToolOutputView } from "../../conversation/tool-card";
 import type { ConversationEntry, ToolCallData, ToolOutput } from "../../conversation/types";
 import { zh, type ConversationWords } from "../../conversation/words";
 import { diffText, type FileChange } from "../../developer/core/diff.ts";
 import { parsePatch } from "../../developer/core/patch.ts";
-import { useOutputParts } from "../provider.tsx";
-import type { OutputChange, OutputContent, OutputExtent, OutputItem, OutputKind, OutputPiece, OutputShown, OutputState, OutputTurn } from "../types.ts";
+import type { OutputChange, OutputContent, OutputExtent, OutputItem, OutputKind, OutputPiece, OutputState, OutputTurn } from "../types.ts";
 import { linesOf } from "./facts.ts";
-import "../styles/parts.css";
-import "../styles/reader.css";
 
 export interface FromConversationOptions {
   /** 哪些调用在后台跑。不写就都算在回复里。 */
@@ -41,16 +37,6 @@ function filesOf(call: ToolCallData): FileChange[] {
   });
 }
 
-/** 对话里能画的查找结果和网址，在旁边也照样画。 */
-function Found({ outputs, shown }: { outputs: readonly ToolOutput[]; shown: OutputShown }) {
-  const { handlers: { onOpenFile, onOpenUrl } } = useOutputParts();
-  return (
-    <div className="du-outputs-found du-conversation" tabIndex={shown.look === "reader" ? 0 : undefined}>
-      {outputs.map((output, at) => <ToolOutputView key={at} output={output} live={shown.live && at === outputs.length - 1} {...(onOpenFile ? { onOpenTarget: (path: string) => onOpenFile(path, undefined, shown.item) } : {})} {...(onOpenUrl ? { onLink: (url: string) => onOpenUrl(url, shown.item) } : {})} />)}
-    </div>
-  );
-}
-
 function cut(unit: OutputExtent["unit"], shown: number, missing: number, part: OutputExtent["part"]): OutputExtent | undefined {
   return missing > 0 ? { unit, shown, total: shown + missing, ...(part ? { part } : {}) } : undefined;
 }
@@ -68,7 +54,7 @@ export function pieceOfCall(call: ToolCallData): OutputPiece | undefined {
     case "diff": return piece({ type: "changes", files: filesOf(call) });
   }
   const extent = only.type === "matches" && outputs.length === 1 ? cut("item", only.matches.length, (only.total ?? 0) - only.matches.length, "head") : undefined;
-  return piece({ type: "custom", render: (shown) => <Found outputs={outputs} shown={shown} /> }, extent);
+  return piece({ type: "found", outputs }, extent);
 }
 
 const inputOf = ({ input, target }: ToolCallData): string | undefined => typeof input === "string" ? input : typeof input?.["command"] === "string" ? input["command"] : target;

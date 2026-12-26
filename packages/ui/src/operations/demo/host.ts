@@ -2,13 +2,13 @@
 // 它和真的宿主长得一样：每个操作返回 Promise，可能要等，可能不成；世界自己也在往前走。换成真的，只需要换掉这个文件。
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toWall } from "../core/dates.ts";
-import { phaseAfter } from "../core/lifecycle.ts";
+import { isLive } from "../core/lifecycle.ts";
 import type { CrewRole } from "../core/crew.ts";
 import type { GiveBackDraft } from "../manual/manual.tsx";
 import type { ScheduleDraft } from "../schedule/editor.tsx";
 import type { SwitchRequest } from "../switching/switch.tsx";
 import type { MoveRequest } from "../environment/move.tsx";
-import type { AlertData, BackgroundItem, FailureData, LinkState, Pairing, Phase, RemoteDevice, RewindScope, RunData, SetupStep } from "../types.ts";
+import type { AlertData, BackgroundItem, FailureData, LinkState, Pairing, Phase, RemoteDevice, RewindScope, RunAct, RunData, SetupStep } from "../types.ts";
 import {
   handoff, loopAttempts, placeOf, review, seedAccounts, seedAlerts, seedBackground, seedCheckpoints, seedDevices, seedFailure, seedLegs, seedRoles, seedRounds, seedRuns, seedSchedules, seedStages, seedVerdicts, setupSteps, team,
 } from "./data.ts";
@@ -21,6 +21,13 @@ const seed = (now: number) => ({
   /** 没提交的改动存下了没有。 */
   saved: false, /** 人是什么时候接过去的。 */ taken: undefined as number | undefined, moving: undefined as SetupStep[] | undefined, place: "copy", setup: undefined as SetupStep[] | undefined,
 });
+
+const going: readonly RunAct[] = ["pause", "take-over", "switch", "move", "stop"];
+/** 每种处境能做什么。真的宿主自己定。 */
+export const phaseActs: Record<Phase, readonly RunAct[]> = {
+  "needs-you": ["take-over", "switch", "move", "stop"], failed: ["retry", "take-over", "switch", "archive"], manual: ["give-back", "stop"], running: going, waiting: going, starting: ["stop"], pausing: ["resume", "stop"], moving: [],
+  recovering: ["pause", "take-over", "stop"], stopping: [], queued: ["start", "move", "stop"], paused: ["resume", "take-over", "switch", "move", "stop"], limited: ["switch", "move", "stop"], done: ["archive"], stopped: ["retry", "archive"],
+};
 
 export type World = ReturnType<typeof seed>;
 
@@ -101,12 +108,12 @@ export function useHost(trouble: boolean) {
       start: (id: string) => ask(400, () => begin(id)),
       retry: (id: string) => ask(400, () => { begin(id); if (id === "photos") change(() => ({ failure: undefined })); read(id); }),
       pause: (id: string, when: "step" | "now") => ask(300, () => {
-        run(id, (one) => ({ phase: phaseAfter(one.phase, "pause", when) ?? one.phase }));
+        run(id, () => ({ phase: when === "now" ? "paused" : "pausing" }));
         if (when === "step") later(3200, () => follow(id, "pausing", { phase: "paused" }));
       }),
       resume: (id: string) => ask(400, () => run(id, { ...go, phase: "running" })),
       stop: (id: string) => ask(300, () => {
-        run(id, (one) => ({ ...go, phase: phaseAfter(one.phase, "stop") ?? one.phase }));
+        run(id, (one) => ({ ...go, phase: isLive(one.phase) ? "stopping" : "stopped" }));
         later(1400, () => follow(id, "stopping", { phase: "stopped", endedAt: Date.now(), now: undefined }));
         change((was) => ({ background: was.background.map((one) => (one.run === id && !one.endedAt ? { ...one, phase: "stopped", endedAt: Date.now() } : one)) }));
       }),
@@ -188,7 +195,7 @@ export function useHost(trouble: boolean) {
       resumeSetup: () => steps((setup) => change((was) => (was.place === "box" ? { setup } : {})), 2),
       skipSetup: () => steps((setup) => change((was) => (was.place === "box" ? { setup: setup.map((one, at) => (at === 2 ? { ...one, state: "skipped" } : one)) } : {})), 3),
 
-      setRoles: (roles: CrewRole[]) => ask(500, () => change(() => ({ roles }))),
+      setRoles: (roles: CrewRole[]) => ask(500, () => change(() => ({ roles: roles.map((role) => ({ ...role, now: undefined })) }))),
       askReview: (id: string) => ask(300, () => {
         change((was) => ({ verdicts: swap(was.verdicts, id, (one) => ({ ...one, state: "running", open: undefined, text: undefined, version: was.version })) }));
         later(3600, () => change((was) => ({ verdicts: swap(was.verdicts, id, (one) => ({ ...one, state: "passed", at: Date.now(), text: "这一版没有问题" })) })));

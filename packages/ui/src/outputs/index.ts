@@ -31,7 +31,7 @@ export { ChangeCount, ChangeFiles, type ChangeCountProps, type ChangeFilesProps 
 export { fileIcon, OutputMark, OutputThumb, outputIcon, type OutputMarkProps, type OutputThumbProps } from "./parts/mark.tsx";
 
 // 从对话取产出，和不碰界面的算法
-export { outputsFromConversation, pieceOfCall, type ConversationOutputs, type FromConversationOptions } from "./core/conversation.tsx";
+export { outputsFromConversation, pieceOfCall, type ConversationOutputs, type FromConversationOptions } from "./core/conversation.ts";
 export {
   bundle as bundleOutputs, groupByTurn as groupOutputs, isDelivery, isLive as isOutputLive, isOutdated as isOutputOutdated, joinOutputs, latestOutput, outlineOf, outputOfCall, outputKey, outputOrder, outputsOf, searchOutputs,
   type OutputBundle, type OutputGroup, type OutputOutline, type OutputStop,

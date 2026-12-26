@@ -6,7 +6,7 @@ import { Button } from "../../foundation/button.tsx";
 import { Icon } from "../../foundation/icon.tsx";
 import { cx } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
-import { compactNumber, estimateTokens, percent } from "../core/text.ts";
+import { compactNumber, percent } from "../core/text.ts";
 import type { Awaitable, RootProps, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { Fold, Meta, Section } from "../parts/basics.tsx";
@@ -58,7 +58,7 @@ export interface CompactionPanelProps extends RootProps {
   onAutoChange?: (auto: { enabled: boolean; at: number }) => Awaitable;
 }
 
-const afterOf = (item: CompactionItem) => item.locked || item.fate === "keep" ? item.tokens : item.fate === "drop" ? 0 : item.summarized ?? Math.round(item.tokens * 0.12);
+const afterOf = (item: CompactionItem) => item.locked || item.fate === "keep" ? item.tokens : item.fate === "drop" ? 0 : item.summarized ?? item.tokens;
 
 /** 整理上下文：先看会留下什么，再整理，再核对要点，最后还能恢复。 */
 export function CompactionPanel({ items, limit, phase, onFateChange, focus, onFocusChange, onStart, onStop, onApply, onUndo, auto, onAutoChange, className, id }: CompactionPanelProps) {
@@ -86,7 +86,7 @@ export function CompactionPanel({ items, limit, phase, onFateChange, focus, onFo
       )}
       {phase.kind === "review" && (
         <div className="du-context-stack">
-          <Field label={w.review} hint={w.reviewHint} action={`${common.about} ${common.tokens(compactNumber(estimateTokens(summary)))}`}>{(field) => <Area {...field} minRows={6} maxRows={16} value={summary} onChange={(next) => setEdited({ from: phase.summary, text: next })} />}</Field>
+          <Field label={w.review} hint={w.reviewHint}>{(field) => <Area {...field} minRows={6} maxRows={16} value={summary} onChange={(next) => setEdited({ from: phase.summary, text: next })} />}</Field>
           <div className="du-context-actions du-context-end">
             <Button size="sm" variant="ghost" icon="refresh" action={start}>{w.redo}</Button>
             {onApply && <Button size="sm" variant="solid" disabled={!summary.trim()} action={() => task.run(() => onApply(summary.trim()))}>{w.apply}</Button>}

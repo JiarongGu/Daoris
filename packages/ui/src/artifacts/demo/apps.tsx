@@ -33,6 +33,9 @@ const bookPage = `<!doctype html>
 <script>
   const list = document.querySelector("ul"), out = document.querySelector("output"), form = document.querySelector("form");
   const tell = (text) => { out.textContent = text; };
+  // 示例里的假数据。真的应用由宿主放进 hostApp。
+  const books = [["看不见的城市", "周然"], ["江村经济", "许青"]];
+  const hostApp = { async call(name, input) { if (name === "storage.set") books.unshift([input.key, input.value]); return name === "storage.list" ? books : name === "model.ask" ? "书在你那里过得好吗？要是看完了，它有点想家。" : true; } };
   async function draw() {
     try {
       const rows = await hostApp.call("storage.list");
@@ -77,24 +80,6 @@ export function AppsScene() {
   const [interval, setInterval] = useState("hour");
 
   const allowed = (id: string) => capabilities.find((item) => item.id === id)?.state === "allowed";
-  const answer = async (name: string, input: unknown): Promise<unknown> => {
-    log("onCall", `${name}${input === undefined ? "" : ` ${JSON.stringify(input)}`}`);
-    if (name === "storage.list" || name === "storage.set") {
-      if (!allowed("storage")) throw new Error("还没有允许这个应用保存数据。");
-      if (name === "storage.list") return entries.map((entry) => [entry.label, entry.preview ?? ""]);
-      // 页面给来的东西先验过，再收下。
-      const { key, value } = (typeof input === "object" && input !== null ? input : {}) as { key?: unknown; value?: unknown };
-      if (typeof key !== "string" || typeof value !== "string" || !key.trim() || key.length > 60 || value.length > 60) throw new Error("书名和名字都要填，各不超过 60 个字。");
-      setEntries((old) => [{ id: key, label: key, scope: "mine", bytes: new Blob([key, value]).size + 20, updatedAt: Date.now(), preview: value }, ...old.filter((entry) => entry.id !== key)]);
-      return true;
-    }
-    if (name === "model.ask") {
-      if (!allowed("model")) throw new Error("还没有允许这个应用使用助手。");
-      await wait(700);
-      return "书在你那里过得好吗？要是看完了，它有点想家。（本地示例写好的回答）";
-    }
-    throw new Error("这里没有这项能力。");
-  };
   const refresh = async () => {
     log("onRefresh");
     setFresh((old) => ({ ...old, state: "refreshing" }));
@@ -104,13 +89,13 @@ export function AppsScene() {
 
   return (
     <div className="du-artifacts-demo-stack">
-      <Part title="分享出去的应用" note="第一次打开先问要不要给它这些能力。允许之后，页面里的登记、催还都真的能用，右边看得到它存了什么。"
+      <Part title="分享出去的应用" note="第一次打开先问要不要给它这些能力。允许之后才看得到页面，右边是它存了什么。"
         tools={<Button size="sm" variant="ghost" icon="undo" onClick={() => { setDecided(false); setCapabilities(wanted); }}>回到第一次打开</Button>}>
         <div className="du-artifacts-demo-app">
           <PublishedFrame title="借书登记" by={{ name: "周然", kind: "person" }} at={ago(48)} about="读书会用的小登记表，借走就写一笔。" unverified
             onRemix={async () => { log("onRemix"); await wait(500); }} onReport={() => log("onReport")} onOpenHome={() => log("onOpenHome")}>
             {decided
-              ? <PreviewFrame key={capabilities.map((item) => item.state).join()} html={bookPage} title="借书登记" reloads={run} onCall={answer} onEvent={(event) => { if (event.type === "error") log("onEvent · error", event.message); }} />
+              ? <PreviewFrame key={capabilities.map((item) => item.state).join()} html={bookPage} sandbox="allow-scripts allow-forms" title="借书登记" reloads={run} onEvent={(event) => { if (event.type === "error") log("onEvent · error", event.message); }} />
               : (
                 <CapabilityGate title="借书登记" icon="book" capabilities={capabilities}
                   onDecide={async (decisions, remember) => {

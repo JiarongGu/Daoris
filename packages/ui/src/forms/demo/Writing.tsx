@@ -38,6 +38,7 @@ export function RichDemo() {
       <Block title="富文本" about="选中文字浮出格式栏；# 、-、1.、[]、》、``` 加空格会自动成形，紧接着按退格还原。" wide>
         <Field label="项目说明">
           <RichEditor
+            onOpenLink={(href) => say("打开链接", href)}
             toolbar
             value={doc}
             onChange={(next) => {

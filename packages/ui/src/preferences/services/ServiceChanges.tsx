@@ -41,7 +41,7 @@ function describe(words: ServiceWords, change: ServiceChange): { title: ReactNod
 }
 
 export interface ServiceChangesProps {
-  /** useServiceLog 攒下的，也可以并进运行记录里的事。先后不限。 */
+  /** 宿主比出来的变化，也可以并进运行记录里的事。先后不限。 */
   changes: readonly ServiceChange[];
   since?: Moment;
   onMark?: () => void;

@@ -2,14 +2,14 @@ export { OperationsProvider, operationsWords, useOperationsSettings, type Operat
 export type { OperationsWords } from "./words.ts";
 export type * from "./types.ts";
 
-// 规则：不带界面，宿主和测试也能用
-export { actsOf, canAct, countPhases, groupOf, groupRuns, isLive, isSettled, phaseAfter, phaseGroups } from "./core/lifecycle.ts";
-export { nextRuns, ruleProblem, runsPerDay, weekend, workdays, type ScheduleProblem, type ScheduleRule } from "./core/schedule.ts";
+// 归类和计数：不带界面
+export { countPhases, groupOf, groupRuns, isLive, phaseGroups } from "./core/lifecycle.ts";
+export { workdays, type RuleCheck, type ScheduleRule } from "./core/schedule.ts";
 export { Countdown } from "./parts/bits.tsx";
-export { accountLevel, byRoom, forecast, freeAt, levelOf, tightest, type AccountData, type Forecast, type LimitLevel, type LimitWindow } from "./core/limits.ts";
-export { findLoop, type Attempt, type LoopFinding } from "./core/loops.ts";
-export { acting, checkCrew, standIn, type CrewAgent, type CrewIssue, type CrewLoad, type CrewRole, type CrewTurn } from "./core/crew.ts";
-export { carried, fitCarry, roomOf, sizeOf, wayOf, type CarryItem, type CarryPlan, type CarryWay } from "./core/carry.ts";
+export { accountLevel, freeAt, levelOf, tightest, type AccountData, type LimitLevel, type LimitWindow } from "./core/limits.ts";
+export { type Attempt, type LoopFinding } from "./core/loops.ts";
+export { type CrewAgent, type CrewIssue, type CrewLoad, type CrewRole, type CrewTurn } from "./core/crew.ts";
+export { carried, sizeOf, wayOf, type CarryItem, type CarryPlan, type CarryWay } from "./core/carry.ts";
 
 // 运行
 export { PhaseMark, PhaseTag, RunNotice, type PhaseMarkProps, type RunNoticeProps } from "./run/phase.tsx";

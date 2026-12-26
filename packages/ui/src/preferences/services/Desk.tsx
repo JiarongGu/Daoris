@@ -12,7 +12,7 @@ import { matchesPreference } from "../settings.tsx";
 import type { ServiceLog } from "./changes.ts";
 import { ServiceChanges } from "./ServiceChanges.tsx";
 import { ServiceFindings } from "./Findings.tsx";
-import { isWatched, kindRoutes, layersOf, pluginsOf, serviceFindings, shownEntry, standsOf } from "./model.ts";
+import { isWatched, kindRoutes, layersOf, pluginsOf, shownEntry, standsOf } from "./model.ts";
 import { KindRoutes } from "./Routes.tsx";
 import { LayerMark, layerTitle, PhaseMark, PluginStages, ServiceLayer, stanceIcon } from "./Standing.tsx";
 import type { PluginEntry, PluginLayer, PluginPair, ServiceEvent, ServiceFinding, ServiceStance, ServiceTarget } from "./types.ts";
@@ -22,11 +22,11 @@ import "./services.css";
 export interface ServiceDeskProps {
   /** 宿主给的最新一份读数。同一份保持同一个引用。 */
   plugins: readonly PluginEntry[];
-  /** useServiceLog 的结果。给了才有变化和“从起点多了几件”。 */
+  /** 前后几份读数之间的变化。给了才有变化和“从起点多了几件”。 */
   log?: ServiceLog;
   /** 运行记录里与插件有关的事，和变化排在一起。 */
   events?: readonly ServiceEvent[];
-  /** 读数之外宿主才知道的问题，排在最前。 */
+  /** 需要留意的地方，急的在前。 */
   findings?: readonly ServiceFinding[];
   /** 正在看哪里。不给就由这里自己记。 */
   target?: ServiceTarget;
@@ -53,10 +53,9 @@ const placed = (root: HTMLElement | null, place: string | undefined) =>
  * 插件服务的检查台。左边按插件或按消息找，右边是选中的那个：装上、启用、在工作各到哪一步，每一层此刻在做什么，刚才变了什么。
  * 从问题、变化、消息去向都能走到具体的一处。只显示交进来的读数，不启动、不停下、也不拦截任何东西。
  */
-export function ServiceDesk({ plugins: entries, log, events = nothing, findings: told = nothing, target, defaultTarget, onTargetChange, query: asked, actions, onAction, layerActions, details, className }: ServiceDeskProps) {
+export function ServiceDesk({ plugins: entries, log, events = nothing, findings = nothing, target, defaultTarget, onTargetChange, query: asked, actions, onAction, layerActions, details, className }: ServiceDeskProps) {
   const words = useServiceWords();
   const plugins = useMemo(() => pluginsOf(entries), [entries]), routes = useMemo(() => kindRoutes(entries), [entries]);
-  const findings = useMemo(() => [...told, ...serviceFindings(entries)], [told, entries]);
   const changes = useMemo(() => [...events, ...log?.changes ?? []], [events, log?.changes]);
   const [at, setAt] = useControlled<ServiceTarget>(target, () => defaultTarget ?? findings[0]?.target ?? { plugin: plugins[0]?.name ?? "" }, onTargetChange);
   const [view, setView] = useState<"plugins" | "kinds">("plugins"), [typed, setQuery] = useState(""), [kind, setKind] = useState<string>();

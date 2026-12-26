@@ -1,7 +1,7 @@
 // 不同厂家的帮手各担什么、谁来顶替、活现在在谁手上。
 import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import { useMemo, useState } from "react";
-import { acting, checkCrew, standIn, type CrewAgent, type CrewIssue, type CrewRole } from "../core/crew.ts";
+import type { CrewAgent, CrewIssue, CrewRole } from "../core/crew.ts";
 import { useWords } from "../settings.tsx";
 import type { BatonLeg, Handled, Participant, Tone } from "../types.ts";
 import { useAct } from "../parts/act.ts";
@@ -23,6 +23,8 @@ export interface CrewBoardProps {
   note?: string;
   roles: readonly CrewRole[];
   agents: readonly CrewAgent[];
+  /** 排得不妥的地方，写在对应的职责旁边。 */
+  issues?: readonly CrewIssue[];
   /** 正在进行的部分，按职责对上。 */
   work?: readonly CrewWork[];
   /**
@@ -36,11 +38,10 @@ export interface CrewBoardProps {
 const replace = (list: readonly string[] | undefined, at: number, id: string) => (list ?? []).map((one, own) => (own === at ? id : one));
 
 /** 一个职责一行：担任者、依次的顶替者、此刻实际在做的人。排得不妥的地方就写在那一行。 */
-export function CrewBoard({ title, note, roles, agents, work = [], onChange, onOpenAgent }: CrewBoardProps) {
+export function CrewBoard({ title, note, roles, agents, issues = [], work = [], onChange, onOpenAgent }: CrewBoardProps) {
   const words = useWords(), w = words.crew, act = useAct();
   const [ahead, setAhead] = useState<readonly CrewRole[]>(), shown = act.busy && ahead ? ahead : roles;
   const by = useMemo(() => new Map(agents.map((agent) => [agent.who.id, agent])), [agents]);
-  const issues = useMemo(() => checkCrew(shown, agents), [shown, agents]);
   const change = (id: string, patch: Partial<CrewRole>) => {
     if (!onChange) return;
     const next = roles.map((role) => (role.id === id ? { ...role, ...patch } : role));
@@ -67,11 +68,11 @@ export function CrewBoard({ title, note, roles, agents, work = [], onChange, onO
       {!roles.length ? <Empty art={<Icon name="people" size="xl" />} title={w.none} description={w.noneDetail} /> : (
         <ul className="du-operations-crew">
           {shown.map((role) => {
-            const now = acting(role, agents), other = standIn(role, agents), doing = work.find((one) => one.role === role.id), own = issues.filter((issue) => issue.role === role.id);
+            const now = role.now ?? role.holders, other = by.get(now.find((id) => !role.holders.includes(id)) ?? ""), doing = work.find((one) => one.role === role.id), own = issues.filter((issue) => issue.role === role.id);
             const taken = [...role.holders, ...(role.backups ?? [])];
             const seat = (id: string, at: number, kind: "holders" | "backups") => {
               const agent = by.get(id), who = agent?.who ?? { id, name: id }, unable = !agent || agent.state === "off" || agent.limit === "spent", list = role[kind] ?? [];
-              const active = now.some((one) => one.who.id === id);
+              const active = now.includes(id);
               const chip = <><ParticipantMark who={who} size={kind === "holders" ? "sm" : "xs"} /><span><span>{who.name}</span>{kind === "holders" && <small>{[who.maker, who.model].filter(Boolean).join(" ")}</small>}</span>{agent && active && <i data-tone={tone[agent.state]} role="img" aria-label={w.states[agent.state]} title={w.states[agent.state]} />}</>;
               const props = { className: cx("du-operations-seat", kind === "backups" && "is-backup"), "data-unable": unable || undefined, "data-active": active || undefined };
               if (!onChange) return <li key={id}>{onOpenAgent ? <button type="button" {...props} onClick={() => onOpenAgent(who)}>{chip}</button> : <span {...props}>{chip}</span>}</li>;

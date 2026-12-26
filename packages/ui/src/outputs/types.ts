@@ -1,5 +1,6 @@
 // 一次会话里产生的东西：过程（工具、命令、后台任务）和交付（改动、文档、表格、图片、产物）。
 // 全是普通数据和回调，不认识任何厂家、账号或宿主。
+import type { ToolOutput } from "../conversation/types.ts";
 import type { ReactNode } from "react";
 import type { CellValue } from "../data/table/types.ts";
 import type { TerminalBuffer } from "../developer/core/terminal.ts";
@@ -46,6 +47,8 @@ export type OutputContent =
   | { type: "table"; columns: readonly OutputColumn[]; rows: readonly Readonly<Record<string, CellValue>>[] }
   | { type: "image"; src: string; alt: string; width?: number; height?: number }
   | { type: "changes"; files: readonly FileChange[] }
+  /** 工具交回来的查找结果和网址，照对话里的样子画。 */
+  | { type: "found"; outputs: readonly ToolOutput[] }
   | { type: "custom"; render: (shown: OutputShown) => ReactNode };
 
 /** 画内容时的处境。 */

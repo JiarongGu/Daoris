@@ -174,24 +174,9 @@ const [selection, clear] = useTextSelection(box);
 
 ## 预览与安全
 
-`PreviewFrame` 显示 `html`，或者打开 `src`。
+`PreviewFrame` 显示 `html`，或者打开 `src`。页面在沙箱里跑，没有同源权限，读不到应用的数据、Cookie 和本地存储。
 
-页面在沙箱里跑，没有同源权限，读不到应用的数据、Cookie 和本地存储。用 `html` 时，默认策略 `localOnlyPolicy` 只许页面自带的脚本、样式和内嵌图片：
-
-- 请求、外部图片和脚本、内嵌别的网页、提交表单，都拦下并报 `blocked`。
-- 页面想自己跳去别处（改地址、自动刷新），也会拦下。画面上写明它想去哪里，能回到原来的页面。
-- 页面里的链接不会跳走，只报 `link`。要不要去由应用决定，可以先用 `LeaveDialog` 问一声。
-- 策略不许连接时，页面里也没有点对点连接（`RTCPeerConnection`）。
-
-要放开一点，就改策略，只加需要的那一项：
-
-```tsx
-<PreviewFrame policy={localOnlyPolicy.replace("img-src data: blob:", "img-src data: blob: https://images.example")} … />
-```
-
-`policy={false}` 是完全不管，请求和跳转都不拦，只给自己写的内容用。`frame-src`（没写就看 `child-src`、`default-src`）同时决定页面能跳去哪里；策略里三项都没写，跳转也不拦。
-
-**用 `src` 时，策略要由那个服务自己给**，跳转限制也不生效；应用自己的页面应当用 `frame-src` 限定预览框能打开的地址。把 `previewBridge(token)` 放进页面的 `<script>`，并把同一个 `token` 交给 `PreviewFrame`，才有点选、报错和批注位置。
+组件只负责摆出页面、和它说话。页面能不能对外请求、点链接去哪里、点选和报错怎么得来，都由宿主决定：把内容安全策略和自己的脚本写进 `html`（或那个地址的服务里），脚本用 `postMessage` 报来下面这些事，每条带上 `daoris: token`，和 `PreviewFrame` 的 `token` 对得上才听。没有放脚本，页面照样能看，只是没有点选、报错和批注位置。
 
 还要注意：
 

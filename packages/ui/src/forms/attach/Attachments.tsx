@@ -160,7 +160,7 @@ export function AttachmentPreview({ items, current, onCurrent, onClose, onEdit }
       >
         {item.kind === "image" && item.url ? <ZoomPane key={item.id} src={item.url} alt={item.caption || item.name} />
           : item.text !== undefined ? <pre>{item.text}</pre>
-            : media && item.kind === "audio" ? <AudioPlayer key={item.id} src={media} title={item.name} peaks="auto" />
+            : media && item.kind === "audio" ? <AudioPlayer key={item.id} src={media} title={item.name} />
               : media && item.kind === "video" ? <VideoPlayer key={item.id} src={media} title={item.name} />
                 : <div className="du-forms-list-state"><Thumb item={item} />{words.noPreview}</div>}
       </div>

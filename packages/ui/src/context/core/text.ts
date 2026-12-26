@@ -39,11 +39,6 @@ export function hits(text: string, query: string): TextPart[] {
 
 const wide = /[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/gu;
 
-/** 没有真正的计数器时的粗估：汉字约一字一个，其余约四个字符一个。只用来给人参考。 */
-export function estimateTokens(text: string): number {
-  const han = text.match(wide)?.length ?? 0;
-  return Math.ceil(han * 1.05 + (text.length - han) / 4);
-}
 
 /** 1234 → 1.2k，1048576 → 1M。保留的位数随大小变，免得一格一格地跳。 */
 export function compactNumber(value: number): string {

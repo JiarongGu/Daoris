@@ -83,8 +83,6 @@ export interface MediaWords {
   playerProblem: Record<DeckProblem, string>;
   playerPending: string;
   waveform: string;
-  waveformFailed: string;
-  waveformLarge: string;
   section: string;
   sectionStart: string;
   sectionEnd: string;
@@ -229,8 +227,6 @@ const mediaChinese: MediaWords = {
   },
   playerPending: "文件还没准备好",
   waveform: "波形",
-  waveformFailed: "没能画出波形，不影响播放",
-  waveformLarge: "文件较大，没有画波形",
   section: "选中的一段",
   sectionStart: "选段开头",
   sectionEnd: "选段结尾",
@@ -367,8 +363,6 @@ const mediaEnglish: MediaWords = {
   },
   playerPending: "The file is not ready yet",
   waveform: "Waveform",
-  waveformFailed: "The waveform could not be drawn. Playback still works",
-  waveformLarge: "Large file, waveform not drawn",
   section: "Selection",
   sectionStart: "Selection start",
   sectionEnd: "Selection end",

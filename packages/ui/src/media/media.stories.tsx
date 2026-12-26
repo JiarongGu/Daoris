@@ -233,7 +233,7 @@ function Audio() {
       <Part title="一行播放器" note="放在会话里的语音。开始放一条，别的会自己停下。">
         <div className="du-media-demo-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 320px), 1fr))" }}>
           <AudioPlayer layout="compact" src={sound?.url} title="语音，老周" peaks={sound?.peaks} duration={length} />
-          <AudioPlayer layout="compact" src={sound?.url} title="语音，波形自动计算" peaks="auto" duration={length} />
+          <AudioPlayer layout="compact" src={sound?.url} title="语音，没有波形" duration={length} />
           <AudioPlayer layout="compact" src={sound?.url} title="语音，没有波形" duration={length} />
           <AudioPlayer layout="compact" src={brokenSound} title="语音，损坏" />
         </div>

@@ -3,7 +3,7 @@ import { Badge } from "../../foundation/status.tsx";
 import { IconButton, Button, TextButton } from "../../foundation/button.tsx";
 import { useNow, useRoving } from "../../foundation/hooks.ts";
 import { Icon, renderIcon } from "../../foundation/icon.tsx";
-import { MeterTrack, toneOfShare } from "../../foundation/meter.tsx";
+import { MeterTrack } from "../../foundation/meter.tsx";
 import { agoText, untilText } from "../core/format.ts";
 import { PickerChip } from "../parts/chip.tsx";
 import type { AccountOption, AccountState, Handled, UsageWindow } from "../types.ts";
@@ -26,7 +26,7 @@ export function UsageWindows({ windows, now }: { windows: readonly UsageWindow[]
         return (
           <li key={item.id}>
             <span className="du-prompt-windows-line"><span>{item.label}</span><span>{said}</span></span>
-            <MeterTrack label={item.label} share={item.used} text={said} tone={toneOfShare(item.used, [0.8, 1], "neutral")} />
+            <MeterTrack label={item.label} share={item.used} text={said} tone={item.level === "spent" ? "danger" : item.level === "close" ? "warning" : "neutral"} />
             {when && <small>{when}</small>}
           </li>
         );

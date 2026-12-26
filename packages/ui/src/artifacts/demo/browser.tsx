@@ -226,7 +226,7 @@ export function BrowserScene() {
             security={!found && address !== "about:blank" ? "blocked" : address.startsWith("http://localhost") || address === "about:blank" ? "local" : "secure"} readOnlyReason={driven ? "助手正在用这个标签，接手之后才能改地址" : undefined}
             tools={(
               <>
-                <IconButton icon="target" label={picking ? "结束点选" : "点选元素"} size="sm" pressed={picking} disabled={driven} onClick={() => { log("picking", String(!picking)); setPicking(!picking); }} />
+                <IconButton icon="target" label={picking ? "结束点选" : "点选元素"} size="sm" pressed={picking} disabled={driven} onClick={() => { log("onEvent · pick", example.target.locator); setPicked(example); setSide("element"); }} />
                 <IconButton icon="monitor" label="设备尺寸" size="sm" pressed={showDevice} onClick={() => { setShowDevice(!showDevice); if (showDevice) setSize(undefined); else setSize({ width: 390, height: 844, device: "phone" }); }} />
                 <IconButton icon="image" label="留一张画面" size="sm" onClick={() => { setShots((old) => [{ id: newId("shot"), label: tab?.title ?? "画面", at: Date.now(), image: <Miniature html={html} /> }, ...old]); setPanel("shots"); }} />
                 <IconButton icon="sparkle" label="助手" size="sm" pressed={side === "agent"} badge={Boolean(pending)} onClick={() => openSide("agent")} />
@@ -292,6 +292,12 @@ export function BrowserScene() {
     </div>
   );
 }
+
+/** 点选要靠宿主放进页面的脚本，这里写死一处。 */
+const example: { target: ContentTarget; facts: ElementFacts } = {
+  target: { id: "example", kind: "element", label: "标题", text: "本周的茶", locator: "main > h1", area: { x: 0.08, y: 0.16, width: 0.4, height: 0.08 } },
+  facts: { tag: "h1", id: "", classes: ["title"], width: 412, height: 46, role: "heading", styles: { color: "rgb(43, 42, 38)", "font-size": "32px", "font-weight": "650", "line-height": "46px" }, path: [{ label: "页面", locator: "body" }, { label: "主要内容", locator: "main" }, { label: "标题", locator: "main > h1" }] },
+};
 
 /** 同一页的缩小副本。应用里应当给真正的截图。 */
 function Miniature({ html }: { html: string }) {

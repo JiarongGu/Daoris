@@ -1,8 +1,10 @@
 // 示例里的人和事都是编的：几个来自不同厂家的帮手，一起筹备一场社区冬日市集。时刻都从打开页面的那一刻往前后推。
 import type { AccountData } from "../core/limits.ts";
-import type { CarryItem } from "../core/carry.ts";
+import type { CarryItem, CarryPlan } from "../core/carry.ts";
 import type { CrewAgent, CrewRole } from "../core/crew.ts";
 import type { Attempt } from "../core/loops.ts";
+import type { RuleCheck, ScheduleRule } from "../core/schedule.ts";
+import { addDays, joinDateTime, timeFrom, todayIn, toInstant } from "../core/dates.ts";
 import type { ScheduleData } from "../schedule/schedule.tsx";
 import type { SwitchTarget } from "../switching/switch.tsx";
 import type {
@@ -81,11 +83,22 @@ export const seedBackground = (now: number): BackgroundItem[] => [
 const past = (at: number, step: number, states: readonly ScheduleOutcome["state"][], texts: Partial<Record<ScheduleOutcome["state"], string>>): ScheduleOutcome[] =>
   states.map((state, own) => ({ id: `${at}-${own}`, at: at - (states.length - 1 - own) * step, state, ...(state === "done" ? { took: (70 + own * 23) * second } : {}), ...(texts[state] ? { text: texts[state] } : {}) }));
 
+/** 过几天的某个时刻。 */
+const at = (now: number, days: number, time: string, zone = "Asia/Shanghai") => toInstant(joinDateTime(addDays(todayIn(zone, now), days), time), zone);
+/** 假的回答：不管规则怎么写，都说接下来五天各跑一次。 */
+export const checkRule = (now: number) => (rule: ScheduleRule, zone: string): RuleCheck => {
+  if (rule.kind === "event" || rule.kind === "manual") return {};
+  if ("weekdays" in rule && rule.weekdays?.length === 0 || rule.kind === "monthly" && !rule.days.length) return { error: "至少选一天" };
+  if ("times" in rule && !rule.times.length) return { error: "至少要有一个时刻" };
+  const time = "times" in rule ? rule.times[0]! : rule.kind === "interval" ? rule.from ?? "00:00" : rule.at.slice(11) || "09:00";
+  return { next: [1, 2, 3, 4, 5].map((days) => at(now, days, time, zone)), warning: rule.kind === "interval" && rule.minutes < 30 ? "跑得很密，会花不少额度" : undefined };
+};
+
 export const seedSchedules = (now: number): ScheduleData[] => [
-  { id: "morning", title: "早间消息整理", prompt: "把昨晚到现在的摊主消息分成三类：要我决定的、能直接回的、只是知会的。能直接回的写好草稿，不要发出去。", rule: { kind: "daily", times: ["08:30"], weekdays: [1, 2, 3, 4, 5] }, zone: "Asia/Shanghai", on: true, who: writer, place: placeOf("cloud"), overlap: "skip", missed: "run-once", outcomes: past(now - 9 * hour, day, ["done", "done", "skipped", "done", "failed", "done", "done"], { failed: "邮箱要重新登录", skipped: "前一天的还没做完", done: "3 件要你决定，11 封草稿" }) },
-  { id: "sheet", title: "对一遍报名表和收款", prompt: "报名表里有、收款里没有的，列一张单子。", rule: { kind: "interval", minutes: 120, from: "09:00", until: "21:00" }, zone: "Asia/Shanghai", on: true, who: money, place: placeOf("here"), overlap: "skip", missed: "skip", outcomes: past(now - hour, 2 * hour, ["done", "done", "missed", "missed", "done", "done"], { missed: "那时电脑合着", done: "都对得上" }) },
-  { id: "report", title: "每周进度小结", prompt: "写一页纸：做成了什么、还差什么、要谁决定。", rule: { kind: "daily", times: ["17:00"], weekdays: [5] }, zone: "Asia/Shanghai", on: true, who: writer, place: placeOf("cloud"), overlap: "queue", missed: "run-once", running: true, outcomes: past(now - 4 * day, 7 * day, ["done", "done", "done"], { done: "已经放进“周报”" }) },
-  { id: "partner", title: "发给东京那边的进展", prompt: "三句话的日文进展，附上最新的场地图。", rule: { kind: "monthly", days: [1, 15], times: ["10:00"] }, zone: "Asia/Tokyo", on: true, who: lead, place: placeOf("cloud"), outcomes: [] },
+  { id: "morning", title: "早间消息整理", prompt: "把昨晚到现在的摊主消息分成三类：要我决定的、能直接回的、只是知会的。能直接回的写好草稿，不要发出去。", rule: { kind: "daily", times: ["08:30"], weekdays: [1, 2, 3, 4, 5] }, zone: "Asia/Shanghai", on: true, next: [2, 3, 4, 5, 6].map((days) => at(now, days, "08:30")), who: writer, place: placeOf("cloud"), overlap: "skip", missed: "run-once", outcomes: past(now - 9 * hour, day, ["done", "done", "skipped", "done", "failed", "done", "done"], { failed: "邮箱要重新登录", skipped: "前一天的还没做完", done: "3 件要你决定，11 封草稿" }) },
+  { id: "sheet", title: "对一遍报名表和收款", prompt: "报名表里有、收款里没有的，列一张单子。", rule: { kind: "interval", minutes: 120, from: "09:00", until: "21:00" }, zone: "Asia/Shanghai", on: true, next: [0, 1].flatMap((days) => [9, 11, 13, 15, 17, 19, 21].map((hours) => at(now, days, timeFrom(hours * 60)))).filter((one) => one > now), who: money, place: placeOf("here"), overlap: "skip", missed: "skip", outcomes: past(now - hour, 2 * hour, ["done", "done", "missed", "missed", "done", "done"], { missed: "那时电脑合着", done: "都对得上" }) },
+  { id: "report", title: "每周进度小结", prompt: "写一页纸：做成了什么、还差什么、要谁决定。", rule: { kind: "daily", times: ["17:00"], weekdays: [5] }, zone: "Asia/Shanghai", on: true, next: [at(now, 6, "17:00")], who: writer, place: placeOf("cloud"), overlap: "queue", missed: "run-once", running: true, outcomes: past(now - 4 * day, 7 * day, ["done", "done", "done"], { done: "已经放进“周报”" }) },
+  { id: "partner", title: "发给东京那边的进展", prompt: "三句话的日文进展，附上最新的场地图。", rule: { kind: "monthly", days: [1, 15], times: ["10:00"] }, zone: "Asia/Tokyo", on: true, next: [at(now, 6, "10:00", "Asia/Tokyo")], who: lead, place: placeOf("cloud"), outcomes: [] },
   { id: "signup", title: "有人报名就回一封确认", prompt: "按摊位种类选模板，写上摊位号和进场时间。", rule: { kind: "event", event: "signup", label: "报名表多了一行" }, zone: "Asia/Shanghai", on: true, who: writer, place: placeOf("cloud"), problem: "所用的邮箱已经退出登录", outcomes: past(now - 26 * hour, 3 * hour, ["done", "done", "failed"], { failed: "邮箱要重新登录" }) },
   { id: "backup", title: "把照片备份到书房", rule: { kind: "daily", times: ["23:00"] }, zone: "Asia/Shanghai", on: false, who: finder, place: placeOf("studio"), outcomes: past(now - 6 * day, day, ["done", "done", "stopped"], {}) },
 ];
@@ -99,12 +112,13 @@ export const seedDevices = (now: number): RemoteDevice[] => [
 ];
 
 export const seedAccounts = (now: number): AccountData[] => [
+  { id: "grove", maker: "Grove", plan: "按量", using: 1, checkedAt: now - 6 * minute, windows: [{ id: "day", label: "今天", used: 0.12, level: "clear", resetsAt: now + 9 * hour, elapsed: 0.62, figure: "240 / 2,000 次" }] },
   { id: "orchard", maker: "Orchard", plan: "个人版", using: 3, checkedAt: now - 40 * second, windows: [
-    { id: "5h", label: "5 小时", used: 0.58, resetsAt: now + 2.1 * hour, length: 5 * hour }, { id: "week", label: "每周", used: 0.44, resetsAt: now + 3.4 * day, length: 7 * day }, { id: "spring", label: "每周", scope: "Spring", used: 0.83, resetsAt: now + 3.4 * day, length: 7 * day },
+    { id: "5h", label: "5 小时", used: 0.58, level: "clear", resetsAt: now + 2.1 * hour, elapsed: 0.58 }, { id: "week", label: "每周", used: 0.44, level: "clear", resetsAt: now + 3.4 * day, elapsed: 0.51 },
+    { id: "spring", label: "每周", scope: "Spring", used: 0.83, level: "close", resetsAt: now + 3.4 * day, elapsed: 0.51, runsOutAt: now + 18 * hour },
   ], extra: { on: false, figure: "本月上限 ¥100" } },
-  { id: "meadow", maker: "Meadow", plan: "团队版", using: 2, checkedAt: now - 2 * minute, windows: [{ id: "5h", label: "5 小时", used: 1, resetsAt: now + 47 * minute, length: 5 * hour }, { id: "week", label: "每周", used: 0.71, resetsAt: now + 2 * day, length: 7 * day }], extra: { on: true, used: 0.24, figure: "¥12 / ¥50" } },
-  { id: "grove", maker: "Grove", plan: "按量", using: 1, checkedAt: now - 6 * minute, windows: [{ id: "day", label: "今天", used: 0.12, resetsAt: now + 9 * hour, length: day, figure: "240 / 2,000 次" }] },
   { id: "brook", maker: "Brook", state: "unknown", using: 1, windows: [{ id: "week", label: "每周", resetsAt: now + 5 * day }] },
+  { id: "meadow", maker: "Meadow", plan: "团队版", using: 2, checkedAt: now - 2 * minute, windows: [{ id: "5h", label: "5 小时", used: 1, level: "spent", resetsAt: now + 47 * minute, elapsed: 0.84 }, { id: "week", label: "每周", used: 0.71, level: "clear", resetsAt: now + 2 * day, elapsed: 0.71 }], extra: { on: true, used: 0.24, figure: "¥12 / ¥50" } },
 ];
 
 export const crewAgents: CrewAgent[] = [
@@ -118,10 +132,10 @@ export const crewAgents: CrewAgent[] = [
 
 export const seedRoles: CrewRole[] = [
   { id: "lead", name: "统筹", duty: "拆活、分活、把结果合在一起", required: true, holders: ["lead"], backups: ["critic"] },
-  { id: "build", name: "动手", duty: "做页面、改表格、画图", required: true, many: true, holders: ["money", "site"], backups: ["lead"] },
+  { id: "build", name: "动手", duty: "做页面、改表格、画图", required: true, many: true, holders: ["money", "site"], backups: ["lead"], now: ["site"] },
   { id: "words", name: "文字", duty: "通知、说明、翻译", holders: ["writer"], backups: ["lead"] },
-  { id: "look", name: "找资料", duty: "翻旧文件和相册", holders: ["finder"], backups: ["site"] },
-  { id: "check", name: "复核", duty: "从头看一遍，找出不对的地方", required: true, holders: ["critic"], backups: ["money"], apartFrom: ["lead"] },
+  { id: "look", name: "找资料", duty: "翻旧文件和相册", holders: ["finder"], backups: ["site"], now: ["site"] },
+  { id: "check", name: "复核", duty: "从头看一遍，找出不对的地方", required: true, holders: ["critic"], backups: ["money"] },
 ];
 
 export const handoff = (now: number): HandoffData => ({
@@ -200,17 +214,21 @@ export const seedFailure = (now: number): FailureData => ({
 
 export const carryItems: CarryItem[] = [
   { id: "goal", kind: "rule", label: "要做成什么样", detail: "你最开始说的话和后来改过的两处", size: 1_200, fixed: true },
-  { id: "decisions", kind: "decision", label: "已经定下的 6 件事", detail: "手机号只收 11 位、不收身份证号……", size: 2_400, weight: 9, fixed: true },
-  { id: "files", kind: "file", label: "正在改的 9 个文件", size: 46_000, brief: 9_000, weight: 6 },
-  { id: "talk", kind: "talk", label: "到现在的对话", detail: "61 句", size: 88_000, brief: 7_500, weight: 4 },
-  { id: "output", kind: "output", label: "运行过的命令和输出", size: 52_000, brief: 3_800, weight: 2 },
-  { id: "memory", kind: "memory", label: "项目里记住的事", size: 5_600, brief: 1_400, weight: 5 },
-  { id: "old", kind: "file", label: "去年的报名表", detail: "很久没翻过了", size: 34_000, weight: 1 },
+  { id: "decisions", kind: "decision", label: "已经定下的 6 件事", detail: "手机号只收 11 位、不收身份证号……", size: 2_400, fixed: true },
+  { id: "files", kind: "file", label: "正在改的 9 个文件", size: 46_000, brief: 9_000 },
+  { id: "talk", kind: "talk", label: "到现在的对话", detail: "61 句", size: 88_000, brief: 7_500 },
+  { id: "output", kind: "output", label: "运行过的命令和输出", size: 52_000, brief: 3_800 },
+  { id: "memory", kind: "memory", label: "项目里记住的事", size: 5_600, brief: 1_400 },
+  { id: "old", kind: "file", label: "去年的报名表", detail: "很久没翻过了", size: 34_000 },
 ];
 
+const brief = { files: "brief", talk: "brief", output: "brief", memory: "brief" } as const;
+/** 三种余地各配好的带法：都带、只带摘要、连摘要也留下。 */
+export const carryPlans: Record<number, CarryPlan> = { 260_000: {}, 60_000: brief, 3_000: { files: "leave", talk: "leave", output: "leave", memory: "leave", old: "leave" } };
+
 export const switchTargets: SwitchTarget[] = [
-  { who: critic, window: 400_000, limit: "clear", detail: "装得下全部，额度也宽裕", recommended: true }, { who: writer, window: 120_000, limit: "clear", detail: "要把对话和输出压成摘要" },
-  { who: site, window: 60_000, limit: "unknown", detail: "只装得下要紧的" }, { who: money, window: 200_000, limit: "spent", blocked: "额度用完了，47 分钟后恢复" },
+  { who: critic, window: 400_000, room: 320_000, limit: "clear", detail: "装得下全部，额度也宽裕", recommended: true }, { who: writer, window: 120_000, room: 96_000, plan: brief, limit: "clear", detail: "要把对话和输出压成摘要" },
+  { who: site, window: 60_000, room: 48_000, plan: { ...brief, old: "leave" }, limit: "unknown", detail: "只装得下要紧的" }, { who: money, window: 200_000, limit: "spent", blocked: "额度用完了，47 分钟后恢复" },
 ];
 
 /** 每个去处检查出来的事。 */

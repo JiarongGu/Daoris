@@ -1,8 +1,8 @@
-// 额度还剩多少、照现在的用法撑不撑得到重置、用完了怎么办；还有这台电脑忙不忙、最多同时跑几件。
+// 额度用了多少、哪一刻重置、用完了怎么办；还有这台电脑忙不忙、最多同时跑几件。
 import type { ReactNode } from "react";
 import { formatShare } from "../../foundation/format.ts";
-import { MeterTrack, toneOfShare } from "../../foundation/meter.tsx";
-import { accountLevel, byRoom, forecast, freeAt, isOver, isRead, levelOf, tightest, type AccountData, type LimitLevel, type LimitWindow } from "../core/limits.ts";
+import { MeterTrack } from "../../foundation/meter.tsx";
+import { accountLevel, freeAt, isOver, isRead, levelOf, tightest, type AccountData, type LimitLevel, type LimitWindow } from "../core/limits.ts";
 import { moment, momentText, spanParts } from "../core/time.ts";
 import { useClock, useOperationsSettings, useWords, type OperationsSettings } from "../settings.tsx";
 import type { Handled, Moment, Tone } from "../types.ts";
@@ -15,8 +15,8 @@ import "./limits.css";
 const levelTone: Record<LimitLevel, Tone> = { clear: "accent", close: "warning", spent: "danger", unknown: "neutral" };
 
 /** 一个窗口此刻该怎么说。条和一行字都从这里取，两处不会说得不一样。 */
-function describe(window: LimitWindow, now: number, { words: { limits: w }, zone, locale }: OperationsSettings, close?: number) {
-  const level = levelOf(window, now, close), over = isOver(window, now), reset = moment(window.resetsAt);
+function describe(window: LimitWindow, now: number, { words: { limits: w }, zone, locale }: OperationsSettings) {
+  const level = levelOf(window, now), over = isOver(window, now), reset = moment(window.resetsAt);
   return {
     level, over, reset,
     value: window.value ?? (isRead(window) ? w.used(formatShare(window.used, locale)) : w.unread),
@@ -43,24 +43,20 @@ export function useLimitLines(windows: readonly LimitWindow[]): LimitLine[] {
 
 export interface LimitMeterProps {
   window: LimitWindow;
-  /** 到多少算快用完。来源给了 level 时不看它。 */
-  close?: number;
-  /** 估算照这样用哪一刻用完。只摆事实、不下判断的地方关掉。 */
-  ahead?: boolean;
 }
 
 /** 一个额度窗口。竖线是时间走到的位置：填充超过它，就是用得比时间快。过了重置时刻，最后的读数留着，只是不再当作现在的。 */
-export function LimitMeter({ window, close, ahead = true }: LimitMeterProps) {
+export function LimitMeter({ window }: LimitMeterProps) {
   const settings = useOperationsSettings(), { words, zone, locale } = settings, w = words.limits, now = useClock();
-  const { level, over, reset, value, state, stale } = describe(window, now, settings, close), pace = forecast(window, now);
-  const passed = pace && w.elapsed(formatShare(pace.elapsed, locale)), out = ahead && level !== "spent" ? pace?.runsOutAt : undefined;
+  const { level, over, reset, value, state, stale } = describe(window, now, settings), pace = over ? undefined : window.elapsed;
+  const passed = pace !== undefined && w.elapsed(formatShare(pace, locale)), out = over || level === "spent" ? undefined : moment(window.runsOutAt);
   return (
     <div className="du-operations du-operations-limit" data-level={level}>
       <div className="du-operations-limit-line">
         <span>{window.label}{window.scope && <small>{window.scope}</small>}{state && <small className="du-operations-limit-state">{state}</small>}</span>
         <strong data-quiet={over || !isRead(window) || undefined}>{value}</strong>
       </div>
-      <MeterTrack size="lg" label={[window.label, window.scope].filter(Boolean).join(" ")} text={[value, state, stale].filter(Boolean).join(" · ")} tone={levelTone[level]} share={window.used} past={over} mark={pace && { at: pace.elapsed, label: passed }} />
+      <MeterTrack size="lg" label={[window.label, window.scope].filter(Boolean).join(" ")} text={[value, state, stale].filter(Boolean).join(" · ")} tone={levelTone[level]} share={window.used} past={over} mark={passed ? { at: pace!, label: passed } : undefined} />
       <div className="du-operations-limit-line du-operations-quiet">
         <small>
           {stale ?? (reset !== undefined ? <span title={momentText(reset, now, zone, locale)}><Countdown to={reset} prefix={w.resets} /></span> : (isRead(window) || window.level) && w.noReset)}
@@ -104,7 +100,7 @@ export function AccountCard({ account, onRefresh, onSignIn, onExtra, onUsing }: 
             act.run("extra", () => answer);
             return answer;
           }} /> : <span className="du-operations-quiet">{account.extra.on ? w.extraOn : w.extraOff}{account.extra.figure && ` · ${account.extra.figure}`}</span>}
-          {account.extra.on && account.extra.used !== undefined && <MeterTrack label={w.extra} share={account.extra.used} text={account.extra.figure} tone={toneOfShare(account.extra.used, [0.8, 1], "neutral")} />}
+          {account.extra.on && account.extra.used !== undefined && <MeterTrack label={w.extra} share={account.extra.used} text={account.extra.figure} tone={account.extra.level && account.extra.level !== "clear" ? levelTone[account.extra.level] : "neutral"} />}
         </div>
       )}
       {account.checkedAt !== undefined && !out && <small className="du-operations-quiet">{w.checked} <When at={account.checkedAt} /></small>}
@@ -114,18 +110,17 @@ export function AccountCard({ account, onRefresh, onSignIn, onExtra, onUsing }: 
 }
 
 export interface LimitBoardProps extends AccountHandlers {
+  /** 照给的次序排。 */
   accounts: readonly AccountData[];
-  /** 余量多的排前面。关掉就按给的次序。 */
-  sorted?: boolean;
   aside?: ReactNode;
 }
 
-export function LimitBoard({ accounts, sorted = true, aside, ...on }: LimitBoardProps) {
+export function LimitBoard({ accounts, aside, ...on }: LimitBoardProps) {
   const words = useWords(), w = words.limits, now = useClock();
   const free = accounts.filter((one) => ["clear", "close"].includes(accountLevel(one, now))).length;
   return (
     <Card title={w.title} icon="bolt" note={accounts.length ? w.free(free, accounts.length) : undefined} aside={aside}>
-      {!accounts.length ? <Empty art={<Icon name="bolt" size="xl" />} title={w.none} description={w.noneDetail} /> : <div className="du-operations-accounts">{(sorted ? byRoom(accounts, now) : accounts).map((one) => <AccountCard key={one.id} account={one} {...on} />)}</div>}
+      {!accounts.length ? <Empty art={<Icon name="bolt" size="xl" />} title={w.none} description={w.noneDetail} /> : <div className="du-operations-accounts">{accounts.map((one) => <AccountCard key={one.id} account={one} {...on} />)}</div>}
     </Card>
   );
 }
@@ -184,6 +179,8 @@ export interface ResourceData {
   label: string;
   /** 0 到 1。读不到就不写。 */
   used?: number;
+  /** 紧不紧，由宿主说。 */
+  level?: Exclude<LimitLevel, "unknown">;
   figure?: string;
   icon?: IconName;
 }
@@ -215,7 +212,7 @@ export function ResourcePanel({ resources = [], slots, onSlots, title, readAt }:
         )}
         {resources.map((one) => {
           const said = one.figure ?? formatShare(one.used, locale, { empty: w.unread });
-          return <div key={one.id} className="du-operations-limit"><div className="du-operations-limit-line"><span>{one.icon && <Icon name={one.icon} size="sm" />}{one.label}</span><small className="du-operations-quiet">{said}</small></div><MeterTrack label={one.label} share={one.used} text={said} tone={toneOfShare(one.used, [0.8, 0.92], "info")} /></div>;
+          return <div key={one.id} className="du-operations-limit"><div className="du-operations-limit-line"><span>{one.icon && <Icon name={one.icon} size="sm" />}{one.label}</span><small className="du-operations-quiet">{said}</small></div><MeterTrack label={one.label} share={one.used} text={said} tone={one.level && one.level !== "clear" ? levelTone[one.level] : "info"} /></div>;
         })}
         <Problem onClose={act.clear}>{act.problem}</Problem>
       </div>

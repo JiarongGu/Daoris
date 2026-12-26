@@ -40,6 +40,8 @@ export interface RichHandle {
 }
 
 export interface RichEditorProps extends ControlProps {
+  /** 打开正文里的一个链接。不给就只能看到地址。 */
+  onOpenLink?: (href: string) => void;
   value?: Doc;
   defaultValue?: Doc;
   onChange?: (doc: Doc) => void;
@@ -503,7 +505,7 @@ export function RichEditor(props: RichEditorProps) {
           const target = (event.target as HTMLElement).closest?.("a[href]");
           if (target && (mod(event) || still)) {
             event.preventDefault();
-            window.open(target.getAttribute("href")!, "_blank", "noopener,noreferrer");
+            props.onOpenLink?.(target.getAttribute("href")!);
           } else if (target) event.preventDefault();
           // 连点三下选中整段，不把下一段的开头也带上
           if (event.detail >= 3) {
@@ -601,7 +603,7 @@ export function RichEditor(props: RichEditorProps) {
             <Tool icon="edit" label={words.editLink} onPress={openLink} />
             <Tool icon="copy" label={words.copy} onPress={() => void writeClipboard(link.href)} />
             <Tool icon="unlink" label={words.removeLink} onPress={() => store.link(null)} />
-            <Tool icon="external" label={words.openLink} onPress={() => window.open(link.href, "_blank", "noopener,noreferrer")} />
+            {props.onOpenLink && <Tool icon="external" label={words.openLink} onPress={() => props.onOpenLink!(link.href)} />}
           </>
         ) : null}
       </Popup>

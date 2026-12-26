@@ -1,5 +1,4 @@
-// 对一次运行能做的事。哪些按钮出现，看它此刻的处境和宿主给了哪些回调；两边都点头才画出来。
-import { canAct } from "../core/lifecycle.ts";
+// 对一次运行能做的事。宿主给了回调，运行又说此刻能做，才画出来。
 import { useWords } from "../settings.tsx";
 import type { Handled, RunAct, RunData, RunHandlers } from "../types.ts";
 import { useAct, type Acting } from "../parts/act.ts";
@@ -13,14 +12,14 @@ export const actIcon: Record<RunAct, IconName> = {
 };
 
 /** 每个动作对应哪个回调。宿主没给的就没有。 */
-export function runActs(run: Pick<RunData, "id" | "phase">, on: RunHandlers): Partial<Record<RunAct, () => Handled>> {
+export function runActs(run: Pick<RunData, "id" | "acts">, on: RunHandlers): Partial<Record<RunAct, () => Handled>> {
   const all: Record<RunAct, ((id: string) => Handled) | undefined> = {
     start: on.onStart, pause: on.onPause && ((id) => on.onPause!(id, "step")), resume: on.onResume && ((id) => on.onResume!(id)), stop: on.onStop,
     "take-over": on.onTakeOver, "give-back": on.onGiveBack, move: on.onMove, switch: on.onSwitch, retry: on.onRetry, archive: on.onArchive,
   };
   const out: Partial<Record<RunAct, () => Handled>> = {};
   for (const [act, handler] of Object.entries(all) as [RunAct, ((id: string) => Handled) | undefined][]) {
-    if (handler && canAct(run.phase, act)) out[act] = () => handler(run.id);
+    if (handler && (run.acts?.includes(act) ?? true)) out[act] = () => handler(run.id);
   }
   return out;
 }
