@@ -64,20 +64,6 @@
 .du-data-delta[data-tone="danger"] { color: var(--du-danger-ink); }
 .du-data-delta small { margin-inline-start: var(--du-space-1); color: var(--du-faint); font-size: inherit; }
 
-.du-data-facts { display: grid; gap: var(--du-space-half) var(--du-space-8); margin: 0; font-size: var(--du-text-sm); }
-.du-data-facts[data-columns="2"] { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(230px, (100% - 28px) / 2)), 1fr)); }
-.du-data-facts[data-columns="3"] { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(170px, (100% - 56px) / 3)), 1fr)); }
-.du-data-facts > div { display: grid; grid-template-columns: minmax(72px, 0.42fr) minmax(0, 1fr); align-items: baseline; gap: var(--du-space-3); min-width: 0; padding: var(--du-space-1) 0; }
-.du-data-facts > div[data-wide] { grid-column: 1 / -1; }
-.du-data-facts[data-layout="stack"] > div { grid-template-columns: minmax(0, 1fr); gap: 1px; }
-.du-data-facts dt { color: var(--du-subtle); }
-.du-data-facts dd { display: flex; align-items: center; gap: var(--du-space-1); min-width: 0; margin: 0; }
-.du-data-facts dd > span:first-child { min-width: 0; overflow-wrap: anywhere; }
-.du-data-facts dd[data-mono] > span:first-child { font-family: var(--du-font-mono); font-size: var(--du-text-xs); }
-.du-data-facts dd[data-none] { color: var(--du-faint); }
-.du-data-facts dd > .du-foundation-button { margin-block: calc(var(--du-space-1) * -1); opacity: 0; transition: opacity var(--du-fast); }
-.du-data-facts > div:is(:hover, :focus-within) dd > .du-foundation-button, .du-data-facts .du-foundation-button:has([data-state]:not([data-state="idle"])) { opacity: 1; }
-
 .du-data-json { min-width: 0; overflow: hidden; border: 1px solid var(--du-line); border-radius: var(--du-radius); background: var(--du-surface); font-size: var(--du-text-sm); }
 .du-data-json-head { display: flex; align-items: center; gap: var(--du-space-1); padding: var(--du-space-1h) var(--du-space-2); border-bottom: 1px solid var(--du-line); }
 .du-data-json-head > :first-child { flex: 1; margin-inline-end: var(--du-space-1); }

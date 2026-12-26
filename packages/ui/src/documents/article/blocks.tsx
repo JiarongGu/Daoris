@@ -1,7 +1,7 @@
 import { CheckInput } from "../../foundation/check.tsx";
 import { memo, use, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
-import { CopyButton, IconButton, TextButton } from "../../foundation/button.tsx";
+import { Button, CopyButton, IconButton, TextButton } from "../../foundation/button.tsx";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
 import { Spinner } from "../../foundation/spinner.tsx";
 import { useLatest, useMergedRef } from "../../foundation/hooks.ts";
@@ -28,7 +28,7 @@ export function useOpenOnSeek(ref: RefObject<HTMLElement | null>, open: () => vo
 
 /* ---------- 代码 ---------- */
 
-export interface CodeBlockProps extends RootProps<HTMLElement> {
+export interface DocumentCodeProps extends RootProps<HTMLElement> {
   text: string;
   language?: string | undefined;
   /** 文件名或说明，写在左上角。 */
@@ -45,7 +45,7 @@ export interface CodeBlockProps extends RootProps<HTMLElement> {
   actions?: ReactNode;
 }
 
-export function CodeBlock({ text, language, title, children, leaf, lineNumbers, maxLines = 28, unfinished, actions, className, style, ref }: CodeBlockProps) {
+export function DocumentCode({ text, language, title, children, leaf, lineNumbers, maxLines = 28, unfinished, actions, className, style, ref }: DocumentCodeProps) {
   const words = useDocumentWords();
   const root = useRef<HTMLElement>(null);
   const outer = useMergedRef(root, ref);
@@ -58,10 +58,10 @@ export function CodeBlock({ text, language, title, children, leaf, lineNumbers, 
     <figure ref={outer} className={cx("du-documents-code", className)} data-wrap={wrap || undefined} data-folded={(folds && !open) || undefined} style={{ "--_lines": maxLines, ...style } as CSSProperties}>
       <figcaption data-du-skip="">
         <span className="du-documents-code-name" data-title={title ? "" : undefined}>{title ?? language ?? words.code}</span>
-        {unfinished ? <span className="du-documents-code-writing"><Spinner size="xs" />{words.writing}</span> : count > 1 && <span className="du-documents-code-count">{words.codeLines(count)}</span>}
+        {unfinished ? <span className="du-documents-code-writing"><Spinner size="xs" />{words.writing}</span> : null}
         <span className="du-documents-code-actions">
           {actions}
-          <IconButton size="xs" icon="text" label={words.wrapLines} pressed={wrap} onClick={() => setWrap(!wrap)} />
+          <IconButton size="xs" icon="wrap" label={words.wrapLines} pressed={wrap} onClick={() => setWrap(!wrap)} />
           <CopyButton size="xs" value={text} label={words.copyCode} />
         </span>
       </figcaption>
@@ -70,12 +70,12 @@ export function CodeBlock({ text, language, title, children, leaf, lineNumbers, 
         <code data-du-text={leaf} data-language={language}>{children ?? text}</code>
       </pre>
       {folds && (
-        <button type="button" className="du-documents-code-more" data-du-skip="" aria-expanded={open} onClick={() => {
-          if (open) root.current?.scrollIntoView({ block: "nearest" });
-          setOpen(!open);
-        }}>
-          {open ? words.showLess : words.showAllLines(count)}<Icon name={open ? "chevronUp" : "chevronDown"} size="sm" />
-        </button>
+        <div className="du-documents-code-more" data-du-skip="">
+          <Button size="xs" variant="ghost" icon={open ? "chevronUp" : "chevronDown"} aria-expanded={open} onClick={() => {
+            if (open) root.current?.scrollIntoView({ block: "nearest" });
+            setOpen(!open);
+          }}>{open ? words.showLess : words.showAllLines(count)}</Button>
+        </div>
       )}
     </figure>
   );
@@ -87,7 +87,7 @@ function CodeView({ block }: { block: CodeBlockData }) {
   const text = useMarkedText(block.id, block.text);
   if (parts.code) return <>{parts.code(block)}</>;
   const coloured = marked ? undefined : parts.codeText?.(block.text, block.language);
-  return <CodeBlock text={block.text} language={block.language} title={block.title} leaf={block.id} unfinished={block.unfinished}>{coloured ?? text}</CodeBlock>;
+  return <DocumentCode text={block.text} language={block.language} title={block.title} leaf={block.id} unfinished={block.unfinished}>{coloured ?? text}</DocumentCode>;
 }
 
 function MathView({ id, text }: { id: string; text: string }) {

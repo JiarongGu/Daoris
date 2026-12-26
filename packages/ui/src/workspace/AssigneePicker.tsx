@@ -8,7 +8,7 @@ import type { Person, Size } from "./types.ts";
 import { useControlled } from "./internal/hooks.ts";
 import { cx } from "./internal/util.ts";
 import { Floating } from "./internal/Floating.tsx";
-import { Avatar, AvatarStack } from "./People.tsx";
+import { PersonAvatar, AvatarStack } from "./People.tsx";
 import "./styles/base.css";
 import { OptionList, type OptionItem } from "../prompt/core/options.tsx";
 import { Callout } from "../foundation/feedback.tsx";
@@ -60,7 +60,7 @@ export function PeoplePalette({
     else onSelectedChange(selected.includes(id) ? selected.filter((one) => one !== id) : [...selected, id]);
   };
   const items = [...options].sort((a, b) => Number(!!b.suggested) - Number(!!a.suggested)).map((person): OptionItem => ({
-    id: person.id, label: person.name, icon: <Avatar person={person} size="md" decorative />, tags: person.id === currentUserId ? [w.you] : undefined, group: split ? person.suggested ? w.suggested : w.others : undefined,
+    id: person.id, label: person.name, icon: <PersonAvatar person={person} size="md" decorative />, tags: person.id === currentUserId ? [w.you] : undefined, group: split ? person.suggested ? w.suggested : w.others : undefined,
     description: person.suggested ?? person.role, end: person.load, unavailable: against(person), keywords: [person.role, ...(person.keywords ?? [])].filter((word): word is string => !!word),
   }));
   return (
@@ -121,8 +121,8 @@ export function AssigneePicker({
   const face = chosen.length === 0
     ? <span className="du-workspace-unassigned"><Icon name="personAdd" size="sm" /></span>
     : chosen.length === 1 && first
-      ? <Avatar person={first} size={avatarSize} decorative />
-      : <span aria-hidden="true" className="du-foundation-avatars">{chosen.slice(0, 3).map((person) => <Avatar key={person.id} person={person} size={avatarSize} decorative />)}</span>;
+      ? <PersonAvatar person={first} size={avatarSize} decorative />
+      : <span aria-hidden="true" className="du-foundation-avatars">{chosen.slice(0, 3).map((person) => <PersonAvatar key={person.id} person={person} size={avatarSize} decorative />)}</span>;
   const text = chosen.length === 0
     ? <span className="du-workspace-placeholder">{placeholder}</span>
     : <span className="du-workspace-clip">{chosen.length > 2 ? w.andOthers(first?.name ?? "", chosen.length) : names}</span>;

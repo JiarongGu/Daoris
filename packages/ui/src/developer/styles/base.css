@@ -153,7 +153,7 @@
 .du-developer-chip[data-tone="info"][aria-pressed="true"]:not(:disabled) > svg { color: var(--du-info); }
 
 /* 贴在看得见的底边，滚到哪儿都够得着 */
-.du-developer-picked {
+.du-developer-picked { position: sticky; bottom: 12px; z-index: 6; flex: none; margin: var(--du-space-1h) auto; font-family: var(--du-font); font-size: var(--du-text-xs); }
   position: sticky;
   bottom: 12px;
   z-index: 6;
@@ -176,8 +176,7 @@
 }
 
 .du-developer-body > .du-developer-picked { position: absolute; inset-inline: 0; margin: 0 auto; }
-.du-developer-picked > span { margin-inline-end: var(--du-space-1); font-variant-numeric: tabular-nums; }
-.du-developer-picked small { margin-inline-start: var(--du-space-1h); color: var(--du-warning-ink); font-size: inherit; white-space: normal; }
+.du-developer-picked small { color: var(--du-warning-ink); font-size: inherit; font-weight: var(--du-weight-normal); }
 
 .du-developer-count {
   display: inline-flex;

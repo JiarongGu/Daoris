@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "../foundation/button.tsx";
 import {
   addNodes, Canvas, CanvasFinder, CanvasHelp, CanvasPanel, CanvasPresence, CanvasToolbar, emptyDocument, MindMap, MindMapBar, MiniMap,
-  SelectionBar, standardKinds, topicToOutline, updateNodeData, useCanvasHistory, useHistory, viewTools, withId, ZoomControls,
+  CanvasSelectionBar, standardKinds, topicToOutline, updateNodeData, useCanvasHistory, useHistory, viewTools, withId, ZoomControls,
   type CanvasDocument, type CanvasEdge, type CanvasHandle, type CanvasNode, type CanvasNodeKinds, type CanvasNodeProps, type CanvasPeer,
   type CanvasTone, type MindDirection, type MindTopic, type NewCanvasNode, type Point,
 } from "./index.ts";
@@ -173,7 +173,7 @@ function FreeScene({ width }: { width: Width }) {
           <CanvasPanel position="top-right"><CanvasFinder /></CanvasPanel>
           <CanvasPanel position="bottom"><CanvasToolbar /></CanvasPanel>
           <Corner />
-          <SelectionBar />
+          <CanvasSelectionBar />
         </Canvas>
       </div>
       {view}
@@ -198,7 +198,7 @@ function RelationScene({ width }: { width: Width }) {
           <CanvasPanel position="top-right"><CanvasFinder wordsOf={(id) => (history.value.nodes.find((item) => item.id === id)?.data as Partial<PersonData> | undefined)?.role ?? ""} /></CanvasPanel>
           <CanvasPanel position="bottom-left"><ZoomControls /></CanvasPanel>
           <Corner />
-          <SelectionBar />
+          <CanvasSelectionBar />
         </Canvas>
       </div>
     </>
@@ -264,7 +264,7 @@ function TogetherScene({ width }: { width: Width }) {
           <CanvasPresence peers={peers} />
           <CanvasPanel position="bottom"><CanvasToolbar size="sm" /></CanvasPanel>
           <CanvasPanel position="bottom-left"><ZoomControls /></CanvasPanel>
-          <SelectionBar />
+          <CanvasSelectionBar />
         </Canvas>
       </div>
     </>
@@ -308,7 +308,7 @@ function EdgeScene({ width }: { width: Width }) {
               <CanvasPanel position="top-left"><ZoomControls /></CanvasPanel>
               <CanvasPanel position="top-right"><CanvasFinder /></CanvasPanel>
               {shown === "crowd" && <CanvasPanel position="bottom-right"><MiniMap /></CanvasPanel>}
-              <SelectionBar />
+              <CanvasSelectionBar />
             </>
           )}
         </Canvas>

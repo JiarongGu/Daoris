@@ -135,20 +135,12 @@ button.du-workspace-status > svg:last-child {
   color: var(--du-subtle);
 }
 
-.du-workspace-dot {
-  flex: none;
-  inline-size: 8px;
-  block-size: 8px;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-:is(.du-workspace-dot, .du-workspace-ring)[data-tone="neutral"] { color: var(--du-faint); }
-:is(.du-workspace-dot, .du-workspace-ring)[data-tone="accent"] { color: var(--du-accent); }
-:is(.du-workspace-dot, .du-workspace-ring)[data-tone="success"] { color: var(--du-success); }
-:is(.du-workspace-dot, .du-workspace-ring)[data-tone="warning"] { color: var(--du-warning); }
-:is(.du-workspace-dot, .du-workspace-ring)[data-tone="danger"] { color: var(--du-danger); }
-:is(.du-workspace-dot, .du-workspace-ring)[data-tone="info"] { color: var(--du-info); }
+.du-workspace-ring[data-tone="neutral"] { color: var(--du-faint); }
+.du-workspace-ring[data-tone="accent"] { color: var(--du-accent); }
+.du-workspace-ring[data-tone="success"] { color: var(--du-success); }
+.du-workspace-ring[data-tone="warning"] { color: var(--du-warning); }
+.du-workspace-ring[data-tone="danger"] { color: var(--du-danger); }
+.du-workspace-ring[data-tone="info"] { color: var(--du-info); }
 
 .du-workspace-priority {
   display: inline-flex;

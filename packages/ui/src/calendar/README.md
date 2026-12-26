@@ -99,7 +99,7 @@ function Page() {
 
 ### 排期
 
-`Timeline` 一行一个人，一格一天。`items` 没有行或日期的算“还没排”，列在下面等着拖上去。`after` 写依赖，`brokenLinks` 找出排早了的；`capacity` 是同时能做几件，`overloadedDays` 找出太满的日子。变更用 `applyTimelineChange`。
+`ScheduleTimeline` 一行一个人，一格一天。`items` 没有行或日期的算“还没排”，列在下面等着拖上去。`after` 写依赖，`brokenLinks` 找出排早了的；`capacity` 是同时能做几件，`overloadedDays` 找出太满的日子。变更用 `applyTimelineChange`。
 
 ### 其他
 

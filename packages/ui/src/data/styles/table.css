@@ -141,9 +141,7 @@
 .du-data-picker li:is(:hover, :focus-within) .du-foundation-button, .du-data-picker-acts[data-pinned] .du-data-on { opacity: 1; }
 .du-data-picker li .du-foundation-button:disabled { opacity: 0.25; }
 .du-data-picker footer { padding-top: var(--du-space-1h); border-top: 1px solid var(--du-line); }
-.du-data-bulk { position: sticky; z-index: 5; bottom: 14px; display: flex; align-items: center; gap: var(--du-space-1); width: fit-content; max-width: calc(100% - 24px); height: 42px; margin: calc(var(--du-space-16) * -1) auto var(--du-space-5); padding: 0 var(--du-space-1h) 0 var(--du-space-3h); border: 1px solid var(--du-line-strong); border-radius: var(--du-radius-lg); background: var(--du-raised); box-shadow: var(--du-shadow-3); color: var(--du-ink); font-size: var(--du-text-sm); animation: var(--du-motion-rise); }
-.du-data-bulk strong { margin-inline-end: var(--du-space-2); font-weight: var(--du-weight-medium); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.du-data-bulk-acts { display: flex; gap: var(--du-space-half); padding-inline: var(--du-space-1h); border-inline: 1px solid var(--du-line); overflow-x: auto; }
+.du-data-bulk { position: sticky; z-index: 5; bottom: 14px; margin: calc(var(--du-space-16) * -1) auto var(--du-space-5); }
 .du-data-pager { display: flex; align-items: center; flex-wrap: wrap; gap: var(--du-space-2) var(--du-space-4); color: var(--du-subtle); font-size: var(--du-text-xs); font-variant-numeric: tabular-nums; }
 .du-data-pager-count { flex: 1; }
 .du-data-pager-size { display: inline-flex; align-items: center; gap: var(--du-space-1h); white-space: nowrap; }

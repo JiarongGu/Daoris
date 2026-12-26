@@ -13,7 +13,7 @@ import "../styles/base.css";
 import { Segments } from "../../foundation/segments.tsx";
 import "../styles/review.css";
 
-export interface ComposerProps extends RootProps {
+export interface CodeCommentComposerProps extends RootProps {
   /** 说明这条评论写在哪里。 */
   place?: string;
   initial?: string;
@@ -33,9 +33,9 @@ export interface ComposerProps extends RootProps {
   limit?: number;
 }
 
-export function Composer({
+export function CodeCommentComposer({
   place, initial = "", placeholder, original, language, submitLabel, draftLabel, onSubmit, onCancel, onChange, autoFocus = true, keep, limit = 20000, className, style, ref,
-}: ComposerProps) {
+}: CodeCommentComposerProps) {
   const words = useWords();
   const id = useId();
   const store = use(DraftContext);

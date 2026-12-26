@@ -11,7 +11,7 @@ import { useDocumentWords } from "../words.tsx";
 import { keepInView, useReadingPlace } from "./follow.ts";
 import "./outline.css";
 
-export interface OutlineProps extends Omit<HTMLAttributes<HTMLElement>, "onSelect">, Pick<RootProps<HTMLElement>, "ref"> {
+export interface DocumentOutlineProps extends Omit<HTMLAttributes<HTMLElement>, "onSelect">, Pick<RootProps<HTMLElement>, "ref"> {
   items: readonly OutlineItem[];
   /** 正在读的那一节。 */
   current?: string | undefined;
@@ -43,7 +43,7 @@ const deep = (items: readonly OutlineItem[], depth: number, limit: number, into:
 };
 
 /** 目录。方向键走动，左右键收起展开，回车跳过去。 */
-export function Outline({ items, current, onSelect, numbers, note, filterable, collapsible = true, depth = Infinity, className, ref, ...rest }: OutlineProps) {
+export function DocumentOutline({ items, current, onSelect, numbers, note, filterable, collapsible = true, depth = Infinity, className, ref, ...rest }: DocumentOutlineProps) {
   const words = useDocumentWords();
   const tree = useRef<HTMLDivElement>(null);
   const [closed, setClosed] = useState<ReadonlySet<string>>(() => deep(items, 1, depth, new Set()));
@@ -178,7 +178,7 @@ export function Outline({ items, current, onSelect, numbers, note, filterable, c
   );
 }
 
-export interface OutlineRailProps extends Omit<OutlineProps, "filterable" | "note" | "ref">, Pick<RootProps, "ref"> {
+export interface OutlineRailProps extends Omit<DocumentOutlineProps, "filterable" | "note" | "ref">, Pick<RootProps, "ref"> {
   /** 展开的目录在哪一边。 */
   side?: "left" | "right";
 }
@@ -200,7 +200,7 @@ export function OutlineRail({ items, current, onSelect, numbers, side = "right",
       </button>
       {card.state !== "closed" && (
         <Popup key={card.state} anchor={button.current} side={side} align="center" onClose={card.close} takeFocus={card.state === "pinned"} className="du-documents-rail-card" {...card.card}>
-          <Outline {...rest} items={items} current={current} numbers={numbers} onSelect={(id) => { onSelect(id); card.close(); }} />
+          <DocumentOutline {...rest} items={items} current={current} numbers={numbers} onSelect={(id) => { onSelect(id); card.close(); }} />
         </Popup>
       )}
     </div>

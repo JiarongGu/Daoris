@@ -19,7 +19,7 @@ const history = useCanvasHistory({
     <CanvasPanel position="bottom"><CanvasToolbar /></CanvasPanel>
     <CanvasPanel position="bottom-left"><ZoomControls /></CanvasPanel>
     <CanvasPanel position="bottom-right"><MiniMap /></CanvasPanel>
-    <SelectionBar />
+    <CanvasSelectionBar />
   </Canvas>
 </div>
 ```
@@ -82,7 +82,7 @@ const history = useCanvasHistory({
 |`CanvasToolbar`|工具、撤回重做；单击换工具，双击连续使用。`orientation` `size` `showHistory` `children`|
 |`ZoomControls`|缩放、回到 100%、看全部或看选中的|
 |`MiniMap`|点一下去那里，拖动视野框平移，滚轮缩放，方向键移动|
-|`SelectionBar`|跟着所选内容：颜色、对齐、等距、前后、再制、锁定、删除；连线给线形、箭头、虚线、对调、说明。`tones` `children`|
+|`CanvasSelectionBar`|跟着所选内容：颜色、对齐、等距、前后、再制、锁定、删除；连线给线形、箭头、虚线、对调、说明。`tones` `children`|
 |`CanvasFinder`|按名字找节点，Ctrl/⌘ + F 打开。`wordsOf` 加上别的可搜的字|
 |`CanvasHelp`|快捷键一览，`?` 打开|
 |`CanvasPresence`|一起在场的指针、名字、各自选中的东西|
@@ -129,7 +129,7 @@ const history = useHistory<MindTopic>({ id: "root", text: "搬家", children: []
 - Tab 加下级，Enter 加同级，空格改字，句点收起，Alt + ↑↓ 换次序，Ctrl/⌘ + D 再制。Esc 取消选中后，Tab 照常离开。
 - 复制得到缩进大纲；粘贴缩进文字、Markdown 列表或标题会变成主题。`topicToOutline`、`outlineToTopics` 可单独用。
 - 只读时仍能收起展开，那只是看的人自己的视图，不会触发 `onChange`。
-- 视野、选中、状态、浮层等属性与 `Canvas` 相同。`SelectionBar` 是给自由画布的，这里用 `MindMapBar`。
+- 视野、选中、状态、浮层等属性与 `Canvas` 相同。`CanvasSelectionBar` 是给自由画布的，这里用 `MindMapBar`。
 
 ## 不依赖界面的函数
 

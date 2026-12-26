@@ -31,7 +31,6 @@ export { SpanTimeline, type Span, type SpanTimelineProps } from "./timeline/Span
 export { UpcomingTimeline, type UpcomingItem, type UpcomingTimelineProps } from "./timeline/Upcoming.tsx";
 
 // 明细与钻取
-export { Facts, type Fact, type FactsProps } from "./detail/Facts.tsx";
 export { DataTree, type DataTreeProps } from "./detail/DataTree.tsx";
 export { DetailPane, DrillStage, DrillTrail, useDrill, useDrillStage, type DetailPaneProps, type Drill, type DrillOptions, type DrillStageProps, type DrillStep, type DrillTrailProps } from "./drill/Drill.tsx";
 

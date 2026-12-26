@@ -15,7 +15,7 @@ import { useTask } from "../hooks/basics.ts";
 import { DraftContext } from "../hooks/drafts.ts";
 import { useWords } from "../words.ts";
 import { CommentBody } from "./CommentBody.tsx";
-import { Composer } from "./Composer.tsx";
+import { CodeCommentComposer } from "./Composer.tsx";
 import "../styles/base.css";
 import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
 import "../styles/review.css";
@@ -93,7 +93,7 @@ export function ThreadCard(props: ThreadCardProps) {
                 <MenuButton label={words.commentActions(comment.author.name)} entries={menu(comment)} />
               </div>
               {editing === comment.id ? (
-                <Composer
+                <CodeCommentComposer
                   keep={`edit|${comment.id}`} initial={comment.body} original={original} language={language} submitLabel={words.save}
                   onCancel={() => setEditing(null)}
                   onSubmit={async (body) => { await onEdit?.(thread, comment, body); setEditing(null); }}
@@ -118,7 +118,7 @@ export function ThreadCard(props: ThreadCardProps) {
       {(onReply || onResolve) && last && (
         <footer>
           {replying && onReply ? (
-            <Composer
+            <CodeCommentComposer
               keep={replyKey} placeholder={words.reply} original={original} language={language} submitLabel={words.reply} onCancel={() => setReplying(false)}
               onSubmit={async (body) => { await onReply(thread, body); setReplying(false); }}
             />

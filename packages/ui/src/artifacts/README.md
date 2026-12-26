@@ -21,7 +21,7 @@ import "@daoris/ui/style.css";
 | 换版本、恢复、命名、比较 | 工作台自带；单独用 `VersionStepper` `VersionNotice` `VersionHistory` `CompareView` |
 | 说一句话请求修改 | `RevisionComposer`，进度用 `RevisionList` |
 | 选中一段文字请求修改 | `useTextSelection` 加 `SelectionAsk` |
-| 在图上框一块 | `RegionPicker` |
+| 在图上框一块 | `AreaPicker` |
 | 批注 | `AnnotationLayer` 钉在内容上，`AnnotationList` 列在侧边 |
 | 不重新生成，拖一拖就变 | `TweakPanel` |
 | 分享、导出、另存 | `ShareDialog` `ExportDialog` `SaveAsDialog`，只要几个格式时用 `QuickExport` |
@@ -163,7 +163,7 @@ const [selection, clear] = useTextSelection(box);
 
 - 选文字：自己画的内容用 `useTextSelection`；预览页里的由 `PreviewFrame` 报 `select` 事件。写要求时，选区不会因为焦点移进输入框而丢掉。
 - 点元素：`PreviewFrame` 的 `picking` 打开后，移动描边，点下去报 `pick`，页面自己不响应。
-- 框一块：`RegionPicker` 盖在内容上，`onPick` 给出 `Area`。
+- 框一块：`AreaPicker` 盖在内容上，`onPick` 给出 `Area`。
 - 几行代码：`SourcePane` 的 `onSelectionChange` 与 `selectionActions`。
 
 `RevisionComposer` 在 `working` 时仍能写，发出去的由应用排队。看旧版本时给 `disabledReason`，写明为什么不能改。
@@ -244,7 +244,7 @@ await window.hostApp.call("storage.set", { key: "books", value: "[]" });
   renderSlide={(slide, { mode }) => <div style={{ padding: 72, fontSize: 32 }}>{pages[slide.id]}</div>} />
 ```
 
-`overlay(slide)` 盖在当前页上，可以放批注或 `RegionPicker`。一页没做成时给它 `status: "failed"` 和 `problem`，别的页不受影响。`presenter` 让放映多一个讲者视图：下一页、备注、用时。
+`overlay(slide)` 盖在当前页上，可以放批注或 `AreaPicker`。一页没做成时给它 `status: "failed"` 和 `problem`，别的页不受影响。`presenter` 让放映多一个讲者视图：下一页、备注、用时。
 
 ## 浏览器
 

@@ -1,0 +1,8 @@
+@layer du-atoms {
+  .du-foundation-picked { display: flex; align-items: center; gap: var(--du-space-2); box-sizing: border-box; min-width: 0; min-height: var(--du-control-lg); padding: 0 var(--du-space-2); border-radius: var(--du-radius); background-color: var(--du-accent-soft); color: var(--du-ink); font-size: var(--du-text-sm); white-space: nowrap; animation: var(--du-motion-rise); }
+  .du-foundation-picked > strong { overflow: hidden; flex: 0 1 auto; font-weight: var(--du-weight-medium); font-variant-numeric: tabular-nums; text-overflow: ellipsis; }
+  .du-foundation-picked > .du-foundation-text-button { flex: none; font-size: var(--du-text-xs); }
+  .du-foundation-picked-actions { display: flex; flex: 1; align-items: center; justify-content: flex-end; gap: var(--du-space-half); min-width: 40px; }
+  .du-foundation-picked[data-floating] { width: fit-content; max-width: calc(100% - 16px); border: 1px solid var(--du-line); background-color: var(--du-raised); box-shadow: var(--du-shadow-2); }
+  .du-foundation-picked[data-floating] > .du-foundation-picked-actions { flex: 0 1 auto; overflow-x: auto; }
+}

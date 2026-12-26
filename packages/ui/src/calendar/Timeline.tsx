@@ -76,7 +76,7 @@ export function overloadedDays(row: TimelineRow, items: readonly TimelineItem[])
   return [...counts].filter(([, count]) => count > (row.capacity ?? 1)).map(([date]) => date).sort();
 }
 
-export type TimelineProps = {
+export type ScheduleTimelineProps = {
   rows: readonly TimelineRow[];
   items: readonly TimelineItem[];
   onChange?: (change: TimelineChange) => void;
@@ -104,7 +104,7 @@ type Ghost = { id: string | null; resource: string; first: number; last: number;
 
 let made = 0;
 
-export function Timeline(props: TimelineProps) {
+export function ScheduleTimeline(props: ScheduleTimelineProps) {
   const w = useCalendarWords();
   const settings = useCalendarSettings();
   const today = useToday();

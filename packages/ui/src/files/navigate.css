@@ -287,40 +287,6 @@
   }
 }
 
-.du-files-picked {
-  display: flex;
-  align-items: center;
-  gap: var(--du-space-2h);
-  min-width: 0;
-  height: var(--du-control-lg);
-  padding: 0 var(--du-space-2);
-  border-radius: var(--du-radius);
-  background: var(--du-accent-soft);
-  animation: var(--du-motion-rise);
-}
-
-.du-files-picked-text {
-  flex: 0 1 auto;
-  overflow: hidden;
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--du-weight-medium);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.du-files-picked .du-foundation-text-button {
-  flex: none;
-  font-size: var(--du-text-xs);
-}
-
-.du-files-picked-actions {
-  display: flex;
-  flex: 1;
-  justify-content: flex-end;
-  gap: var(--du-space-half);
-  min-width: 40px;
-}
-
 /* ---------- 骨架 ---------- */
 
 .du-files-shell {

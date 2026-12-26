@@ -29,7 +29,7 @@ export { ModelPicker, RunPicker, type ModelPickerProps, type RunPickerProps } fr
 export { EffortControl, EffortField, EffortPicker, type EffortChipProps, type EffortFieldProps, type EffortPickerProps } from "./pickers/EffortPicker.tsx";
 export { RunRoster, type RunRosterProps, type RunSeat } from "./pickers/RunRoster.tsx";
 export { RunSwitch, type RunSwitchProps } from "./pickers/RunSwitch.tsx";
-export { AccountList, AccountPicker, UsageWindows, type AccountListProps, type AccountPickerProps } from "./pickers/AccountPicker.tsx";
+export { AccountOptions, AccountPicker, UsageWindows, type AccountOptionsProps, type AccountPickerProps } from "./pickers/AccountPicker.tsx";
 export { BudgetControl, BudgetPicker, budgetText, type BudgetControlProps } from "./pickers/BudgetPicker.tsx";
 export { RunReadout, type RunReadoutProps } from "./pickers/RunReadout.tsx";
 export { accountsOf, compareRun, effortsOf, fitRun, modelOn, varies, type RunDifference, type RunField } from "./pickers/run.ts";
@@ -42,7 +42,7 @@ export { EntryMenu, type EntryMenuProps } from "./parts/menu.tsx";
 
 export { PromptQueue, type PromptQueueProps } from "./queue/PromptQueue.tsx";
 export { DeliveryReceipt, DeliveryTrail, deliveryStages, slowestStage, type DeliveryReceiptProps, type DeliveryTrailProps } from "./queue/DeliveryReceipt.tsx";
-export { ComposerNotice, LimitNotice, type ComposerNoticeProps, type LimitNoticeProps } from "./queue/Notice.tsx";
+export { ComposerNotice, ComposerLimitNotice, type ComposerNoticeProps, type ComposerLimitNoticeProps } from "./queue/Notice.tsx";
 
 export { FollowUps, StarterPrompts, type FollowUpsProps, type StarterPromptsProps } from "./suggest/Starters.tsx";
 export { PromptHistory, type PromptHistoryProps } from "./suggest/History.tsx";
@@ -53,7 +53,7 @@ export { ShortcutSheet, type ShortcutSheetProps } from "./suggest/ShortcutSheet.
 
 export { DictateButton, DictationPanel, type DictateButtonProps, type DictationPanelProps } from "./voice/Dictation.tsx";
 export { VoiceCall, VoiceOrb, type VoiceCallProps } from "./voice/VoiceCall.tsx";
-export { Waveform, type WaveformProps } from "./voice/Waveform.tsx";
+export { RecordingWaveform, type RecordingWaveformProps } from "./voice/Waveform.tsx";
 export { createLevelFeed, joinSpeech, quietVoice, reduceVoice, useVoice, voiceSpent, type LevelFeed } from "./voice/state.ts";
 
 export { ComposerSwitch, PermissionRequest, QuestionRequest, RequestCard, RequestChoices, useChoiceKeys, type ComposerSwitchProps, type PermissionRequestProps, type QuestionRequestProps, type RequestCardProps, type RequestChoicesProps } from "./request/RequestDock.tsx";

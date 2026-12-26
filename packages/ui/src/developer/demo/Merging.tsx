@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ConflictView } from "../diff/ConflictView.tsx";
+import { MergeConflict } from "../diff/ConflictView.tsx";
 import { CodeView } from "../code/CodeView.tsx";
 import { mergeText } from "./samples.ts";
 import { Button } from "../../foundation/button.tsx";
@@ -19,14 +19,14 @@ export function Merging() {
       note={scene === "conflicts" ? "1 留当前的，2 留对方的，3 两边都留，N、P 换一处；也可以自己写。全选完才能完成。" : undefined}
       tools={scene === "conflicts" && <Toggle on={locked} onChange={setLocked}>让保存失败</Toggle>}
     >
-      {scene === "clean" ? <ConflictView value={"export const theme = \"paper\";\n"} path="src/settings/settings.ts" size={size} />
+      {scene === "clean" ? <MergeConflict value={"export const theme = \"paper\";\n"} path="src/settings/settings.ts" size={size} />
         : done !== null ? (
           <CodeView
             value={done} path="src/settings/settings.ts" size={size}
             notice={<><span>已经合好，冲突标记都去掉了</span><Button size="xs" variant="ghost" onClick={() => setDone(null)}>重新来过</Button></>}
           />
         ) : (
-          <ConflictView
+          <MergeConflict
             value={mergeText} path="src/settings/settings.ts" size={size} onChoicesChange={(choices) => report(`已选 ${Object.values(choices).filter((choice) => choice !== undefined).length} 处`)}
             onResolve={async (text) => {
               await later(700);

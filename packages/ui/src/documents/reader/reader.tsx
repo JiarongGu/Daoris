@@ -15,7 +15,7 @@ import { flattenOutline, outlineOf, type Source } from "../core/model.ts";
 import type { Annotation, HighlightTone, Person, Revision } from "../core/people.ts";
 import { FindBar, FindResults, useFind } from "../locate/find.tsx";
 import { useActiveHeading, visibleLeaf } from "../locate/follow.ts";
-import { BackToTop, Outline, OutlineRail, ReadingProgress } from "../locate/outline.tsx";
+import { BackToTop, DocumentOutline, OutlineRail, ReadingProgress } from "../locate/outline.tsx";
 import { PagedArticle } from "../pages/paged-article.tsx";
 import { Popup } from "../parts/popup.tsx";
 import { pendingRevisions, RevisionBar, RevisionCard, SuggestionComposer, type RevisionHandlers } from "../review/revisions.tsx";
@@ -335,7 +335,7 @@ export function DocumentReader({
       <div className="du-documents-reader-main">
         {ready && !paged && room === "wide" && outlined && outline.length > 0 && (
           <aside className="du-documents-reader-outline">
-            <Outline items={outline} current={section} numbers={numbers} onSelect={goSection} filterable={headings.length > 12} note={(id) => counts.get(id)} />
+            <DocumentOutline items={outline} current={section} numbers={numbers} onSelect={goSection} filterable={headings.length > 12} note={(id) => counts.get(id)} />
           </aside>
         )}
         <div className="du-documents-reader-stage">

@@ -6,7 +6,7 @@
 import { ChangeReview, CodeView, TerminalView, TerminalBuffer } from "./developer/index.ts";
 ```
 
-引入 `index.ts` 就带上了样式。面板类组件（`CodeView`、`ChangeReview`、`TerminalView`、`TerminalSession`、`ConflictView`、`ProblemList`、没给 `scroller` 的 `DiffFile`）会填满容器：给它们一个有高度的父元素。没给的话会随内容长，到一屏高为止再滚。
+引入 `index.ts` 就带上了样式。面板类组件（`CodeView`、`ChangeReview`、`TerminalView`、`TerminalSession`、`MergeConflict`、`ProblemList`、没给 `scroller` 的 `DiffFile`）会填满容器：给它们一个有高度的父元素。没给的话会随内容长，到一屏高为止再滚。
 
 所有尺寸都是 `size="small" | "medium" | "large"`，对应行高 18、20、24 像素。
 
@@ -19,7 +19,7 @@ import { ChangeReview, CodeView, TerminalView, TerminalBuffer } from "./develope
 | 审阅一次改动里的多份文件 | `ChangeReview` |
 | 只看一份文件的改动 | `DiffFile`；连页眉都不要就用 `DiffView` |
 | 一句话前后改了什么 | `InlineDiff` |
-| 合并冲突 | `ConflictView` |
+| 合并冲突 | `MergeConflict` |
 | 一段或不断增长的输出 | `TerminalView` |
 | 一条命令和它的结果 | `CommandCard` |
 | 能敲命令的面板 | `TerminalSession`；只有一条在跑的，用 `TerminalView` 加 `CommandInput` |
@@ -122,7 +122,7 @@ const changes = parsePatch(gitDiffOutput);                      // 只有补丁
 
 `onComment`、`onReply` 等可以返回 Promise：等它完成才收起输入框；抛错时原文留着，并写出错误里的话。没写完的字滚出视野、换文件都还在，整个组件卸下才丢；要跨组件保留，在外面包一层 `<DraftContext value={useDraftStore()}>`。
 
-单独可用的零件：`ThreadCard`、`CommentComposer`、`CommentBody`、`ReviewSubmit`、`ChangeTree`、`DiffStat`、`StatusMark`。
+单独可用的零件：`ThreadCard`、`CodeCommentComposer`、`CommentBody`、`ReviewSubmit`、`ChangeTree`、`DiffStat`、`StatusMark`。
 
 ## DiffFile 与 DiffView
 
@@ -130,7 +130,7 @@ const changes = parsePatch(gitDiffOutput);                      // 只有补丁
 
 不给 `scroller` 时自己滚，`fit` 让 `DiffView` 随内容长到最多几行；几份连着放时，把外层滚动元素用状态存好传给它们（`<div ref={setScroller}>`），还没有时传 `null`。`ref` 有 `focus`、`reveal(anchor)`、`revealChange("first" | "last")`、`step(1 | -1)`、`place()`、`comment(anchor)`。
 
-## ConflictView
+## MergeConflict
 
 `value` 是带冲突标记的全文，两方和三方的都认。`choices`、`defaultChoices`、`onChoicesChange` 记每处怎么选：`ours`、`theirs`、`both`、`both-reversed`、`none`，或 `{ lines }` 自己写。全选完才能按「完成」，`onResolve(text)` 收到合好的全文；抛错会显示原因。键盘：1、2、3 选，0 撤回，N、P 换一处。
 

@@ -1,9 +1,9 @@
 export { Canvas, type CanvasProps } from "./Canvas.tsx";
 export { MindMap, MindMapBar, type MindMapProps } from "./MindMap.tsx";
 export {
-  CanvasFinder, CanvasFloat, CanvasHelp, CanvasPanel, CanvasPresence, CanvasToolbar, canvasTones, MiniMap, SelectionBar, ToneButtons, ZoomControls,
+  CanvasFinder, CanvasFloat, CanvasHelp, CanvasPanel, CanvasPresence, CanvasToolbar, canvasTones, MiniMap, CanvasSelectionBar, ToneButtons, ZoomControls,
   type CanvasFinderProps, type CanvasFloatProps, type CanvasHelpProps, type CanvasPanelProps, type CanvasPeer, type CanvasToolbarProps,
-  type MiniMapProps, type PanelPosition, type SelectionBarProps, type ToneButtonsProps,
+  type MiniMapProps, type PanelPosition, type CanvasSelectionBarProps, type ToneButtonsProps,
 } from "./panels.tsx";
 export { StripRule, ToolButton, ToolStrip, type ToolButtonProps, type ToolStripProps } from "./strip.tsx";
 export { useCanvas, type CanvasActions, type CanvasHandle, type CanvasState } from "./context.ts";

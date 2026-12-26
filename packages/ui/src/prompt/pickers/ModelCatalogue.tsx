@@ -17,7 +17,7 @@ import { Dialog, DialogClose } from "../../navigation/overlay/Dialog.tsx";
 import { Marked, useVisibleRow } from "../core/options.tsx";
 import type { AccountOption, EffortOption, Handled, ModelMaker, ModelOption, RunChoice, TierOption } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
-import { AccountList, accountSummary } from "./AccountPicker.tsx";
+import { AccountOptions, accountSummary } from "./AccountPicker.tsx";
 import { arrange, levelIn, makersOf, type CatalogueRow, type CatalogueSection } from "./catalogue.ts";
 import { EffortControl, effortName } from "./EffortPicker.tsx";
 import { accountsOf, effortsOf, fitRun, modelOn, varies } from "./run.ts";
@@ -295,7 +295,7 @@ function Catalogue({
             {beside && <div ref={side} className="du-prompt-model-side">
               {page === "accounts" && draft ? <>
                 <button type="button" data-back="" className="du-prompt-menu-back du-prompt-panel-back" onClick={back}><Icon name="chevronLeft" size="md" /><span>{words.account.title}</span></button>
-                <AccountList accounts={accounts} value={draft.account ?? null} onSignIn={onSignIn} onRefresh={onRefreshAccount} onManage={onManageAccounts} maker={owner(current) || undefined} only={model?.accounts}
+                <AccountOptions accounts={accounts} value={draft.account ?? null} onSignIn={onSignIn} onRefresh={onRefreshAccount} onManage={onManageAccounts} maker={owner(current) || undefined} only={model?.accounts}
                   onChange={account => { hope({ account }); back(); }} />
               </> : about}
             </div>}

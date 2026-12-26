@@ -33,14 +33,14 @@ export {
   type ArticleLook, type ArticleProps, type Leading, type MarkdownProps, type Measure, type ProseProps, type RevisionView, type Typeface,
 } from "./article/article.tsx";
 export type { ArticleParts, CitationStyle } from "./article/context.ts";
-export { Blocks, CodeBlock, Figure, useOpenOnSeek, type CodeBlockProps, type FigureProps } from "./article/blocks.tsx";
+export { Blocks, DocumentCode, Figure, useOpenOnSeek, type DocumentCodeProps, type FigureProps } from "./article/blocks.tsx";
 export { Leaf, type LeafProps } from "./article/inline.tsx";
 export { InlineMarkdown, type InlineMarkdownProps } from "./article/inline-markdown.tsx";
 export { Citation, SourceCard, SourceList, type CitationProps, type SourceCardProps, type SourceListProps } from "./article/notes.tsx";
 
 /* 目录、进度与查找 */
 export { useActiveHeading, useReadingPlace, type ReadingPlace } from "./locate/follow.ts";
-export { BackToTop, Outline, OutlineRail, ReadingProgress, type OutlineProps, type OutlineRailProps, type ReadingProgressProps } from "./locate/outline.tsx";
+export { BackToTop, DocumentOutline, OutlineRail, ReadingProgress, type DocumentOutlineProps, type OutlineRailProps, type ReadingProgressProps } from "./locate/outline.tsx";
 export { FindBar, FindResults, useFind, type FindBarProps, type FindResultsProps, type FindState, type FoundMatch, type UseFindOptions } from "./locate/find.tsx";
 
 /* 选区与批注 */
@@ -56,7 +56,7 @@ export {
 
 /* 校阅与对比 */
 export {
-  pendingRevisions, RevisionBar, RevisionCard, SuggestionComposer, TextDiff,
+  pendingRevisions, RevisionBar, RevisionCard, SuggestionComposer,
   type RevisionBarProps, type RevisionCardProps, type RevisionHandlers, type SuggestionComposerProps,
 } from "./review/revisions.tsx";
 export { DocumentCompare, type CompareLayout, type DocumentCompareProps } from "./review/compare.tsx";
@@ -71,3 +71,4 @@ export { DocumentReader, type AnnotationDraft, type DocumentReaderProps, type Su
 export { DocumentHeader, type DocumentHeaderProps } from "./reader/header.tsx";
 export { defaultReading, ReadingSettings, stepText, textScales, type ReadingPreferences, type ReadingSettingsProps } from "./reader/settings.tsx";
 export { DocumentNotice, DocumentSkeleton, DocumentState, type DocumentNoticeProps, type DocumentStateKind, type DocumentStateProps } from "./reader/states.tsx";
+export { TextDiff, type TextDiffProps } from "./review/TextDiff.tsx";

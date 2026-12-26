@@ -98,7 +98,7 @@ const parts: ArticleParts = {
 
 标题降了级（`headingShift`）会跟着变小，适合夹在话里。单独打开的一篇用 `titles="own"`，按文档自己的级别显示大小。
 
-其他：`Prose` 只要排版、标签自己写；`InlineMarkdown` 是一小段话，也收 `parts`；`CodeBlock`、`Figure`、`Citation`、`SourceCard`、`SourceList` 可以单独用。`statsOf` 数字数和阅读时间，`setTask` 勾选待办，`toMarkdown` 写回 Markdown，`previewText` 取开头一截。
+其他：`Prose` 只要排版、标签自己写；`InlineMarkdown` 是一小段话，也收 `parts`；`DocumentCode`、`Figure`、`Citation`、`SourceCard`、`SourceList` 可以单独用。`statsOf` 数字数和阅读时间，`setTask` 勾选待办，`toMarkdown` 写回 Markdown，`previewText` 取开头一截。
 
 ## 位置与批注
 
@@ -145,7 +145,7 @@ const [section, hold] = useActiveHeading(root, flattenOutline(outline).map((item
 const find = useFind(root);
 ```
 
-- `Outline` 是目录，`OutlineRail` 是窄处的一列短线。
+- `DocumentOutline` 是目录，`OutlineRail` 是窄处的一列短线。
 - `ReadingProgress` 进度线，`BackToTop` 回到开头。
 - `FindBar` 查找栏，`FindResults` 按小节列出每一处。默认不分大小写与全角半角，跨行、跨样式也找得到。着色不改动页面结构。
 

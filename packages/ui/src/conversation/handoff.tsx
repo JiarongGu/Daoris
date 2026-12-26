@@ -13,7 +13,7 @@ import { Elapsed } from "./parts/elapsed";
 import { Fold, FoldEnd } from "./parts/fold";
 import { StateMark } from "./parts/mark";
 import { ParticipantMark, ParticipantName } from "./parts/person";
-import { Prose } from "./prose";
+import { MessageProse } from "./prose";
 import { useReadingWords } from "./reading-words";
 import { WorkLine } from "./tool-card";
 import { useWords } from "./provider";
@@ -87,11 +87,11 @@ export function HandoffCard({ handoff, onAction, actions, onOpenItem, onOpenPart
     <Fold open={open} id={id}><div className="du-conversation-handoff-detail">
       <div className="du-conversation-handoff-way"><ParticipantMark who={from} size="xs" /><ParticipantName who={from} onOpen={onOpenParticipant} /><Icon name="arrowRight" size="sm" /><ParticipantMark who={to} size="xs" /><ParticipantName who={to} onOpen={onOpenParticipant} /></div>
       {whole && <h4 data-part="title">{title}</h4>}
-      {note && <Prose part="note" text={note} onOpenLink={onOpenLink} size={scale} />}
+      {note && <MessageProse part="note" text={note} onOpenLink={onOpenLink} size={scale} />}
       {items.length > 0 && <Items items={items} onOpen={onOpenItem} />}
       {/* What came back takes the place of what was said while it was awaited, so nothing above it moves. */}
       {reason && <p data-part="reason">{reason}</p>}
-      {outcome && <div className="du-conversation-handoff-outcome"><h5>{wrong ? say.why : say.outcome}</h5><Prose part="outcome" text={outcome} onOpenLink={onOpenLink} size={scale} /></div>}
+      {outcome && <div className="du-conversation-handoff-outcome"><h5>{wrong ? say.why : say.outcome}</h5><MessageProse part="outcome" text={outcome} onOpenLink={onOpenLink} size={scale} /></div>}
       {onToReply && <button type="button" className="du-conversation-goto" onClick={onToReply}><Icon name="arrowDown" size="sm" />{reading.toReply}</button>}
       {rowsOf([note, reason, outcome].filter(Boolean).join("\n")) > longFold && <FoldEnd id={id} onTurn={press} />}
     </div></Fold>

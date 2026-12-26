@@ -9,7 +9,7 @@ import { todayIn, zoneCity } from "../core/dates.ts";
 import { useClock, useOperationsSettings, useWords } from "../settings.tsx";
 import type { Handled, Moment, Participant, PlaceData, ScheduleOutcome, Tone } from "../types.ts";
 import { useAct } from "../parts/act.ts";
-import { Countdown, Problem } from "../parts/bits.tsx";
+import { CountdownText, Problem } from "../parts/bits.tsx";
 import { Button, Hint, Icon, IconButton, Menu, ParticipantMark, Switch, type IconName, type MenuEntry, Badge, Empty } from "../parts/shared.ts";
 import "../base.css";
 import "./schedule.css";
@@ -103,7 +103,7 @@ export function ScheduleRow({ schedule, onOpen, onToggle, onRunNow, onEdit, onCo
         <span className="du-operations-schedule-title">{schedule.title}{schedule.running && <Badge tone="accent">{w.running}</Badge>}</span>
         <span className="du-operations-schedule-when">
           <span>{text(rule, zone)}</span>
-          {error ? <span data-bad="">{error}</span> : !on ? <span>{w.off}</span> : next !== undefined ? <span><Countdown to={next} prefix={w.nextIn} /></span> : rule.kind === "once" ? <span>{w.past}</span> : null}
+          {error ? <span data-bad="">{error}</span> : !on ? <span>{w.off}</span> : next !== undefined ? <span><CountdownText to={next} prefix={w.nextIn} /></span> : rule.kind === "once" ? <span>{w.past}</span> : null}
         </span>
       </button>
       {!!schedule.outcomes?.length && <OutcomeStrip outcomes={schedule.outcomes} most={8} {...(onOutcome ? { onOpen: onOutcome } : {})} />}
@@ -175,7 +175,7 @@ export function UpcomingRuns({ schedules, hours = 24, most = 6, onOpen, classNam
             const own = todayIn(zone, run.at), first = own !== day;
             day = own;
             const said = momentText(run.at, now, zone, locale), time = said.slice(-5);
-            const body = <><time dateTime={new Date(run.at).toISOString()}>{time}</time><span>{run.schedule.title}</span>{run.at - now < DAY && <small><Countdown to={run.at} prefix={w.in} /></small>}</>;
+            const body = <><time dateTime={new Date(run.at).toISOString()}>{time}</time><span>{run.schedule.title}</span>{run.at - now < DAY && <small><CountdownText to={run.at} prefix={w.in} /></small>}</>;
             return (
               <li key={`${run.schedule.id}-${run.at}`}>
                 {first && own !== today && <h4>{said.slice(0, -5).trim()}</h4>}

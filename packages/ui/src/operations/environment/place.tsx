@@ -51,14 +51,14 @@ export function PlaceList({ places, value, onChange, label, disabled, className,
   );
 }
 
-export interface PlacePickerProps extends Omit<PlaceListProps, "onChange"> {
+export interface RunPlacePickerProps extends Omit<PlaceListProps, "onChange"> {
   onChange: (place: string) => Handled;
   /** 列表下面的入口，例如“添加一台机器”。 */
   footer?: ReactNode;
 }
 
 /** 收成一个按钮，按下去再选。选中的地方还没准备好时，按钮上也看得见。 */
-export function PlacePicker({ places, value, onChange, label, disabled, footer }: PlacePickerProps) {
+export function RunPlacePicker({ places, value, onChange, label, disabled, footer }: RunPlacePickerProps) {
   const words = useWords(), act = useAct(), [open, setOpen] = useState(false), place = places.find((one) => one.id === value);
   return (
     <Popover open={open} onOpenChange={(next: boolean) => { act.clear(); setOpen(next); }} title={label ?? words.place.choose} trigger={

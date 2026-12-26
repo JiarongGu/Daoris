@@ -26,12 +26,12 @@ import { columns, ROW_HEIGHT, widest, type DeveloperSize } from "../core/text.ts
 import { typing, useHighlighter, useLatest, useWidth } from "../hooks/basics.ts";
 import { DraftContext, draftAnchors, draftKey, useDraftStore } from "../hooks/drafts.ts";
 import { strideOf, useRowDrag, useSelectionHold } from "../hooks/lines.ts";
-import { useVirtualRows } from "../hooks/virtual.ts";
+import { useVirtualRows } from "../../foundation/virtual.ts";
 import { LineText, type Mark } from "../parts/line.tsx";
 import type { MenuPlace } from "../../navigation/overlay/Menu.tsx";
-import { PickedBar, type LineAction } from "../parts/picked.tsx";
+import { PickedLines, type LineAction } from "../parts/picked.tsx";
 import { useWords } from "../words.ts";
-import { Composer } from "./Composer.tsx";
+import { CodeCommentComposer } from "./Composer.tsx";
 import { ThreadCard } from "./Thread.tsx";
 import "../styles/base.css";
 import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
@@ -552,7 +552,7 @@ export function DiffView(props: DiffViewProps) {
       drawn.push(
         <div key={row.key} {...shared} ref={virtual.measure} role="row" className="du-developer-diff-note" data-side={mode === "split" ? row.side : undefined}>
           <div role="gridcell">
-            <Composer
+            <CodeCommentComposer
               keep={draftKey(file.id, anchor)} place={words.commentPlace(anchor.side === "old", anchor.startLine ?? anchor.line, anchor.line)}
               original={originalOf(anchor)} language={language} draftLabel={allowDrafts ? words.addToReview : undefined}
               onCancel={() => dropDraft(anchor)}
@@ -599,7 +599,7 @@ export function DiffView(props: DiffViewProps) {
         </div>
       </div>
       {picked && (
-        <PickedBar
+        <PickedLines
           count={picked.lines.length} missed={picked.missed} copied={() => picked.lines.map((line) => line.text).join("\n")} actions={actions}
           onAction={(action) => { root?.focus({ preventScroll: true }); act(action, picks); unpick(); }} onClear={() => { unpick(); root?.focus({ preventScroll: true }); }}
         />

@@ -84,7 +84,7 @@ button.du-conversation-tool-line[data-brief]:hover { background: none; }
 .du-conversation-work-more:hover { color: var(--du-ink); background: var(--du-hover); }
 @container du-conversation (max-width: 420px) {
   .du-conversation-tool-values > div { grid-template-columns: 1fr; gap: var(--du-space-half); }
-  .du-conversation-tool:not([data-file]) .du-conversation-tool-line > .du-conversation-delta, .du-conversation-tool-line > .du-conversation-tool-got { display: none; }
+  .du-conversation-tool:not([data-file]) .du-conversation-tool-line > .du-foundation-changes, .du-conversation-tool-line > .du-conversation-tool-got { display: none; }
 }
 @media (pointer: coarse) {
   button.du-conversation-tool-line, .du-conversation-tool-line[data-brief] { min-height: 35px; }

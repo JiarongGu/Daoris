@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button } from "../../foundation/button.tsx";
-import { ConflictResolver, RepeatQuestion, StandingAnswers } from "../continuity/answers.tsx";
+import { StatementConflict, RepeatQuestion, StandingAnswers } from "../continuity/answers.tsx";
 import { DecisionLog, DecisionNotice } from "../continuity/decisions.tsx";
 import { ContinuityBrief, ContinuityTimeline, RecallSearch } from "../continuity/recall.tsx";
 import type { Decision, RecallHit, StandingAnswer } from "../continuity/types.ts";
@@ -66,7 +66,7 @@ export function ContinuityDemo() {
       </Piece>
       <Piece wide name="ConflictResolver" note="数字键直接选；也可以写清各自什么时候适用">
         {settled ? <Callout size="sm" tone="success" actions={<Button size="sm" onClick={() => setSettled(undefined)}>重来</Button>}>{settled}</Callout> : (
-          <ConflictResolver affected={5} suggestion={{ id: "b", reason: "B 来自今天更新的官方公告，A 是九天前读到的旧版本。" }} onLater={() => say("onLater()")} onOpenOrigin={(origin) => say(`onOpenOrigin(${origin.title})`)} onSettle={async (answer) => { await act(`onSettle(${answer.kind})`); setSettled(answer.kind === "pick" ? "已经定下，另一条标成被取代。" : answer.kind === "both" ? "两条都留着，各自写明了场合。" : `以后按“${answer.text}”来。`); }}
+          <StatementConflict affected={5} suggestion={{ id: "b", reason: "B 来自今天更新的官方公告，A 是九天前读到的旧版本。" }} onLater={() => say("onLater()")} onOpenOrigin={(origin) => say(`onOpenOrigin(${origin.title})`)} onSettle={async (answer) => { await act(`onSettle(${answer.kind})`); setSettled(answer.kind === "pick" ? "已经定下，另一条标成被取代。" : answer.kind === "both" ? "两条都留着，各自写明了场合。" : `以后按“${answer.text}”来。`); }}
             claims={[{ id: "a", text: "手册的成人票价写 40 元", by: checker, at: ago(9 * day), used: 5, scope: scopes[1], origin: { id: "1", kind: "web", title: "开放时间与票价公告（旧）", missing: true } }, { id: "b", text: "成人票价写 45 元", by: checker, at: ago(120), used: 0, scope: scopes[1], origin: { id: "2", kind: "web", title: "开放时间与票价公告", quote: "自三月一日起，成人票调整为 45 元。" } }]} />
         )}
       </Piece>

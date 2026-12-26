@@ -25,7 +25,7 @@ const parts = ["values", "scopes", "tools", "places"] as const;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const nothing: readonly AccessScope[] = [];
 
-export interface PlacePickerProps extends RootProps {
+export interface AllowedPlacesProps extends RootProps {
   places: readonly Place[];
   /** null 是到处都能用。 */
   value: readonly string[] | null;
@@ -34,7 +34,7 @@ export interface PlacePickerProps extends RootProps {
 }
 
 /** 在哪些地方能用。 */
-export function PlacePicker({ places, value, onChange, disabled, className, style, ref }: PlacePickerProps) {
+export function AllowedPlaces({ places, value, onChange, disabled, className, style, ref }: AllowedPlacesProps) {
   const w = useAccessWords().connectors;
   return (
     <div style={style} ref={ref} className={cx("du-identity-places", className)}>
@@ -105,7 +105,7 @@ export function ConnectorSettings({ connector, saved, check, recognize, fieldRen
         <ToolAccess tools={tools} value={draft.tools} scopes={scopes} granted={scopes.length ? draft.scopes : undefined} onChange={locked ? undefined : (next) => setDraft({ ...draft, tools: next })} />
       </Disclosure>}
       {places.length > 0 && <Disclosure variant="boxed" icon="folder" title={w.places} description={draft.places === null ? w.everywhere : words.common.list(places.filter((place) => draft.places!.includes(place.id)).map((place) => place.name)) || w.nowhereShort}>
-        <PlacePicker places={places} value={draft.places} disabled={locked} onChange={(next) => setDraft({ ...draft, places: next })} />
+        <AllowedPlaces places={places} value={draft.places} disabled={locked} onChange={(next) => setDraft({ ...draft, places: next })} />
       </Disclosure>}
       {check && <ConnectionCheck steps={check.steps} busy={check.running || report.busy("check")} checkedAt={check.at} {...(report.takes("onCheck") ? { onRun: () => report.send("onCheck", [draft], "check") } : {})} {...(report.takes("onFix") ? { onFix: (at, fix) => report.send("onFix", [at, fix], "check") } : {})} />}
       <Trouble of={report} at="check" />
@@ -153,7 +153,7 @@ export function ConnectorSetup({ connector, initial = emptyDraft, attempt, signI
         {stage === "access" && <>
           {scopes.length > 0 && <ScopePicker scopes={scopes} presets={connector.presets} value={draft.scopes} onChange={(value) => setDraft({ ...draft, scopes: value })} />}
           {tools.length > 0 && <Disclosure variant="boxed" icon="tool" title={words.tools.title} description={words.tools.count(tools.length)}><ToolAccess tools={tools} scopes={scopes} value={draft.tools} granted={scopes.length ? draft.scopes : undefined} onChange={(value) => setDraft({ ...draft, tools: value })} /></Disclosure>}
-          {places.length > 0 && <section><h4>{w.places}</h4><PlacePicker places={places} value={draft.places} onChange={(value) => setDraft({ ...draft, places: value })} /></section>}
+          {places.length > 0 && <section><h4>{w.places}</h4><AllowedPlaces places={places} value={draft.places} onChange={(value) => setDraft({ ...draft, places: value })} /></section>}
         </>}
         {stage === "sign-in" && (signedIn && !attempt
           ? <p className="du-identity-waiting"><Icon name="success" size="md" />{w.signedInAs(connector.account?.name ?? connector.name)}</p>

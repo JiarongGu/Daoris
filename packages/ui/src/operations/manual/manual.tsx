@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useWords } from "../settings.tsx";
 import type { Handled, Moment, Participant } from "../types.ts";
 import { useAct } from "../parts/act.ts";
-import { Countdown, Elapsed, Problem } from "../parts/bits.tsx";
+import { CountdownText, Elapsed, Problem } from "../parts/bits.tsx";
 import { Button, Checkbox, Dialog, DialogClose, Icon, ParticipantMark, RadioGroup, TextArea, Field } from "../parts/shared.ts";
 import "../base.css";
 import "./manual.css";
@@ -38,7 +38,7 @@ export function TakeoverBar({ state, agent, task, holder, since, until, onTake, 
       <span className="du-operations-takeover-mark"><ParticipantMark who={agent} size="sm" /><i><Icon name={state === "asked" ? "chat" : "keyboard"} size="xs" /></i></span>
       <div className="du-operations-takeover-words">
         <strong>{title}{state === "mine" && since !== undefined && <span className="du-operations-quiet"> <Elapsed from={since} live /></span>}</strong>
-        <span>{task ?? (state === "mine" ? w.mineDetail(agent.name) : state === "elsewhere" ? w.elsewhereDetail : "")}{state === "asked" && until !== undefined && <> · <Countdown to={until} prefix={w.waits} /></>}</span>
+        <span>{task ?? (state === "mine" ? w.mineDetail(agent.name) : state === "elsewhere" ? w.elsewhereDetail : "")}{state === "asked" && until !== undefined && <> · <CountdownText to={until} prefix={w.waits} /></>}</span>
       </div>
       <div className="du-operations-acts">
         {end}

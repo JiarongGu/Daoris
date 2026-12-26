@@ -1,0 +1,10 @@
+@layer du-atoms {
+  .du-foundation-changes { display: inline-flex; flex: none; align-items: center; gap: var(--du-space-1h); font-size: var(--du-text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .du-foundation-changes > b { font-weight: var(--du-weight-medium); }
+  .du-foundation-changes > b[data-kind="added"] { color: var(--du-success-ink); }
+  .du-foundation-changes > b[data-kind="removed"] { color: var(--du-danger-ink); }
+  .du-foundation-changes-bar { display: inline-flex; gap: var(--du-space-half); }
+  .du-foundation-changes-bar > i { width: 6px; height: 6px; border-radius: var(--du-radius-full); }
+  .du-foundation-changes-bar > i[data-kind="added"] { background: var(--du-success); }
+  .du-foundation-changes-bar > i[data-kind="removed"] { background: var(--du-danger); }
+}

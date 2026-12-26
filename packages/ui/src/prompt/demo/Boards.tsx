@@ -7,7 +7,7 @@ import { PromptComposer } from "../composer/PromptComposer.tsx";
 import { SendButton, StopButton } from "../composer/SendControl.tsx";
 import { emptyDraft } from "../core/draft.ts";
 import { DraftView } from "../editor/DraftView.tsx";
-import { AccountList, AccountPicker } from "../pickers/AccountPicker.tsx";
+import { AccountOptions, AccountPicker } from "../pickers/AccountPicker.tsx";
 import { BudgetPicker } from "../pickers/BudgetPicker.tsx";
 import { EffortPicker } from "../pickers/EffortPicker.tsx";
 import { ModelCatalogue } from "../pickers/ModelCatalogue.tsx";
@@ -99,7 +99,7 @@ export function Choosing() {
       <Panel title="想要的与实际的" note="没有报告的写未报告，不拿所选的顶替。">
         <RunReadout wanted={{ model: "yuan-l", effort: "high" }} ran={{ model: "yuan-l", effort: "high" }} models={sample.models} efforts={sample.efforts} /><RunReadout wanted={{ model: "yuan-l", effort: "max" }} ran={{ model: "yuan-m", effort: "high", reason: "额度用完，按你排的顺序换了下一个。" }} models={sample.models} efforts={sample.efforts} /><RunReadout wanted={{ model: "tai-9", effort: "high" }} ran={{}} models={sample.models} efforts={sample.efforts} />
       </Panel>
-      <Panel title="账号与额度" note="每一段额度各自显示，不相加。"><div className="du-prompt-demo-inset"><AccountList accounts={sample.accounts} value={account} onChange={setAccount} onSignIn={() => new Promise(done => setTimeout(done, 900))} onRefresh={() => new Promise(done => setTimeout(done, 700))} onManage={() => undefined} /></div></Panel>
+      <Panel title="账号与额度" note="每一段额度各自显示，不相加。"><div className="du-prompt-demo-inset"><AccountOptions accounts={sample.accounts} value={account} onChange={setAccount} onSignIn={() => new Promise(done => setTimeout(done, 900))} onRefresh={() => new Promise(done => setTimeout(done, 700))} onManage={() => undefined} /></div></Panel>
     </div>
   );
 }

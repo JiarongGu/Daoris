@@ -191,7 +191,7 @@ export function RevisionList({ revisions, onCancel, onRetry, onUndo, onOpenVersi
   );
 }
 
-export interface RegionPickerProps extends RootProps {
+export interface AreaPickerProps extends RootProps {
   /** 打开时盖在内容上，光标变成十字。 */
   active: boolean;
   onSelect: (area: Area) => void;
@@ -201,7 +201,7 @@ export interface RegionPickerProps extends RootProps {
 const middle: Area = { x: 0.35, y: 0.35, width: 0.3, height: 0.3 };
 
 /** 在画面上框一块。鼠标拖；键盘按回车先放一个框，方向键挪，Shift 加方向键改大小，再按回车选定。 */
-export function RegionPicker({ active, onSelect, onCancel, className, style, ref }: RegionPickerProps) {
+export function AreaPicker({ active, onSelect, onCancel, className, style, ref }: AreaPickerProps) {
   const t = useArtifactWords();
   const box = useRef<HTMLDivElement>(null);
   const outer = useMergedRef(box, ref);

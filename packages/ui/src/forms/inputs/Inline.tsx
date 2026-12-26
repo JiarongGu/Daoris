@@ -92,9 +92,11 @@ export interface InlineEditProps extends Omit<InlineFieldProps, "onClose"> {
 /** 点一下就地改字：标题、文件名、会话名。按 F2 也行。 */
 export function InlineEdit({ value, label, placeholder, disabled, editing, onEditingChange, className, ...field }: InlineEditProps) {
   const words = useWords(), back = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useControlled(editing, false, onEditingChange);
+  const [open, setOpen] = useControlled(editing, false, onEditingChange), byKeys = useRef(false);
+  // 字又画出来的那一刻才还得了焦点。
+  useLayoutEffect(() => { if (!open && byKeys.current) { byKeys.current = false; back.current?.focus(); } }, [open]);
   if (open && !disabled) return <InlineField {...field} value={value} label={label} placeholder={placeholder} className={className}
-    onClose={(byKey) => { setOpen(false); if (byKey) requestAnimationFrame(() => back.current?.focus()); }} />;
+    onClose={(byKey) => { byKeys.current = byKey; setOpen(false); }} />;
   return (
     <Hint content={disabled ? undefined : words.editInline(label)}>
       <button ref={back} type="button" disabled={disabled} className={cx("du-forms-inline", !value && "is-empty", className)} aria-label={`${words.editInline(label)}：${value || words.emptyInline}`}

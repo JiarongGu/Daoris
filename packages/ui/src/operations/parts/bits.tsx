@@ -1,4 +1,5 @@
 // 各处都用的小部件：标签、进度、时间、人、空白和报错。
+import { ChangeCount } from "../../foundation/changes.tsx";
 import type { RootProps } from "../../foundation/utils.ts";
 import { Callout } from "../../foundation/feedback.tsx";
 import { Person } from "../../foundation/person.tsx";
@@ -44,7 +45,7 @@ export function Elapsed({ from, to, live }: { from?: Moment; to?: Moment; live?:
 }
 
 /** 倒数到某一刻。一小时以内走秒，更久只说几小时几分。到点叫一次 onDone。 */
-export function Countdown({ to, prefix, onDone, className, style, ref }: { to: Moment; prefix?: (time: string) => string; onDone?: () => void } & RootProps<HTMLSpanElement>) {
+export function CountdownText({ to, prefix, onDone, className, style, ref }: { to: Moment; prefix?: (time: string) => string; onDone?: () => void } & RootProps<HTMLSpanElement>) {
   const words = useWords(), at = moment(to), rough = useClock();
   const near = at !== undefined && at - rough < HOUR && at - rough > -HOUR;
   const now = useClock(near ? "second" : "minute"), left = at === undefined ? 0 : at - now, over = left <= 0;
@@ -63,7 +64,7 @@ export function When({ at, ahead }: { at: Moment | undefined; /** 说的是将�
   const { words, zone, locale } = useOperationsSettings(), now = useClock(), when = moment(at);
   if (when === undefined) return null;
   const full = momentText(when, now, zone, locale), since = now - when;
-  const said = ahead || since > 12 * HOUR || since < -60_000 ? full : words.ago(Math.max(0, Math.floor(since / 60_000)));
+  const said = ahead || since > 24 * HOUR || since < -60_000 ? full : words.ago(Math.max(0, Math.floor(since / 60_000)));
   return <time className="du-operations-time" dateTime={new Date(when).toISOString()} title={full}>{said}</time>;
 }
 
@@ -75,12 +76,12 @@ export const Who = ({ who, size = "xs", maker, role }: { who: Participant; size?
 export const Problem = ({ children, onClose }: { children?: ReactNode; onClose?: () => void }) =>
   children ? <Callout size="sm" tone="danger" live onDismiss={onClose}>{children}</Callout> : null;
 
-/** 增删行数。颜色之外还有正负号，不靠颜色也读得出来。 */
-export function Delta({ files, added, removed }: { files?: number; added: number; removed: number }) {
+/** 改了几个文件、增减几行。 */
+export function FileChanges({ files, added, removed }: { files?: number; added: number; removed: number }) {
   const words = useWords();
   return (
-    <span className="du-operations-delta" aria-label={words.changes(files, added, removed)}>
-      {files !== undefined && <span>{words.files(files)}</span>}<ins>+{added}</ins><del>−{removed}</del>
+    <span className="du-operations-delta">
+      {files !== undefined && <span>{words.files(files)}</span>}<ChangeCount added={added} removed={removed} />
     </span>
   );
 }

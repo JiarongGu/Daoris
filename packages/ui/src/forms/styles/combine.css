@@ -60,7 +60,7 @@
 [data-layout="list"] > .du-forms-selectable-item.is-picked:has(+ .is-picked) { border-end-start-radius: 0; border-end-end-radius: 0; }
 .du-forms-marquee { position: absolute; z-index: 2; border: 1px solid var(--du-accent); border-radius: var(--du-radius-xs); background: color-mix(in srgb, var(--du-accent) 12%, transparent); pointer-events: none; }
 .du-forms-selection-bar { flex: none; display: flex; align-items: center; gap: var(--du-space-1); min-height: var(--du-control-lg); padding: var(--du-space-1) var(--du-space-2) var(--du-space-1) var(--du-space-4); border-bottom: 1px solid var(--du-line); color: var(--du-subtle); font-size: var(--du-text-sm); transition: background var(--du-fast); }
-.du-forms-selection-bar.is-on { background: var(--du-sunken); color: var(--du-ink); }
+.du-forms-selection-bar.is-on { background: var(--du-accent-soft); color: var(--du-ink); }
 .du-forms-selection-all { display: inline-flex; align-items: center; gap: var(--du-space-2h); padding: var(--du-space-1) var(--du-space-1h) var(--du-space-1) 0; border: 0; border-radius: var(--du-radius-sm); background: none; cursor: pointer; }
 
 .du-forms-transfer { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: var(--du-space-3); }

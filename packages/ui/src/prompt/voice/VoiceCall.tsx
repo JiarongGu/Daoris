@@ -9,7 +9,7 @@ import { OptionPicker } from "../pickers/PlacePicker.tsx";
 import type { LevelSource, VoiceDevice, VoiceState } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import { voiceSpent } from "./state.ts";
-import { Waveform } from "./Waveform.tsx";
+import { RecordingWaveform } from "./Waveform.tsx";
 import "../styles/voice.css";
 
 export interface VoiceCallProps extends RootProps<HTMLElement> {
@@ -92,7 +92,7 @@ export function VoiceCall(props: VoiceCallProps) {
     <section style={props.style} ref={props.ref} className={cx("du-prompt-call-bar", props.className)} aria-label={words.voice.call} data-phase={phase}>
       <VoiceOrb state={state} levels={levels} size={30} />
       <div className="du-prompt-call-said"><span role="status">{status}</span>{last && !over ? <small>{last.text}</small> : over ? <small>{words.voice.lasted(time)}</small> : null}</div>
-      {!over && <><Waveform levels={levels} live={(phase === "listening" && !muted) || phase === "speaking"} /><time role="timer">{time}</time></>}
+      {!over && <><RecordingWaveform levels={levels} live={(phase === "listening" && !muted) || phase === "speaking"} /><time role="timer">{time}</time></>}
       <div className="du-prompt-call-acts">{acts}</div>
     </section>
   );

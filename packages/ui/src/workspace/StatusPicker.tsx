@@ -3,6 +3,7 @@ import type { RootProps } from "../foundation/utils.ts";
 import { useWorkspaceWords } from "./words.ts";
 import type { ReactNode } from "react";
 import { Icon } from "../foundation/icon.tsx";
+import { StatusDot as Dot } from "../foundation/status.tsx";
 import type { Tone } from "./types.ts";
 import "./styles/base.css";
 import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
@@ -18,8 +19,8 @@ export interface StatusOption {
   disabled?: boolean;
 }
 
-export function StatusDot({ tone = "neutral", progress, className, style }: { tone?: Tone; progress?: number } & Pick<RootProps, "className" | "style">) {
-  if (progress === undefined) return <span style={style} className={cx("du-workspace-dot", className)} data-tone={tone} aria-hidden="true" />;
+export function StatusPie({ tone = "neutral", progress, className, style }: { tone?: Tone; progress?: number } & Pick<RootProps, "className" | "style">) {
+  if (progress === undefined) return <Dot tone={tone} style={style} className={className} />;
   const amount = Math.min(Math.max(progress, 0), 1);
   return (
     <svg style={style} className={cx("du-workspace-ring", className)} data-tone={tone} width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
@@ -45,7 +46,7 @@ export function StatusPicker({ options, value, onChange, label: ownLabel, disabl
   const current = options.find((option) => option.value === value);
   const body: ReactNode = (
     <>
-      <StatusDot tone={current?.tone} progress={current?.progress} />
+      <StatusPie tone={current?.tone} progress={current?.progress} />
       <span>{current?.label ?? w.unknownStatus}</span>
     </>
   );
@@ -55,7 +56,7 @@ export function StatusPicker({ options, value, onChange, label: ownLabel, disabl
         id: option.value,
         label: option.label,
         description: option.hint,
-        icon: <StatusDot tone={option.tone} progress={option.progress} />,
+        icon: <StatusPie tone={option.tone} progress={option.progress} />,
         checked: option.value === value,
         disabled: option.disabled,
         onSelect: () => option.value !== value && onChange(option.value),

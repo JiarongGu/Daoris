@@ -1,3 +1,4 @@
+import { PickedBar } from "../foundation/picked.tsx";
 import type { RootProps } from "../foundation/utils.ts";
 import { useFileWords, type FileWords } from "./words.ts";
 import { RangeInput } from "../foundation/input.tsx";
@@ -7,7 +8,7 @@ import type { MenuAction } from "../navigation/overlay/Menu.tsx";
 import { useRef } from "react";
 import type { ReactNode, Ref } from "react";
 import { Icon } from "../foundation/icon.tsx";
-import { Button, IconButton, TextButton } from "../foundation/button.tsx";
+import { Button, TextButton } from "../foundation/button.tsx";
 import "./base.css";
 import "./navigate.css";
 import { describeSelection, kindLabel } from "./format.ts";
@@ -151,7 +152,7 @@ export function FileToolbar(props: FileToolbarProps) {
   );
 }
 
-export interface SelectionBarProps {
+export interface FileSelectionBarProps {
   /** 选中的项目。空的时候整条不画。 */
   entries: readonly FileEntry[];
   /** 一共有几项，用于“全选”。 */
@@ -167,11 +168,11 @@ export interface SelectionBarProps {
 const span = (text: string) => [...text].reduce((sum, letter) => sum + ((letter.codePointAt(0) ?? 0) > 0x2e7f ? 13 : 7.5), 46);
 
 /** 选了东西之后出现的一条。放不下的操作收进“更多”。 */
-export function SelectionBar(props: SelectionBarProps) {
+export function FileSelectionBar(props: FileSelectionBarProps) {
   return props.entries.length === 0 ? null : <Picked {...props} />;
 }
 
-function Picked({ entries, total, actions, onAction, onSelectAll, onClear, className }: SelectionBarProps) {
+function Picked({ entries, total, actions, onAction, onSelectAll, onClear, className }: FileSelectionBarProps) {
   const w = useFileWords();
   const row = useRef<HTMLDivElement>(null);
   const width = useWidth(row);
@@ -187,17 +188,8 @@ function Picked({ entries, total, actions, onAction, onSelectAll, onClear, class
   }
 
   return (
-    <div role="group" aria-label={w.withSelection} className={cx("du-files-root du-files-picked", className)}>
-      <IconButton icon="close" label={w.unselect} size="xs" onClick={onClear} />
-      <span className="du-files-picked-text" role="status">
-        {w.chosenWhat(describeSelection(w, entries))}
-      </span>
-      {onSelectAll && total !== undefined && entries.length < total && (
-        <TextButton onClick={onSelectAll}>
-          {w.selectAllOf(total)}
-        </TextButton>
-      )}
-      <div ref={row} className="du-files-picked-actions">
+    <PickedBar label={w.withSelection} text={w.chosenWhat(describeSelection(w, entries))} onClear={onClear} actionsRef={row} className={cx("du-files-root", className)}
+      start={onSelectAll && total !== undefined && entries.length < total && <TextButton onClick={onSelectAll}>{w.selectAllOf(total)}</TextButton>}>
         {shown.map((action) => (
           <Button key={action.id} size="sm" variant="ghost" tone={action.danger ? "danger" : undefined} icon={action.icon || undefined} disabledReason={action.disabledReason} disabled={action.disabled} hint={action.description} onClick={() => {
               action.onSelect?.();
@@ -207,7 +199,6 @@ function Picked({ entries, total, actions, onAction, onSelectAll, onClear, class
           </Button>
         ))}
         {rest.length > 0 && <MenuButton size="sm" label={w.moreActions} align="end" entries={listening(rest, (item) => onAction(item.id, entries))} />}
-      </div>
-    </div>
+    </PickedBar>
   );
 }

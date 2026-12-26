@@ -2,10 +2,10 @@
   清单里的行，和不带标题、卡片、查找的一小段清单。`Shelf` 的每一组用它，别的窄栏里要列几样东西时也用它，所以同一样东西在哪里都是同一行。
   不需要 OutputsProvider，也不认识会话。每一行说什么、按下去做什么都由使用者给。
 */
+import { ChangeCount } from "../../foundation/changes.tsx";
 import { cx } from "../../foundation/utils.ts";
 import type { RootProps } from "../../foundation/utils.ts";
 import { Fragment, useMemo, type ReactNode } from "react";
-import { DiffStat } from "../../developer/diff/DiffStat.tsx";
 import { formatBytes, type Moment } from "../../foundation/format.ts";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
 import { Timestamp } from "../../foundation/time.tsx";
@@ -61,7 +61,7 @@ export interface ShelfItem {
 
 function Mark({ mark: { label, title, added = 0, removed = 0, onOpen } }: { mark: Exclude<ShelfItem["mark"], false | undefined> }) {
   const words = useWords(), counted = added + removed > 0, full = counted ? `${title} · ${words.changes(added, removed)}` : title;
-  const told = counted ? <DiffStat additions={added} deletions={removed} /> : label;
+  const told = counted ? <ChangeCount added={added} removed={removed} /> : label;
   return onOpen ? <button type="button" className="du-outputs-count du-outputs-shelf-mark" aria-label={full} title={full} onClick={onOpen}>{told}</button>
     : <span className="du-outputs-count du-outputs-shelf-mark">{told}</span>;
 }

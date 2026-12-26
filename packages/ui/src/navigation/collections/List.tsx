@@ -1,3 +1,5 @@
+import { PickedBar } from "../../foundation/picked.tsx";
+import { useMergedRef } from "../../foundation/hooks.ts";
 import {
   useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState,
   type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref,
@@ -12,7 +14,7 @@ import { Button, IconButton } from "../../foundation/button.tsx";
 import { Spinner } from "../../foundation/spinner.tsx";
 import { cx, useControlled, useEvent, type Size } from "../core/react";
 import { find } from "../core/search";
-import { rowAt, useVirtual } from "../core/virtual";
+import { useVirtualRows } from "../../foundation/virtual.ts";
 import { MenuAt, menuPlace, type MenuEntryList } from "../overlay/Menu";
 import { useRows, type SelectionMode } from "./selection";
 import { rowHeights, Tick } from "./Tree";
@@ -89,7 +91,7 @@ export function List<T = unknown>({
   items, label, groups, selectionMode = "single", selected: held, defaultSelected = [], onSelectedChange, follow, boxes, onOpen, activateOnPress, render, filter = "", menu, actions, onReorder, bar,
   loading, error, onRetry, empty, hasMore, onLoadMore, loadingMore, moreProblem, rowHeight, size, className, style, ref,
 }: ListProps<T>) {
-  const labels = useLabels(), own = useSize(size), id = useId(), box = useRef<HTMLDivElement>(null), query = filter.trim();
+  const labels = useLabels(), own = useSize(size), id = useId(), box = useRef<HTMLDivElement>(null), [scroller, setScroller] = useState<HTMLDivElement | null>(null), rowsRef = useMergedRef(box, setScroller), query = filter.trim();
   const [selected, setSelected] = useControlled<readonly string[]>(held, defaultSelected, next => onSelectedChange?.([...next]));
   const [asked, setAsked] = useState<{ at: Box | Element; keyed: boolean; item: ListItem<T> } | null>(null), [carried, setCarried] = useState<{ ids: string[]; x: number; y: number; at: number | null } | null>(null), [said, setSaid] = useState("");
   const { shown, found } = useMemo(() => {
@@ -116,8 +118,8 @@ export function List<T = unknown>({
   const height = rowHeights[own], many = boxes && selectionMode === "multiple";
   const estimate = useCallback((index: number) => { const row = rows[index]!; return row.kind === "group" ? height : row.kind === "end" ? height + 8 : rowHeight ?? (row.item.description != null ? height + 18 : height); }, [rows, height, rowHeight]);
   const keyOf = useCallback((index: number) => rows[index]!.id, [rows]);
-  const view = useVirtual({ count: rows.length, estimate, keyOf, scroll: box, all: rows.length <= 60 });
-  const reveal = (key: string, where?: "nearest" | "center" | "start") => view.reveal(rows.findIndex(row => row.id === key), where, groups ? height : 0);
+  const view = useVirtualRows({ count: rows.length, estimate, keyOf, scroller, overscan: 6, all: rows.length <= 60, headroom: groups && (() => height) });
+  const reveal = (key: string, where?: "nearest" | "center" | "start") => view.scrollTo(rows.findIndex(row => row.id === key), where);
   const { active, keyed, setActive, setKeyed, press: move, click, choose, anchor } = useRows({
     keys, labelOf: key => itemOf.get(key)?.label ?? "", disabled: key => !!itemOf.get(key)?.disabled, mode: selectionMode, selected, onSelect: setSelected, follow,
     page: () => Math.floor((box.current?.clientHeight ?? 300) / Math.max(view.total / Math.max(rows.length, 1), 1)), reveal,
@@ -127,7 +129,7 @@ export function List<T = unknown>({
   showNow.current = reveal;
 
   // Asked once for each length: a caller that is slow to say it is on its way is not asked again.
-  const last = useRef(-1), near = !!hasMore && !loadingMore && !moreProblem && view.lowest >= rows.length - 6;
+  const last = useRef(-1), near = !!hasMore && !loadingMore && !moreProblem && view.last >= rows.length - 6;
   const more = useEvent(() => { if (last.current !== items.length) { last.current = items.length; onLoadMore?.(); } });
   useEffect(() => { if (near) more(); }, [near, items.length, more]);
 
@@ -139,21 +141,21 @@ export function List<T = unknown>({
     onReorder?.(next);
     setSaid(labels.moved(itemOf.get(ids[0]!)?.label ?? "", next.indexOf(ids[0]!) + 1, next.length));
   };
-  const live = useRef({ ends: view.ends, offset: view.offset, order });
-  live.current = { ends: view.ends, offset: view.offset, order };
+  const settle = useRef(order);
+  settle.current = order;
   const grab = (event: PointerEvent, item: ListItem<T>) => {
     if (!movable || item.disabled || event.pointerType === "touch") return;
     const ids = selected.includes(item.id) ? items.filter(other => selected.includes(other.id)).map(other => other.id) : [item.id];
     let point = { x: 0, y: 0 }, at: number | null = null;
     const root = box.current!, scroll = edgeScroll(root, () => aim());
     const aim = () => {
-      const inner = point.y - root.getBoundingClientRect().top + root.scrollTop - 4, index = rowAt(live.current.ends, inner), top = live.current.offset(index), end = live.current.ends[index] ?? top;
+      const inner = point.y - root.getBoundingClientRect().top + root.scrollTop - 4, index = view.indexAt(point.y), top = view.offsetOf(index), end = view.offsetOf(index + 1);
       at = Math.min(inner > (top + end) / 2 ? index + 1 : index, items.length);
       setCarried({ ids, ...point, at });
     };
     beginDrag(event, {
       threshold: 6, onMove: ({ x, y }) => { point = { x, y }; scroll.move(x, y); aim(); },
-      onEnd: kept => { scroll.stop(); setCarried(null); if (kept && at !== null) live.current.order(ids, at); },
+      onEnd: kept => { scroll.stop(); setCarried(null); if (kept && at !== null) settle.current(ids, at); },
     });
   };
 
@@ -183,26 +185,26 @@ export function List<T = unknown>({
   </div>;
 
   // The name of the group being read stays at the top.
-  const above = groups && view.top > 0 ? rows[rowAt(view.ends, view.top - 4)] : undefined, group = above?.kind === "item" ? groups?.find(group => group.id === above.item.group) : above?.kind === "group" ? above.group : undefined;
-  const landing = carried?.at == null ? null : view.offset(carried.at), chosen = selected.filter(key => itemOf.has(key));
+  const above = groups && view.first > 0 ? rows[view.first] : undefined, group = above?.kind === "item" ? groups?.find(group => group.id === above.item.group) : above?.kind === "group" ? above.group : undefined;
+  const landing = carried?.at == null ? null : view.offsetOf(carried.at), chosen = selected.filter(key => itemOf.has(key));
   return <div className={cx("du-navigation-scope du-navigation-list", className)} style={style} data-size={own}>
     {group && <div className="du-navigation-list-group" data-pinned="" aria-hidden="true"><span>{group.label}</span>{group.meta}</div>}
-    <div ref={box} role="listbox" aria-label={label} tabIndex={0} aria-multiselectable={selectionMode === "multiple" || undefined} aria-activedescendant={active !== null ? `${id}-${active}` : undefined} aria-busy={loading || undefined}
+    <div ref={rowsRef} role="listbox" aria-label={label} tabIndex={0} aria-multiselectable={selectionMode === "multiple" || undefined} aria-activedescendant={active !== null ? `${id}-${active}` : undefined} aria-busy={loading || undefined}
       className="du-navigation-rows du-navigation-scroll" data-kind="list" data-keyed={keyed ? "" : undefined} data-bar={bar && chosen.length > 0 ? "" : undefined} onKeyDown={press} onFocus={event => {
         if (event.target !== box.current) return;
         if (event.target.matches(":focus-visible")) setKeyed(true);
         if (active === null) setActive(selected.find(key => itemOf.has(key)) ?? keys[0] ?? null);
       }}>
       {!rows.length && <State kind="empty" title={labels.noMatch} />}
-      <div className="du-navigation-rows-all" style={{ height: view.total }} role="presentation">
-        <div className="du-navigation-rows-shown" style={{ transform: `translateY(${view.offset(view.first)}px)` }} role="presentation">
-          {rows.slice(view.first, view.last + 1).map((row, i) => {
-            const index = view.first + i;
-            if (row.kind === "group") return <div key={row.id} ref={view.measure} data-index={index} className="du-navigation-list-group" role="presentation"><span>{row.group.label}</span>{row.group.meta ?? <span className="du-navigation-list-count">{row.count}</span>}</div>;
-            if (row.kind === "end") return <div key={row.id} ref={view.measure} data-index={index} className="du-navigation-list-end" role="presentation">
+      <div ref={view.listRef} className="du-navigation-rows-all" style={{ height: view.total }} role="presentation">
+        <div className="du-navigation-rows-shown" style={{ transform: `translateY(${view.offset}px)` }} role="presentation">
+          {rows.slice(view.start, view.end).map((row, i) => {
+            const index = view.start + i;
+            if (row.kind === "group") return <div key={row.id} ref={view.measure} data-index={index} data-key={row.id} className="du-navigation-list-group" role="presentation"><span>{row.group.label}</span>{row.group.meta ?? <span className="du-navigation-list-count">{row.count}</span>}</div>;
+            if (row.kind === "end") return <div key={row.id} ref={view.measure} data-index={index} data-key={row.id} className="du-navigation-list-end" role="presentation">
               {moreProblem ? <><Icon name="warning" /><span role="alert">{moreProblem}</span><button type="button" className="du-navigation-row-retry" tabIndex={-1} onClick={onLoadMore}>{labels.retry}</button></> : <><Spinner size="sm" />{labels.loading}</>}</div>;
             const { item } = row, on = selected.includes(item.id), state: ListRowState = { selected: on, active: item.id === active, ranges: found.get(item.id) ?? [] };
-            return <div key={row.id} ref={view.measure} id={`${id}-${item.id}`} data-row={item.id} data-index={index} role="option" aria-posinset={row.at + 1} aria-setsize={hasMore ? -1 : shown.length} aria-selected={selectionMode === "none" ? undefined : on}
+            return <div key={row.id} ref={view.measure} id={`${id}-${item.id}`} data-row={item.id} data-index={index} data-key={row.id} role="option" aria-posinset={row.at + 1} aria-setsize={hasMore ? -1 : shown.length} aria-selected={selectionMode === "none" ? undefined : on}
               aria-disabled={item.disabled || undefined} className="du-navigation-row" data-active={state.active ? "" : undefined} data-on={on ? "" : undefined} data-asked={asked?.item.id === item.id ? "" : undefined}
               data-carried={carried?.ids.includes(item.id) ? "" : undefined} data-boxes={many ? "" : undefined}
               onClick={event => { if (item.disabled || !event.currentTarget.contains(event.target as Node)) return; click(event, item.id); if (activateOnPress && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.detail < 2) onOpen?.(item); }}
@@ -228,9 +230,7 @@ export function List<T = unknown>({
         {landing !== null && <span className="du-navigation-landing du-navigation-rows-landing" style={{ top: landing }} />}
       </div>
     </div>
-    {bar && chosen.length > 0 && <div className="du-navigation-list-bar" role="toolbar" aria-label={labels.selected(chosen.length)}>
-      <span className="du-navigation-list-chosen" aria-live="polite">{labels.selected(chosen.length)}</span>{bar(chosen, () => setSelected([]))}
-      <IconButton size="sm" icon="close" label={labels.clear} onClick={() => { setSelected([]); box.current?.focus({ preventScroll: true }); }} /></div>}
+    {bar && chosen.length > 0 && <PickedBar floating className="du-navigation-list-bar" text={labels.selected(chosen.length)} onClear={() => { setSelected([]); box.current?.focus({ preventScroll: true }); }}>{bar(chosen, () => setSelected([]))}</PickedBar>}
     {menu && <MenuAt at={asked?.at ?? null} keyed={asked?.keyed} label={asked?.item.label} size={own} from={() => box.current} onClose={() => setAsked(null)}
       entries={asked ? menu(asked.item, selected.includes(asked.item.id) ? selected : [asked.item.id]) : undefined} />}
     {carried && <Ghost at={carried} from={() => box.current} count={carried.ids.length}>{itemOf.get(carried.ids[0]!)?.label}</Ghost>}

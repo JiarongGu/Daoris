@@ -1,5 +1,6 @@
 /** 选中几行以后能做的事。浮在末尾，没选时不在。 */
-import { Button, CopyButton, IconButton } from "../../foundation/button.tsx";
+import { Button, CopyButton } from "../../foundation/button.tsx";
+import { PickedBar } from "../../foundation/picked.tsx";
 import type { IconSource } from "../../foundation/icon.tsx";
 import type { LineRange } from "../core/ranges.ts";
 import { useWords } from "../words.ts";
@@ -20,17 +21,15 @@ export interface LineAction {
   onSelect: (lines: readonly LineRange[], text: string) => void;
 }
 
-export function PickedBar({ count, missed, copied, actions, onAction, onClear }: {
+export function PickedLines({ count, missed, copied, actions, onAction, onClear }: {
   count: number; /** 选区跨过、但没有内容可带的行。 */ missed?: { count?: number };
   copied: () => string; actions: readonly LineAction[]; onAction: (action: LineAction) => void; onClear: () => void;
 }) {
   const words = useWords();
   return (
-    <div className="du-developer-picked" role="toolbar" aria-label={words.pickedActions}>
-      <span role="status">{words.pickedCount(count)}{missed && <>{" "}<small>{words.pickedMissed(missed.count)}</small></>}</span>
+    <PickedBar floating className="du-developer-picked" label={words.pickedActions} text={<>{words.pickedCount(count)}{missed && <>{" "}<small>{words.pickedMissed(missed.count)}</small></>}</>} onClear={onClear}>
       <CopyButton size="xs" value={copied} label={words.copySelected} />
-      {actions.map((action) => <Button key={action.id} size="xs" variant="soft" icon={action.icon} disabled={action.disabled} onClick={() => onAction(action)}>{action.label}</Button>)}
-      <IconButton size="xs" icon="close" label={words.clearPicked} onClick={onClear} />
-    </div>
+      {actions.map((action) => <Button key={action.id} size="xs" variant="ghost" icon={action.icon} disabled={action.disabled} onClick={() => onAction(action)}>{action.label}</Button>)}
+    </PickedBar>
   );
 }

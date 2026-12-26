@@ -33,7 +33,7 @@ export function ComposerNotice({ tone = "neutral", icon, children, description, 
   );
 }
 
-export interface LimitNoticeProps extends RootProps {
+export interface ComposerLimitNoticeProps extends RootProps {
   window: UsageWindow;
   /** 从用到多少开始提醒，默认 0.8。 */
   from?: number;
@@ -46,7 +46,7 @@ export interface LimitNoticeProps extends RootProps {
 }
 
 /** 额度的提醒。没有报告用量的不提醒；到了限额就不能关掉。 */
-export function LimitNotice({ window, from = 0.8, actions, resumes, onResumesChange, onDismiss, className, style, ref }: LimitNoticeProps) {
+export function ComposerLimitNotice({ window, from = 0.8, actions, resumes, onResumesChange, onDismiss, className, style, ref }: ComposerLimitNoticeProps) {
   const words = usePromptWords();
   const now = useNow(15_000);
   if (window.used === undefined || window.used < from) return null;

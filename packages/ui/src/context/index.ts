@@ -1,8 +1,7 @@
 export type { Actor, Awaitable, Hue, Origin, OriginKind, Revision, RevisionAction, Scope, ScopeKind, TimeInput } from "./core/types.ts";
 export { contextWords, useContextWords, type ContextWords } from "./core/words.tsx";
-export { diffText, type DiffKind, type DiffPart } from "./core/diff.ts";
 export { ScopeTag, type ScopeTagProps } from "./parts/basics.tsx";
-export { ProvenanceTrail, RevisionHistory, TextDiff, type ProvenanceTrailProps, type RevisionHistoryProps, type TextDiffProps } from "./parts/history.tsx";
+export { ProvenanceTrail, RevisionHistory, type ProvenanceTrailProps, type RevisionHistoryProps } from "./parts/history.tsx";
 
 export { RailSlot, type RailArrangement, type RailSlotProps } from "./rail/arrange.tsx";
 export { ContextRail, RailFacts, RailRow, RailRows, RailSection, type ContextRailProps, type RailFact, type RailFolds, type RailRowProps, type RailRowsProps, type RailSectionProps } from "./rail/rail.tsx";
@@ -43,11 +42,11 @@ export {
 
 export type { BriefItem, Claim, ConflictAnswer, Decision, DecisionStatus, Milestone, MilestoneKind, PastAnswer, RecallHit, RecallKind, StandingAnswer } from "./continuity/types.ts";
 export { DecisionCard, DecisionLog, DecisionNotice, type DecisionActions, type DecisionCardProps, type DecisionLogProps, type DecisionNoticeProps } from "./continuity/decisions.tsx";
-export { ConflictResolver, RepeatQuestion, StandingAnswers, type ConflictResolverProps, type RepeatQuestionProps, type StandingAnswersProps } from "./continuity/answers.tsx";
+export { StatementConflict, RepeatQuestion, StandingAnswers, type StatementConflictProps, type RepeatQuestionProps, type StandingAnswersProps } from "./continuity/answers.tsx";
 export { ContinuityBrief, ContinuityTimeline, RecallSearch, type ContinuityBriefProps, type ContinuityTimelineProps, type RecallSearchProps } from "./continuity/recall.tsx";
 
 export { numberSources, parseRuns, reportMarkdown, type ClaimStatus, type Report, type ReportBlock, type ReportClaim, type ReportRun, type ResearchDepth, type ResearchPhase, type ResearchSource, type ResearchStep, type SourceKind, type SourceQuote, type SourceState, type SourceTrust, type StepState } from "./research/types.ts";
 export { ResearchPlanEditor, ResearchQuestions, ResearchSetup, type PlanStep, type ResearchPlace, type ResearchPlanEditorProps, type ResearchQuestion, type ResearchQuestionsProps, type ResearchRequest, type ResearchSetupProps, type ResearchSince } from "./research/setup.tsx";
 export { ResearchProgress, type ResearchProgressProps } from "./research/progress.tsx";
-export { ClaimList, SourceCard, SourceList, SourceMark, type ClaimListProps, type SourceCardProps, type SourceListProps } from "./research/sources.tsx";
-export { Citation, ResearchReport, type CitationProps, type ResearchReportProps } from "./research/report.tsx";
+export { ClaimList, ResearchSourceCard, ResearchSourceList, SourceMark, type ClaimListProps, type ResearchSourceCardProps, type ResearchSourceListProps } from "./research/sources.tsx";
+export { ResearchCitation, ResearchReport, type ResearchCitationProps, type ResearchReportProps } from "./research/report.tsx";

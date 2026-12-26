@@ -73,8 +73,11 @@
   .du-foundation-card[data-disabled] :is(.du-foundation-card-press, .du-foundation-card-description, .du-foundation-card-icon) { color: inherit; cursor: not-allowed; }
 
   /* ---- 名字与值 ---- */
-  .du-foundation-facts { display: grid; gap: var(--du-space-half) var(--du-space-4); margin: 0; font-size: var(--du-text-sm); }
-  .du-foundation-facts:not(.du-foundation-facts-stacked) > .du-foundation-fact { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; }
+  .du-foundation-facts { display: grid; grid-template-columns: minmax(0, var(--_term)) minmax(0, 1fr); gap: var(--du-space-half) var(--du-space-4); margin: 0; font-size: var(--du-text-sm); }
+  .du-foundation-fact { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; }
+  .du-foundation-facts[data-columns] { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(230px, (100% - var(--du-space-8)) / 2)), 1fr)); column-gap: var(--du-space-8); }
+  .du-foundation-facts[data-columns="3"] { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(170px, (100% - var(--du-space-16)) / 3)), 1fr)); }
+  .du-foundation-facts[data-columns] > .du-foundation-fact:not([data-wide]) { grid-column: auto; grid-template-columns: minmax(72px, 0.42fr) minmax(0, 1fr); gap: var(--du-space-3); }
   .du-foundation-fact > dt { padding-block: var(--du-space-1); color: var(--du-subtle); overflow-wrap: anywhere; }
   .du-foundation-fact > dd { display: flex; align-items: center; gap: var(--du-space-1); min-width: 0; min-height: var(--du-control-sm); margin: 0; }
   .du-foundation-fact-value { min-width: 0; overflow-wrap: anywhere; }
@@ -82,9 +85,12 @@
   .du-foundation-fact-copy { opacity: 0; transition: opacity var(--du-fast); }
   .du-foundation-fact:is(:hover, :focus-within) .du-foundation-fact-copy, .du-foundation-fact-copy:has([data-state]:not([data-state="idle"])) { opacity: 1; }
   @media (hover: none) { .du-foundation-fact-copy { opacity: 1; } }
-  .du-foundation-facts-stacked { gap: var(--du-space-2); }
-  .du-foundation-facts-stacked dt { padding: 0; font-size: var(--du-text-xs); }
-  .du-foundation-facts-stacked dd { min-height: var(--du-control-xs); }
+  .du-foundation-fact[data-mono] > dd { font-family: var(--du-font-mono); font-size: var(--du-text-xs); }
+  .du-foundation-facts[data-layout="stack"] { row-gap: var(--du-space-2); }
+  .du-foundation-facts[data-layout="stack"]:not([data-columns]) { grid-template-columns: minmax(0, 1fr); }
+  .du-foundation-facts[data-layout="stack"] > .du-foundation-fact { grid-template-columns: minmax(0, 1fr); row-gap: 0; }
+  .du-foundation-facts[data-layout="stack"] dt { padding: 0; font-size: var(--du-text-xs); }
+  .du-foundation-facts[data-layout="stack"] dd { min-height: var(--du-control-xs); }
 
   /* ---- 数字 ---- */
   .du-foundation-stat { min-width: 0; }

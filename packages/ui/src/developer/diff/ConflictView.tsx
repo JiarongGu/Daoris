@@ -20,7 +20,7 @@ import "../styles/diff.css";
 export type ConflictChoices = Readonly<Record<string, ConflictChoice | undefined>>;
 type Conflict = Extract<ConflictPart, { kind: "conflict" }>;
 
-export interface ConflictViewProps extends Pick<RootProps, "className" | "style"> {
+export interface MergeConflictProps extends Pick<RootProps, "className" | "style"> {
   /** 带 `<<<<<<<` 标记的全文。 */
   value: string;
   path?: string;
@@ -35,9 +35,9 @@ export interface ConflictViewProps extends Pick<RootProps, "className" | "style"
   context?: number;
 }
 
-export function ConflictView({
+export function MergeConflict({
   value, path, language: given, size = "md", choices: held, defaultChoices, onChoicesChange, onResolve, context = 4, className, style,
-}: ConflictViewProps) {
+}: MergeConflictProps) {
   const words = useWords();
   const language = given ? normalLanguage(given) : languageOf(path);
   const parts = useMemo(() => parseConflicts(value), [value]);

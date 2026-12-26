@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Badge } from "../../foundation/status.tsx";
 import { Button } from "../../foundation/button.tsx";
 import { Icon } from "../../foundation/icon.tsx";
 import { cx, type RootProps } from "../../foundation/utils.ts";
-import { diffSize, diffText } from "../core/diff.ts";
+import { compareText, type TextChange } from "../../documents/core/revise.ts";
+import { TextDiff } from "../../documents/review/TextDiff.tsx";
 import { useTask } from "../core/hooks.ts";
 import type { Awaitable, Origin, Revision } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
@@ -14,20 +15,10 @@ import { Callout } from "../../foundation/feedback.tsx";
 import { Timestamp } from "../../foundation/time.tsx";
 import "./history.css";
 
-export interface TextDiffProps extends RootProps {
-  before: string;
-  after: string;
-}
-
-/** 两段文字的逐词对比，汉字按字、西文按词。改动写成 ins 与 del，读屏也分得出。 */
-export function TextDiff({ before, after, className, style, ref }: TextDiffProps) {
-  const parts = useMemo(() => diffText(before, after), [before, after]);
-  return (
-    <div style={style} ref={ref} className={cx("du-context", "du-context-diff", className)}>
-      {parts.map((part, at) => part.kind === "same" ? <span key={at}>{part.text}</span> : part.kind === "added" ? <ins key={at}>{part.text}</ins> : <del key={at}>{part.text}</del>)}
-    </div>
-  );
-}
+const sizeOf = (changes: readonly TextChange[]) => {
+  const count = (type: TextChange["type"]) => changes.reduce((sum, change) => sum + (change.type === type ? change.text.trim().length : 0), 0);
+  return { added: count("added"), removed: count("removed") };
+};
 
 export interface RevisionHistoryProps extends RootProps {
   /** 新的在前。第一条是现在的样子。 */
@@ -54,7 +45,7 @@ export function RevisionHistory({ revisions, onRestore, onOpenOrigin, className,
         {revisions.map((revision, at) => {
           // 撤回的那一版没有文字，和再往前一版比才有意义
           const previous = revisions.slice(at + 1).find((each) => each.action !== "withdrawn");
-          const size = previous && revision.action !== "withdrawn" ? diffSize(diffText(previous.text, revision.text)) : undefined;
+          const size = previous && revision.action !== "withdrawn" ? sizeOf(compareText(previous.text, revision.text)) : undefined;
           return (
             <li key={revision.id}>
               <span className="du-context-course-dot" data-now={at === 0 || undefined} />

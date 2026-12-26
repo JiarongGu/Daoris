@@ -68,13 +68,13 @@ import "@daoris/ui/style.css";
 
 ### StatusPicker / PriorityPicker
 
-`StatusPicker` 的 `options` 为 `{ value, label, tone?, hint?, progress?, disabled? }[]`，`progress` 画成渐满的圆。`PriorityPicker` 固定为紧急、高、普通、低。只显示时用 `StatusDot`、`PriorityMark`。
+`StatusPicker` 的 `options` 为 `{ value, label, tone?, hint?, progress?, disabled? }[]`，`progress` 画成渐满的圆。`PriorityPicker` 固定为紧急、高、普通、低。只显示时用 `StatusPie`、`PriorityMark`。
 
 ## 人
 
 | 组件 | 用途与主要属性 |
 | --- | --- |
-| `Avatar` | `person` `size`（xs 到 xl）`decorative` `showPresence` |
+| `PersonAvatar` | `person` `size`（xs 到 xl）`decorative` `showPresence` |
 | `AvatarStack` | `people` `max` `size`；多出的收进「+N」，点开看全部 |
 | `PersonLine` `PersonChip` | 一行人名；可移除的小标 |
 | `AssigneePicker` | `options` `value` `onChange(ids)` `multiple` `max` `appearance`（field、chip、avatar）`currentUserId` `readOnly` `disabled` `invalid` |

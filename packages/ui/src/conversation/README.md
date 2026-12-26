@@ -209,8 +209,8 @@ const flow = useRef<ConversationFlowHandle>(null), finding = useConversationFind
 | `ConversationHeader` | 标题、状态、返回和菜单，可以原地改名 |
 | `ConversationFind` `useConversationFind` `ConversationOutline` | 在对话里查找，和它的开关、快捷键；提问的目录，正在读的回答分了节就列出各节 |
 | `ConversationList` | 搜索、分组、改名、置顶、归档、删除、多选和撤销归档 |
-| `Message` `MessageEditor` `Reasoning` `Prose` | 单独使用消息、编辑框、推理和正文 |
-| `CodeBlock` `DiffView` `TerminalView` | 代码、改动和终端输出 |
+| `Message` `MessageEditor` `Reasoning` `MessageProse` | 单独使用消息、编辑框、推理和正文 |
+| `MessageCode` `MessageDiff` `MessageTerminal` | 代码、改动和终端输出 |
 | `ToolCard` `ToolGroup` | 一次工具调用；几次合成一行。`bare` 只列出每一次，用在外面已经有一行说过的地方。`files` 在收起时列出改过的文件，`going` 表示后面还没有别的内容，展开和收起由 `onFold` 通知 |
 | `PermissionCard` `QuestionCard` | 许可和提问，回答后收成一行 |
 | `HandoffCard` `HandoffTrail` | 交接的状态；依次经过谁。选人交接用运行中心的 `SwitchForm` |

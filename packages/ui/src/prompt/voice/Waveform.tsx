@@ -5,7 +5,7 @@ import { useReducedMotion } from "../../foundation/hooks.ts";
 import type { LevelSource } from "../types.ts";
 import "../styles/voice.css";
 
-export interface WaveformProps extends Pick<RootProps, "className" | "style"> {
+export interface RecordingWaveformProps extends Pick<RootProps, "className" | "style"> {
   levels: LevelSource | undefined;
   /** 停住时波形不再前进，已有的留着。 */
   live: boolean;
@@ -15,7 +15,7 @@ export interface WaveformProps extends Pick<RootProps, "className" | "style"> {
 const STEP = 5, BAR = 2.5, EVERY = 58;
 
 /** 往左走的音量条。直接画在画布上，不经过 React。减少动态效果时只画当前音量。 */
-export function Waveform({ levels, live, label, className, style }: WaveformProps) {
+export function RecordingWaveform({ levels, live, label, className, style }: RecordingWaveformProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const still = useReducedMotion();
   const past = useRef<number[]>([]);

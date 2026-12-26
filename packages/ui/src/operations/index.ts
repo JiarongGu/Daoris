@@ -5,7 +5,7 @@ export type * from "./types.ts";
 // 归类和计数：不带界面
 export { countPhases, groupOf, groupRuns, isLive, phaseGroups } from "./core/lifecycle.ts";
 export { workdays, type RuleCheck, type ScheduleRule } from "./core/schedule.ts";
-export { Countdown } from "./parts/bits.tsx";
+export { CountdownText } from "./parts/bits.tsx";
 export { accountLevel, freeAt, levelOf, tightest, type AccountData, type LimitLevel, type LimitWindow } from "./core/limits.ts";
 export { type Attempt, type LoopFinding } from "./core/loops.ts";
 export { type CrewAgent, type CrewIssue, type CrewLoad, type CrewRole, type CrewTurn } from "./core/crew.ts";
@@ -22,7 +22,7 @@ export { CheckpointList, StageTrack, type CheckpointListProps, type StageTrackPr
 export { BackgroundList, BackgroundRow, BackgroundTray, OutputTail, type BackgroundListProps, type BackgroundRowProps, type OutputTailProps } from "./background/background.tsx";
 
 // 地点、转移与手动接管
-export { PlaceChip, PlaceList, PlacePicker, SetupProgress, type PlaceListProps, type PlacePickerProps, type SetupProgressProps } from "./environment/place.tsx";
+export { PlaceChip, PlaceList, RunPlacePicker, SetupProgress, type PlaceListProps, type RunPlacePickerProps, type SetupProgressProps } from "./environment/place.tsx";
 export { MoveDialog, type MoveDialogProps, type MoveRequest } from "./environment/move.tsx";
 export { GiveBackDialog, TakeoverBar, type GiveBackDialogProps, type GiveBackDraft, type GiveBackNext, type TakeoverBarProps } from "./manual/manual.tsx";
 

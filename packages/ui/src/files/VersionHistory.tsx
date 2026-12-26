@@ -1,3 +1,4 @@
+import { ChangeCount } from "../foundation/changes.tsx";
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useActing } from "../foundation/act.ts";
 import { Avatar, type PersonKind } from "../foundation/avatar.tsx";
@@ -188,8 +189,3 @@ export function VersionHistory<T extends Version>({ versions, value, onChange, o
 
 const CancelButton = ({ onClick }: { onClick: () => void }) => <Button size="sm" variant="ghost" onClick={onClick}>{useWords().cancel}</Button>;
 
-/** 增减行数。颜色之外还有正负号。 */
-export function ChangeCount({ added, removed, className, style, ref }: { added: number; removed: number } & RootProps<HTMLSpanElement>) {
-  const { version: w } = useFileWords();
-  return <span style={style} ref={ref} className={cx("du-files-changes", className)} role="img" aria-label={w.changes(added, removed)}><span>+{added}</span><span>−{removed}</span></span>;
-}

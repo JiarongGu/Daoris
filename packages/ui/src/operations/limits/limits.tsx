@@ -9,7 +9,7 @@ import { moment, momentText, spanParts } from "../core/time.ts";
 import { useClock, useOperationsSettings, useWords, type OperationsSettings } from "../settings.tsx";
 import type { Handled, Moment, Tone } from "../types.ts";
 import { useAct } from "../parts/act.ts";
-import { Card, Countdown, Problem, When } from "../parts/bits.tsx";
+import { Card, CountdownText, Problem, When } from "../parts/bits.tsx";
 import { Button, Icon, IconButton, NumberField, Switch, type IconName, Badge, Empty } from "../parts/shared.ts";
 import "../base.css";
 import "./limits.css";
@@ -61,7 +61,7 @@ export function LimitMeter({ window, className, style, ref }: LimitMeterProps) {
       <MeterTrack size="lg" label={[window.label, window.scope].filter(Boolean).join(" ")} text={[value, state, stale].filter(Boolean).join(" · ")} tone={levelTone[level]} share={window.used} past={over} mark={passed ? { at: pace!, label: passed } : undefined} />
       <div className="du-operations-limit-line du-operations-quiet">
         <small>
-          {stale ?? (reset !== undefined ? <span title={momentText(reset, now, zone, locale)}><Countdown to={reset} prefix={w.resets} /></span> : (isRead(window) || window.level) && w.noReset)}
+          {stale ?? (reset !== undefined ? <span title={momentText(reset, now, zone, locale)}><CountdownText to={reset} prefix={w.resets} /></span> : (isRead(window) || window.level) && w.noReset)}
           {[passed, window.figure].map((part) => part && <span key={part}>{part}</span>)}
           {out !== undefined && <span className="du-operations-limit-fast">{w.runsOut(momentText(out, now, zone, locale))}</span>}
         </small>
@@ -86,7 +86,7 @@ export function AccountCard({ account, onRefresh, onSignIn, onExtra, onUsing, cl
     <section style={style} ref={ref} className={cx("du-operations du-operations-account", className)} data-level={level} aria-label={account.maker}>
       <header>
         <span><strong>{account.maker}</strong>{account.plan && <small>{account.plan}</small>}</span>
-        {level === "spent" && <Badge tone="danger">{free !== undefined ? <Countdown to={free} prefix={w.freeIn} /> : w.spent}</Badge>}
+        {level === "spent" && <Badge tone="danger">{free !== undefined ? <CountdownText to={free} prefix={w.freeIn} /> : w.spent}</Badge>}
         {level === "close" && <Badge tone="warning">{w.close}</Badge>}
         {!!account.using && (onUsing ? <Button size="xs" variant="ghost" onClick={() => onUsing(account.id)}>{w.using(account.using)}</Button> : <small>{w.using(account.using)}</small>)}
         {onRefresh && !out && <IconButton size="xs" icon="refresh" label={w.refresh} busy={act.busy === "refresh"} onClick={() => act.run("refresh", () => onRefresh(account.id))} />}

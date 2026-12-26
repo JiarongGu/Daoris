@@ -8,7 +8,7 @@ import { DraftView } from "../editor/DraftView.tsx";
 import { emptyDraft } from "../core/draft.ts";
 import { RunReadout } from "../pickers/RunReadout.tsx";
 import { DeliveryReceipt } from "../queue/DeliveryReceipt.tsx";
-import { ComposerNotice, LimitNotice } from "../queue/Notice.tsx";
+import { ComposerNotice, ComposerLimitNotice } from "../queue/Notice.tsx";
 import { PermissionRequest, QuestionRequest } from "../request/RequestDock.tsx";
 import { FollowUps } from "../suggest/Starters.tsx";
 import type { BudgetValue, PromptAttachment, PromptDraft, PromptQuote, RunChoice, SwitchOption, ToolEntry } from "../types.ts";
@@ -121,8 +121,8 @@ export function Bench() {
             onSendNow: id => { const item = agent.queue.find(one => one.id === id); if (item) { agent.setQueue(all => all.filter(one => one.id !== id)); agent.run([item.text]); } },
             onSteer: id => { agent.setQueue(all => all.map(one => one.id === id ? { ...one, state: "steering" } : one)); setTimeout(() => agent.setQueue(all => all.filter(one => one.id !== id)), 2200); } }}
           history={{ records, onPin: (id, pinned) => setRecords(all => all.map(item => item.id === id ? { ...item, pinned } : item)), onRemove: id => setRecords(all => all.filter(item => item.id !== id)) }} library={{ templates: sample.templates, onManage: () => undefined }}
-          notice={scene === "near" ? <LimitNotice window={{ ...window5h, used: 0.88 }} actions={<Button size="xs" onClick={() => setRun({ ...run, model: "yuan-m", effort: "medium" })}>换成远山 中</Button>} onDismiss={() => setScene("plain")} />
-            : scene === "limit" ? <LimitNotice window={{ ...window5h, used: 1 }} resumes={resumes} onResumesChange={setResumes} actions={<Button size="xs" onClick={() => { setRun({ model: "tai-9", effort: "high", account: null }); setScene("plain"); }}>改用云台 九</Button>} />
+          notice={scene === "near" ? <ComposerLimitNotice window={{ ...window5h, used: 0.88 }} actions={<Button size="xs" onClick={() => setRun({ ...run, model: "yuan-m", effort: "medium" })}>换成远山 中</Button>} onDismiss={() => setScene("plain")} />
+            : scene === "limit" ? <ComposerLimitNotice window={{ ...window5h, used: 1 }} resumes={resumes} onResumesChange={setResumes} actions={<Button size="xs" onClick={() => { setRun({ model: "tai-9", effort: "high", account: null }); setScene("plain"); }}>改用云台 九</Button>} />
             : scene === "offline" ? <ComposerNotice tone="danger" icon="globe" description="草稿照常保存，连上以后就能发送">连接断开了</ComposerNotice> : undefined}
           blocked={scene === "limit" && !resumes ? "五小时额度已达限额，换一个账号或模型，或打开自动继续" : undefined} request={request} requestKey={scene}
           footer={<span>示例只在这个页面里运行，不连接模型，也不使用麦克风</span>}

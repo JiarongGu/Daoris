@@ -14,7 +14,7 @@ export { CompareView, type CompareLayout, type CompareViewProps } from "./artifa
 export { PlainSource, SourcePane, type LineRange, type PlainSourceProps, type SourceFile, type SourcePaneProps, type SourceRenderContext } from "./artifact/Source.tsx";
 
 /* 修改 */
-export { RegionPicker, RevisionComposer, RevisionList, SelectionAsk, TargetChip, type QuickAction, type RegionPickerProps, type RevisionComposerProps, type RevisionListProps, type SelectionAskProps } from "./revise/Ask.tsx";
+export { AreaPicker, RevisionComposer, RevisionList, SelectionAsk, TargetChip, type QuickAction, type AreaPickerProps, type RevisionComposerProps, type RevisionListProps, type SelectionAskProps } from "./revise/Ask.tsx";
 export { AnnotationLayer, AnnotationList, AnnotationThread, type AnnotationLayerProps, type AnnotationListProps, type AnnotationThreadProps } from "./revise/Annotations.tsx";
 export { tweakChanges, TweakPanel, type TweakPanelProps } from "./revise/Tweaks.tsx";
 export { useTextSelection, type TextSelection } from "./revise/selection.ts";

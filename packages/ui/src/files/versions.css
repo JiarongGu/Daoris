@@ -21,9 +21,6 @@
 .du-files-versions blockquote { display: -webkit-box; margin: var(--du-space-1) 0 0; padding-inline-start: var(--du-space-2); overflow: hidden; border-inline-start: 2px solid var(--du-line-strong); color: var(--du-subtle); font-size: var(--du-text-xs); line-height: var(--du-leading); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .du-files-versions .du-files-versions-problem { display: flex; align-items: center; gap: var(--du-space-1); color: var(--du-danger); font-size: var(--du-text-xs); }
 .du-files-versions-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-half) var(--du-space-2h); margin-top: var(--du-space-1); color: var(--du-subtle); font-size: var(--du-text-xs); }
-.du-files-changes { display: inline-flex; gap: var(--du-space-1h); font-family: var(--du-font-mono); font-size: var(--du-text-2xs); font-variant-numeric: tabular-nums; }
-.du-files-changes > :first-child { color: var(--du-success-ink); }
-.du-files-changes > :last-child { color: var(--du-danger-ink); }
 @media (hover: none) { .du-files-versions-menu { opacity: 1; } }
 .du-files-versions h4 { padding: var(--du-space-2) var(--du-space-2) var(--du-space-1); color: var(--du-subtle); font-size: var(--du-text-xs); font-weight: var(--du-weight-medium); }
 .du-files-versions-bar { display: flex; align-items: center; justify-content: flex-end; gap: var(--du-space-2); }

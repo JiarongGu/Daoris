@@ -16,12 +16,12 @@ import { cx, isComposing } from "../../foundation/utils.ts";
 import { typing, useControlled, useHighlighter, useLanguageName, useLatest, useWidth } from "../hooks/basics.ts";
 import { rangeOf, strideOf, useRowDrag, useSelectionHold, type RowCursor } from "../hooks/lines.ts";
 import { useNearEnd } from "../hooks/follow.ts";
-import { useVirtualRows, type ScrollAlign } from "../hooks/virtual.ts";
+import { useVirtualRows, type ScrollAlign } from "../../foundation/virtual.ts";
 import { CodeSkeleton } from "../parts/controls.tsx";
 import { FindBar, GotoBar, selectedText, useFindState } from "../parts/find.tsx";
 import { LineText, type Mark } from "../parts/line.tsx";
 import type { MenuPlace } from "../../navigation/overlay/Menu.tsx";
-import { PickedBar, type LineAction } from "../parts/picked.tsx";
+import { PickedLines, type LineAction } from "../parts/picked.tsx";
 import { Ruler, type RulerMark } from "../parts/ruler.tsx";
 import { useWords } from "../words.ts";
 import "../styles/base.css";
@@ -615,7 +615,7 @@ export function CodeView(props: CodeViewProps) {
               </div>
               <Ruler count={items.length} marks={rulerMarks} onJump={(index) => rows.scrollTo(index, "center")} />
               {chosenCount > 0 && (
-                <PickedBar
+                <PickedLines
                   count={chosenCount} copied={() => textOf(chosen)} actions={actions}
                   onAction={(action) => { view?.focus({ preventScroll: true }); action.onSelect(chosen, textOf(chosen)); setChosen(NO_RANGES); }} onClear={() => { setChosen(NO_RANGES); view?.focus({ preventScroll: true }); }}
                 />

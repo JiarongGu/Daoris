@@ -6,7 +6,7 @@ import { groupOf, groupRuns, isLive, phaseGroups } from "../core/lifecycle.ts";
 import { useWords } from "../settings.tsx";
 import type { PhaseGroup, RunAct, RunData, RunHandlers } from "../types.ts";
 import { useAct } from "../parts/act.ts";
-import { Countdown, Elapsed, Problem, When } from "../parts/bits.tsx";
+import { CountdownText, Elapsed, Problem, When } from "../parts/bits.tsx";
 import { Button, Checkbox, Collapse, cx, Hint, Icon, ParticipantMark, SearchField, Truncate, useControlled, useRoving, Empty } from "../parts/shared.ts";
 import { RunControls } from "./controls.tsx";
 import { PhaseMark } from "./phase.tsx";
@@ -45,7 +45,7 @@ export function RunRow({ run, current, tab = true, selected = false, selectable,
           </span>
           <span className="du-operations-run-now" data-bad={run.phase === "failed" || undefined}>
             {run.error ?? hold?.text ?? run.now ?? run.project ?? words.phases[run.phase]}
-            {!run.error && hold?.until !== undefined && <> · <Countdown to={hold.until} prefix={words.goesOnIn} /></>}
+            {!run.error && hold?.until !== undefined && <> · <CountdownText to={hold.until} prefix={words.goesOnIn} /></>}
           </span>
         </span>
         <span className="du-operations-run-side">

@@ -1,0 +1,3 @@
+.du-documents-diff { overflow-wrap: anywhere; white-space: pre-wrap; }
+.du-documents-diff > ins { border-radius: var(--du-radius-xs); background-color: var(--du-added); color: var(--du-success-ink); text-decoration: underline; text-underline-offset: 0.2em; }
+.du-documents-diff > del { border-radius: var(--du-radius-xs); background-color: var(--du-removed); color: var(--du-danger-ink); text-decoration: line-through; }

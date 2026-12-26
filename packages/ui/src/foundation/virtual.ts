@@ -23,6 +23,8 @@ export interface VirtualOptions {
   headroom?: (index: number) => number;
   /** 正在用鼠标选文字时按下的那一行：滚远了也留着，选区才不会断。 */
   hold?: number | null;
+  /** 全都画。短的用不着只画一段，页面自己的查找也找得到每一行。 */
+  all?: boolean;
 }
 
 /** 为了留住选区最多多画这么多行。 */
@@ -35,7 +37,7 @@ export interface VirtualRows {
   end: number;
   /** 视野里的第一行，不含多画的。 */
   first: number;
-  /** 视野里的最后一行，含。 */
+  /** 视野里的最后一行，含。还没量到时是 -1。 */
   last: number;
   offset: number;
   total: number;
@@ -49,7 +51,7 @@ export interface VirtualRows {
 interface Range { start: number; end: number; first: number; last: number }
 
 export function useVirtualRows(options: VirtualOptions): VirtualRows {
-  const { count, estimate, keyOf, scroller, epoch = "", overscan = 14, inset = 0, headroom, hold = null } = options;
+  const { count, estimate, keyOf, scroller, epoch = "", overscan = 14, inset = 0, headroom, hold = null, all = false } = options;
   const [list, listRef] = useState<HTMLDivElement | null>(null);
   const sizes = useRef(new Map<string, number>());
   const live = useRef(new Set<HTMLElement>());
@@ -76,7 +78,7 @@ export function useVirtualRows(options: VirtualOptions): VirtualRows {
     // measured 只为在量到新高度后重排。
   }, [count, estimate, keyOf, epoch, measured]);
 
-  const [range, setRange] = useState<Range>(() => ({ start: 0, end: Math.min(count, 60), first: 0, last: Math.min(count, 40) - 1 }));
+  const [range, setRange] = useState<Range>(() => ({ start: 0, end: Math.min(count, 60), first: 0, last: -1 }));
 
   const place = useRef({ offsets, count, inset, overscan, headroom });
   // 滚动事件与测量回调在两次画之间发生，要读到刚排好的位置。
@@ -207,6 +209,7 @@ export function useVirtualRows(options: VirtualOptions): VirtualRows {
     start = Math.min(start, hold);
     end = Math.max(end, hold + 1);
   }
+  if (all) { start = 0; end = count; }
   return {
     listRef, start, end,
     first: Math.min(range.first, Math.max(0, count - 1)),

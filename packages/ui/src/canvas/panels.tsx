@@ -229,7 +229,7 @@ export function ToneButtons({ tones, value, open, onOpenChange, onSelect }: Tone
 
 // ---- selection bar ----
 
-export interface SelectionBarProps {
+export interface CanvasSelectionBarProps {
   /** 可选的颜色；给空数组就不出现。 */
   tones?: readonly CanvasTone[];
   /** 接在后面的自己的动作，用 ToolButton。 */
@@ -248,7 +248,7 @@ const aligns: readonly { how: AlignHow; icon: CanvasIconName; words: "alignLeft"
 ];
 
 /** 跟着所选内容走的一条工具：节点给对齐、颜色、前后，连线给线形、箭头。 */
-export function SelectionBar(props: SelectionBarProps) {
+export function CanvasSelectionBar(props: CanvasSelectionBarProps) {
   const { selection, busy, editing, editable } = useCanvas();
   if (!editable || busy || editing !== null || selection.length === 0) return null;
   return <Bar key={selection.join("\n")} {...props} />;
@@ -266,7 +266,7 @@ export function useKeepFocus() {
   return { strip, keep: () => { wanted.current = true; } };
 }
 
-function Bar({ tones = canvasTones, children }: SelectionBarProps) {
+function Bar({ tones = canvasTones, children }: CanvasSelectionBarProps) {
   const { document, nodes, rects, geometries, selection, kinds, text, actions } = useCanvas();
   const { strip, keep } = useKeepFocus();
   const [coloring, setColoring] = useState(false);

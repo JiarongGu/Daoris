@@ -20,8 +20,8 @@ export { Scheduler, ScopeDialog, useSchedule, type SchedulerProps, type Schedule
 export { EventDetails, EventEditor, type EventDetailsProps, type EventEditorProps } from "./EventEditor.tsx";
 export type { Resource } from "./scheduler/shared.tsx";
 export {
-  applyTimelineChange, brokenLinks, overloadedDays, Timeline,
-  type TimelineChange, type TimelineItem, type TimelineProps, type TimelineRow, type TimelineZoom,
+  applyTimelineChange, brokenLinks, overloadedDays, ScheduleTimeline,
+  type TimelineChange, type TimelineItem, type ScheduleTimelineProps, type TimelineRow, type TimelineZoom,
 } from "./Timeline.tsx";
 export { ActivityCalendar, type ActivityCalendarProps } from "./Activity.tsx";
 export { Countdown, RelativeTime, type CountdownProps, type RelativeTimeProps } from "./Relative.tsx";

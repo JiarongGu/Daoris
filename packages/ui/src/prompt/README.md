@@ -122,7 +122,7 @@ import { PromptComposer } from "./prompt/index.ts";
 | `RunRoster` | 几位同在一段对话里：一枚写着几位的模型，打开是每位用着什么、要换成什么，点一位去换他的 |
 | `EffortField` | 表单里的强度：有几档就是单子，没有报告就是一格文字，不能调就关着并写明 |
 | `ModelPicker` `EffortPicker` `AccountPicker` `BudgetPicker` | 分开放。强度那一枚选定一档就收起 |
-| `EffortControl` `AccountList` `BudgetControl` `UsageWindows` | 不带弹层，放进设置页 |
+| `EffortControl` `AccountOptions` `BudgetControl` `UsageWindows` | 不带弹层，放进设置页 |
 | `RunReadout` | 想要的与实际的，不同时说明原因 |
 | `PermissionPicker` | 权限模式与另外的开关。带 `confirm` 的模式先再问一次 |
 | `PlacePicker` `OptionPicker` | 项目、分支、副本等单选。选项给了 `group` 就分组，`path` 写在名字右边，`ask` 是没选时按钮上请人来选的话，`entry` 让搜索框也接受新名字或路径。放在 `foot`，后果写在 `footNote` |
@@ -161,7 +161,7 @@ import { PromptComposer } from "./prompt/index.ts";
 
 - `PromptQueue`：拖把手或按 Alt 加上下键调整次序。`steering`、`sending` 的不能再动。给了哪个回调，就有哪个操作。
 - `DeliveryReceipt` / `DeliveryTrail`：已发出、已送达、已读到、已收下。只画确认过的步骤，停住的写原因。
-- `ComposerNotice`、`LimitNotice`：接在输入框上沿的一条。
+- `ComposerNotice`、`ComposerLimitNotice`：接在输入框上沿的一条。
 
 ## 语音
 

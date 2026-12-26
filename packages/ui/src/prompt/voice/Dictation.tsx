@@ -11,7 +11,7 @@ import { clockText } from "../core/format.ts";
 import type { LevelSource, VoiceState } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import { joinSpeech, voiceSpent } from "./state.ts";
-import { Waveform } from "./Waveform.tsx";
+import { RecordingWaveform } from "./Waveform.tsx";
 import "../styles/chip.css";
 import "../styles/send.css";
 import "../styles/voice.css";
@@ -106,7 +106,7 @@ export function DictationPanel({ state, levels, onAccept, onDiscard, onPause, on
       </div>
       <div className="du-prompt-dictation-bar">
         <IconButton size="sm" icon="close" label={words.voice.discard} shortcut="esc" onClick={onDiscard} />
-        {phase !== "failed" && <Waveform levels={levels} live={live && !state.muted} />}
+        {phase !== "failed" && <RecordingWaveform levels={levels} live={live && !state.muted} />}
         {phase === "failed" ? <span className="du-prompt-dictation-gap" /> : <time role="timer">{waiting ? <Spinner size="sm" label={words.voice.phases[phase]} /> : clockText(voiceSpent(state, now), words)}</time>}
         {live && onPause && <IconButton size="sm" icon="pause" label={words.voice.pause} shortcut="space" onClick={onPause} />}
         {phase === "paused" && onResume && <IconButton size="sm" icon="microphone" label={words.voice.resume} shortcut="space" onClick={onResume} />}

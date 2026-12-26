@@ -8,20 +8,11 @@ import { CommentComposer } from "../annotate/composer.tsx";
 import type { RevisionView } from "../article/article.tsx";
 import type { ResolvedAnchor, TextAnchor } from "../core/anchor.ts";
 import type { Revision } from "../core/people.ts";
-import { compareText, kindOfRevision } from "../core/revise.ts";
+import { kindOfRevision } from "../core/revise.ts";
 import { useDocumentWords } from "../words.tsx";
 import { Segments } from "../../foundation/segments.tsx";
+import { TextDiff } from "./TextDiff.tsx";
 import "./revisions.css";
-
-/** 一处改动前后的字，删的划掉，加的标出。 */
-export function TextDiff({ before, after, className, style, ref }: { before: string; after: string } & RootProps<HTMLSpanElement>) {
-  const changes = useMemo(() => compareText(before, after), [before, after]);
-  return (
-    <span style={style} ref={ref} className={cx("du-documents-diff", className)}>
-      {changes.map((change, at) => (change.type === "same" ? <span key={at}>{change.text}</span> : change.type === "added" ? <ins key={at}>{change.text}</ins> : <del key={at}>{change.text}</del>))}
-    </span>
-  );
-}
 
 export interface RevisionHandlers {
   /** 接受。返回 Promise 时按钮显示进行中。 */

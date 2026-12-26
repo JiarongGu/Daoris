@@ -27,7 +27,7 @@ export { OutputContentView, type OutputContentViewProps } from "./reader/content
 export { OutputList, OutputRows } from "./list/list.tsx";
 export { OutputRow, type OutputRowProps } from "./list/row.tsx";
 export { ExtentNote, type ExtentNoteProps } from "./parts/extent.tsx";
-export { ChangeCount, ChangeFiles, type ChangeCountProps, type ChangeFilesProps } from "./parts/changes.tsx";
+export { ReviewableChanges, ChangeFiles, type ReviewableChangesProps, type ChangeFilesProps } from "./parts/changes.tsx";
 export { fileIcon, OutputMark, OutputThumb, outputIcon, type OutputMarkProps, type OutputThumbProps } from "./parts/mark.tsx";
 
 // 从对话取产出，和不碰界面的算法

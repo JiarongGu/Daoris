@@ -138,14 +138,6 @@
 
 /* ---------- 增减与种类 ---------- */
 
-.du-developer-stat { display: inline-flex; flex: none; align-items: center; gap: var(--du-space-1); font-size: var(--du-text-xs); font-variant-numeric: tabular-nums; }
-.du-developer-stat > b { font-weight: var(--du-weight-medium); }
-.du-developer-stat > b[data-kind="add"] { color: var(--du-success); }
-.du-developer-stat > b[data-kind="del"] { color: var(--du-danger); }
-.du-developer-stat-bar { display: inline-flex; gap: var(--du-space-half); margin-inline-start: var(--du-space-half); }
-.du-developer-stat-bar > i { width: 6px; height: 6px; border-radius: var(--du-radius-full); background: var(--du-line-strong); }
-.du-developer-stat-bar > i[data-kind="add"] { background: var(--du-success); }
-.du-developer-stat-bar > i[data-kind="del"] { background: var(--du-danger); }
 
 .du-developer-status { display: inline-grid; flex: none; place-items: center; width: 17px; height: 17px; border-radius: var(--du-radius-xs); background: var(--du-muted); color: var(--du-subtle); font-family: var(--du-font); font-size: var(--du-text-2xs); font-weight: var(--du-weight-medium); line-height: 1; user-select: none; }
 .du-developer-status[data-status="added"] { background: var(--du-success-soft); color: var(--du-success-ink); }
@@ -162,14 +154,14 @@
 .du-developer-file[data-collapsed] > .du-developer-file-header { border-bottom-color: transparent; }
 .du-developer-file[data-sticky] > .du-developer-file-header { position: sticky; top: 0; z-index: 6; }
 .du-developer-file-name { display: flex; flex: 0 1 auto; min-width: 0; border-radius: var(--du-radius-xs); }
-.du-developer-file-header > .du-developer-stat { margin-inline-start: var(--du-space-half); }
+.du-developer-file-header > .du-foundation-changes { margin-inline-start: var(--du-space-half); }
 .du-developer-file-body { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .du-developer-stray { flex: none; display: flex; flex-direction: column; gap: var(--du-space-2); max-height: 50%; padding: var(--du-space-2h) var(--du-space-3); overflow: auto; border-top: 1px solid var(--du-line); background: var(--du-sunken); }
 .du-developer-file[data-sticky] .du-developer-stray { max-height: none; }
 .du-developer-stray > h4 { margin: 0; color: var(--du-subtle); font-size: var(--du-text-xs); font-weight: var(--du-weight-medium); }
 
 @container (max-width: 560px) {
-  .du-developer-file-header .du-developer-stat-bar { display: none; }
+  .du-developer-file-header .du-foundation-changes-bar { display: none; }
   .du-developer-diff-note[data-side] > div { width: auto; margin-inline-start: 0; }
   /* 只剩图标，名字仍留给读屏 */
   .du-developer-hunk-actions .du-foundation-button-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

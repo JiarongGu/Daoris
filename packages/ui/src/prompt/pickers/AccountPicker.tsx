@@ -37,7 +37,7 @@ export function UsageWindows({ windows, now, className, style, ref }: { windows:
   );
 }
 
-export interface AccountListProps extends RootProps {
+export interface AccountOptionsProps extends RootProps {
   accounts: readonly AccountOption[];
   /** null 是自动选择。 */
   value: string | null;
@@ -51,7 +51,7 @@ export interface AccountListProps extends RootProps {
   only?: readonly string[] | undefined;
 }
 
-export function AccountList({ accounts, value, onChange, onSignIn, onRefresh, onManage, maker, only, className, style, ref }: AccountListProps) {
+export function AccountOptions({ accounts, value, onChange, onSignIn, onRefresh, onManage, maker, only, className, style, ref }: AccountOptionsProps) {
   const words = usePromptWords();
   const now = useNow(30_000);
   const roving = useRoving({ selector: "[role=radio]", orientation: "vertical" });
@@ -93,7 +93,7 @@ export function AccountList({ accounts, value, onChange, onSignIn, onRefresh, on
   );
 }
 
-export interface AccountPickerProps extends Omit<AccountListProps, "ref">, RootProps<HTMLButtonElement> { disabled?: boolean; folds?: boolean }
+export interface AccountPickerProps extends Omit<AccountOptionsProps, "ref">, RootProps<HTMLButtonElement> { disabled?: boolean; folds?: boolean }
 
 export function AccountPicker({ disabled, folds, className, style, ref, ...list }: AccountPickerProps) {
   const words = usePromptWords();
@@ -102,7 +102,7 @@ export function AccountPicker({ disabled, folds, className, style, ref, ...list 
   const trouble = account && account.state !== "ready" && account.state !== "unchecked";
   return (
     <PickerChip className={className} style={style} ref={ref} icon="person" folds={folds} title={words.account.title} width={330} disabled={disabled} tone={trouble ? "warning" : "neutral"} hint={words.account.title} aria-label={words.account.current(account ? accountSummary(account, words) : words.account.auto)}
-      panel={close => <div className="du-prompt-panel"><AccountList {...list} onChange={id => { onChange(id); close(); }} /></div>}>
+      panel={close => <div className="du-prompt-panel"><AccountOptions {...list} onChange={id => { onChange(id); close(); }} /></div>}>
       {account ? account.name : words.account.auto}
     </PickerChip>
   );

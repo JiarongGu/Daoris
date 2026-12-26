@@ -1,3 +1,4 @@
+import { useMergedRef } from "../../foundation/hooks.ts";
 import { InlineField, type InlineFieldProps } from "../../forms/inputs/Inline.tsx";
 import {
   useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState,
@@ -13,7 +14,7 @@ import type { Box } from "../core/position";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { Spinner } from "../../foundation/spinner.tsx";
 import { cx, useControlled, useEvent, type Size } from "../core/react";
-import { rowAt, useVirtual } from "../core/virtual";
+import { useVirtualRows } from "../../foundation/virtual.ts";
 import { MenuAt, menuPlace, type MenuEntryList } from "../overlay/Menu";
 import { useRows, type SelectionMode } from "./selection";
 import { canPlace, filterTree, findNode, flatten, isBranch, outermost, pathTo, tick, tickOf, type Lazy, type TreeNode, type TreeRow, type TreeTarget } from "./tree-model";
@@ -97,7 +98,7 @@ export function Tree<T = unknown>({
   nodes, label, open: heldOpen, defaultOpen = [], onOpenChange, selectionMode = "single", selected: heldSelected, defaultSelected = [], onSelectedChange, onOpen, toggleOnPress = true,
   loadChildren, filter = "", onRename, renaming: heldRenaming, onRenamingChange, onRenameCancel, checkName, onMove, canMove, drops, checked, onCheckedChange, menu, actions, guides = true, size, loading, error: problem, onRetry, empty, className, style, ref,
 }: TreeProps<T>) {
-  const labels = useLabels(), own = useSize(size), id = useId(), box = useRef<HTMLDivElement>(null);
+  const labels = useLabels(), own = useSize(size), id = useId(), box = useRef<HTMLDivElement>(null), [scroller, setScroller] = useState<HTMLDivElement | null>(null), rowsRef = useMergedRef(box, setScroller);
   const [open, setOpen] = useControlled<readonly string[]>(heldOpen, defaultOpen, next => onOpenChange?.([...next]));
   const [selected, setSelected] = useControlled<readonly string[]>(heldSelected, defaultSelected, next => onSelectedChange?.([...next]));
   const [lazy, setLazy] = useState<ReadonlyMap<string, Lazy<T>>>(new Map()), asking = useRef(new Map<string, AbortController>());
@@ -115,8 +116,8 @@ export function Tree<T = unknown>({
   const ticks = useMemo(() => checked && new Set(checked), [checked]);
 
   const height = rowHeights[own], estimate = useCallback(() => height, [height]), keyOf = useCallback((index: number) => rows[index]!.id, [rows]);
-  const view = useVirtual({ count: rows.length, estimate, keyOf, scroll: box, all: rows.length <= 60 });
-  const reveal = (key: string) => view.reveal(rows.findIndex(row => row.id === key));
+  const view = useVirtualRows({ count: rows.length, estimate, keyOf, scroller, overscan: 6, all: rows.length <= 60 });
+  const reveal = (key: string) => view.scrollTo(rows.findIndex(row => row.id === key));
   const { active, keyed, setActive, setKeyed, press: move, click, go, anchor } = useRows({
     keys, labelOf: key => rowOf.get(key)?.node.label ?? "", disabled: key => !!rowOf.get(key)?.node.disabled, mode: selectionMode, selected, onSelect: setSelected,
     page: () => Math.floor((box.current?.clientHeight ?? 300) / height), reveal,
@@ -221,16 +222,16 @@ export function Tree<T = unknown>({
   };
 
   const aim = (ids: readonly string[], y: number): Drop | null => {
-    const root = box.current!, inner = y - root.getBoundingClientRect().top + root.scrollTop - 4, index = Math.min(rowAt(view.ends, inner), rows.length - 1), row = rows[index];
+    const root = box.current!, inner = y - root.getBoundingClientRect().top + root.scrollTop - 4, index = view.indexAt(y), row = rows[index];
     if (!row) return null;
     if (row.kind !== "node") { const target = { parent: row.parent, at: 0 }; return may(ids, target) ? { target, line: null, into: row.parent, depth: row.depth } : null; }
-    const top = view.offset(index), tall = view.ends[index]! - top, part = (inner - top) / tall, into = { parent: row.id, at: 0 };
+    const top = view.offsetOf(index), end = view.offsetOf(index + 1), tall = end - top, part = (inner - top) / tall, into = { parent: row.id, at: 0 };
     const last = { parent: row.id, at: (row.node.children?.length ?? 0) };
     if ((!row.branch && !canMove ? false : part > .28 && part < .72) && may(ids, last)) return { target: last, line: null, into: row.id, depth: row.depth };
     const below = part >= .5;
     // Under an open branch the next place down is the first one in it.
     const target = !below ? { parent: row.parent, at: row.at } : row.open && row.node.children?.length ? into : { parent: row.parent, at: row.at + 1 };
-    return may(ids, target) ? { target, line: below ? view.ends[index]! : top, into: null, depth: target.parent === row.id ? row.depth + 1 : row.depth } : null;
+    return may(ids, target) ? { target, line: below ? end : top, into: null, depth: target.parent === row.id ? row.depth + 1 : row.depth } : null;
   };
   const grab = (event: PointerEvent, row: TreeRow<T> & { kind: "node" }) => {
     if (!onMove || found || row.node.fixed || renaming || event.pointerType === "touch") return;
@@ -287,7 +288,7 @@ export function Tree<T = unknown>({
   </div>;
 
   const drop = carried?.drop;
-  return <div ref={box} role="tree" aria-label={label} tabIndex={0} aria-multiselectable={selectionMode === "multiple" || undefined} aria-activedescendant={active !== null ? `${id}-${active}` : undefined}
+  return <div ref={rowsRef} role="tree" aria-label={label} tabIndex={0} aria-multiselectable={selectionMode === "multiple" || undefined} aria-activedescendant={active !== null ? `${id}-${active}` : undefined}
     className={cx("du-navigation-scope du-navigation-rows du-navigation-scroll", className)} style={style} data-size={own} data-kind="tree" data-keyed={keyed ? "" : undefined} data-guides={guides ? "" : undefined}
     onDragOver={drops && hover} onDrop={drops && land} onDragLeave={drops && (event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) calm(); })}
     onKeyDown={press} onFocus={event => {
@@ -296,17 +297,17 @@ export function Tree<T = unknown>({
       if (active === null) setActive(selected.find(key => rowOf.has(key)) ?? keys[0] ?? null);
     }}>
     {!rows.length && <State kind="empty" title={labels.noMatch} />}
-    <div className="du-navigation-rows-all" style={{ height: view.total }} role="presentation">
-      <div className="du-navigation-rows-shown" style={{ transform: `translateY(${view.offset(view.first)}px)` }} role="presentation">
-        {rows.slice(view.first, view.last + 1).map((row, i) => {
-          const index = view.first + i, depth = { "--depth": row.depth } as CSSProperties;
-          if (row.kind !== "node") return <div key={row.id} ref={view.measure} data-index={index} className="du-navigation-row" data-aside={row.kind} style={depth} role="presentation">
+    <div ref={view.listRef} className="du-navigation-rows-all" style={{ height: view.total }} role="presentation">
+      <div className="du-navigation-rows-shown" style={{ transform: `translateY(${view.offset}px)` }} role="presentation">
+        {rows.slice(view.start, view.end).map((row, i) => {
+          const index = view.start + i, depth = { "--depth": row.depth } as CSSProperties;
+          if (row.kind !== "node") return <div key={row.id} ref={view.measure} data-index={index} data-key={row.id} className="du-navigation-row" data-aside={row.kind} style={depth} role="presentation">
             <Guides depth={row.depth} />
             <span className="du-navigation-row-aside" role={row.kind === "failed" ? "alert" : undefined}>{row.kind === "loading" ? <><Spinner size="xs" />{labels.loading}</> : row.kind === "empty" ? labels.emptyBranch : row.error || labels.failed}</span>
             {row.kind === "failed" && <button type="button" className="du-navigation-row-retry" tabIndex={-1} onClick={() => { const above = rowOf.get(row.parent); if (above) load(above.node); }}>{labels.retry}</button>}
           </div>;
           const { node } = row, on = selected.includes(row.id), ranges = found?.found.get(row.id), icon = typeof node.icon === "function" ? node.icon(row.open) : node.icon, mark = ticks && tickOf(node, ticks);
-          return <div key={row.id} ref={view.measure} id={`${id}-${row.id}`} data-row={row.id} data-index={index} role="treeitem" aria-level={row.depth + 1} aria-posinset={row.at + 1} aria-setsize={row.size}
+          return <div key={row.id} ref={view.measure} id={`${id}-${row.id}`} data-row={row.id} data-index={index} data-key={row.id} role="treeitem" aria-level={row.depth + 1} aria-posinset={row.at + 1} aria-setsize={row.size}
             aria-expanded={row.branch ? row.open : undefined} aria-selected={selectionMode === "none" ? undefined : on} aria-checked={mark} aria-disabled={node.disabled || undefined} className="du-navigation-row" style={depth}
             data-active={row.id === active ? "" : undefined} data-on={on ? "" : undefined} data-asked={asked?.node.id === row.id ? "" : undefined} data-into={drop?.into === row.id || over?.id === row.id && !over.refusal ? "" : undefined} data-refused={over?.id === row.id && over.refusal ? "" : undefined}
             draggable={!!drops?.onStart && !node.fixed && renaming !== row.id || undefined} onDragStart={drops?.onStart && (event => drops.onStart!(event, node))} data-carried={carried?.ids.includes(row.id) ? "" : undefined}

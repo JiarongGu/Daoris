@@ -2,7 +2,7 @@ import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import { useMemo, useRef, useState } from "react";
 import { Button } from "../core/foundation.ts";
 import {
-AnnotationLayer, AnnotationList, ArtifactCard, ArtifactStage, ArtifactWorkbench, CompareView, ExportDialog, LeaveDialog, PlainSource, PreviewFrame, RegionPicker, RevisionComposer, RevisionList, RuntimeProblems, SaveAsDialog,
+AnnotationLayer, AnnotationList, ArtifactCard, ArtifactStage, ArtifactWorkbench, CompareView, ExportDialog, LeaveDialog, PlainSource, PreviewFrame, AreaPicker, RevisionComposer, RevisionList, RuntimeProblems, SaveAsDialog,
 SelectionAsk, ShareDialog, SourcePane, TweakPanel, useTextSelection,
 type Area, type ArtifactStatus, type ContentTarget, type ControlValues, type ExportFormat, type ExportJob, type PreviewMessage, type PreviewHandle, type QuickAction, type Rect, type SavePlace, type ShareState,
 type WorkbenchContext, type WorkbenchSide, type WorkbenchView
@@ -114,7 +114,7 @@ export function WorkbenchScene() {
       {paged && (
         <div className="du-artifacts-demo-fill">
           <PreviewFrame ref={frame} html={content.html} title={`${artifact.title}的预览`} reloads={context.reloads} picking={picking && !drawing} marks={marks} vars={tweakVars(tweaks)} onMessage={onPreview} />
-          <RegionPicker active={picking} onCancel={() => setPicking(false)}
+          <AreaPicker active={picking} onCancel={() => setPicking(false)}
             onSelect={(area) => { log("onPick", `${Math.round(area.width * 100)}% × ${Math.round(area.height * 100)}%`); setPicking(false); setChips((old) => [...old, { id: newId("area"), kind: "area", label: `${drawing ? "图上" : "页面"}的一块 ${old.length + 1}`, area }]); }} />
           <AnnotationLayer annotations={host.notes} areas={areas} current={activeNote} onCurrentChange={setActiveNote} draft={draft} draftArea={draft ? areas?.draft : undefined}
             onSubmitDraft={async (target, text) => { await host.annotate(target, text); setDraft(undefined); }} onCancelDraft={() => setDraft(undefined)} {...paint} />

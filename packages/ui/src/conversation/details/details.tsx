@@ -1,4 +1,5 @@
 // What stands beside an open conversation: where the work runs, what it changed and what still goes on behind it. Groups of plain rows on the rail every side column uses, with the minimised panels under them.
+import { ChangeCount } from "../../foundation/changes.tsx";
 import type { RootProps } from "../../foundation/utils.ts";
 import { createContext, use, type ReactNode } from "react";
 import { RailFacts, RailRow, RailRows, RailSection, ContextRail, type RailFolds } from "../../context/rail/rail.tsx";
@@ -107,13 +108,13 @@ export interface ChangesCardProps extends Pick<DetailHandlers, "onOpenChange" | 
 
 export function ChangesCard({ changes: { files, since, checks = [] }, onOpenChange, onReviewChanges, onOpenCheck, most = 5, className, style, ref }: ChangesCardProps) {
   const say = useSay(), sum = total(files);
-  return <RailSection className={className} style={style} ref={ref} id="changes" title={say.changes} hint={since} summary={since} count={files.length > 0 ? sum.added || sum.removed ? <Delta {...sum} /> : say.files(files.length) : undefined}
+  return <RailSection className={className} style={style} ref={ref} id="changes" title={say.changes} hint={since} summary={since} count={files.length > 0 ? sum.added || sum.removed ? <ChangeCount {...sum} /> : say.files(files.length) : undefined}
     actions={files.length > 0 && onReviewChanges && <IconButton size="xs" icon="diff" label={say.allChanges} onClick={onReviewChanges} />}>
     {!files.length ? <Empty layout="line" title={say.noChanges} /> : <RailRows most={most} more={say.moreFiles(files.length - most)}>{files.map(({ path, kind = "edited", added, removed, note }) => {
       // The name is what is looked for; the folder only tells two of the same name apart.
       const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1;
       return <RailRow key={path} icon={marks[kind]} label={path.slice(cut)} detail={path.slice(0, Math.max(cut - 1, 0)) || undefined} hint={`${say.changeKinds[kind]}：${path}`} state={kind}
-        figure={note ?? (added || removed ? <Delta added={added} removed={removed} /> : undefined)} onOpen={onOpenChange && (() => onOpenChange(path))} />;
+        figure={note ?? (added || removed ? <ChangeCount added={added ?? 0} removed={removed ?? 0} /> : undefined)} onOpen={onOpenChange && (() => onOpenChange(path))} />;
     })}</RailRows>}
     {checks.length > 0 && <RailRows>{checks.map(({ id, label, state, description }) => <RailRow key={id} mark={<StateMark state={state} label />} label={label} detail={description} state={state} tone={state === "failed" ? "danger" : "neutral"} onOpen={onOpenCheck && (() => onOpenCheck(id))} />)}</RailRows>}
   </RailSection>;
@@ -189,7 +190,7 @@ export interface ConversationDetailsButtonProps extends Pick<ConversationDetails
 export function ConversationDetailsButton({ environment, changes, work = [], open, onToggle, words, className, style, ref }: ConversationDetailsButtonProps) {
   const own = useListWords(words), broken = work.filter(({ phase }) => phase === "failed").length, live = work.filter(goes).length, sum = total(changes?.files ?? []), lost = environment?.state === "lost";
   const bad = lost ? own.places.lost : broken ? own.brokenWork(broken) : undefined, plain = live ? own.inWork(live) : undefined, label = open ? own.hideDetails : own.showDetails;
-  const glance = open ? undefined : bad ? <span data-tone="danger">{bad}</span> : plain ? <span>{plain}</span> : sum.added || sum.removed ? <Delta {...sum} /> : changes?.files.length ? <span>{own.files(changes.files.length)}</span> : undefined;
+  const glance = open ? undefined : bad ? <span data-tone="danger">{bad}</span> : plain ? <span>{plain}</span> : sum.added || sum.removed ? <ChangeCount {...sum} /> : changes?.files.length ? <span>{own.files(changes.files.length)}</span> : undefined;
   if (!glance) return <IconButton className={className} style={style} ref={ref} size="sm" icon="panelRight" label={label} pressed={open} onClick={onToggle} />;
   return <Button style={style} ref={ref} size="sm" variant="ghost" icon="panelRight" hint={label} aria-pressed={open} aria-label={[label, bad ?? plain].filter(Boolean).join("，")} className={cx("du-conversation-details-button", className)} onClick={onToggle}>{glance}</Button>;
 }

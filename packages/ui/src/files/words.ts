@@ -2,7 +2,8 @@ import { defineWords, useTable } from "../foundation/words.tsx";
 
 const chinese = {
   joined: (items: readonly string[]) => items.join("、"),
-  locale: "zh-Hans-CN", justNow: "刚刚",
+  justNow: "刚刚",
+  locale: "zh-Hans-CN",
   version: {
     all: (n: number) => `全部 ${n} 个版本`, changes: (added: number, removed: number) => `增加 ${added} 行，减少 ${removed} 行`, compareLatest: "和最新的比", comparePrevious: "和上一版比", duplicate: "另存成新的", earlier: "更早的版本",
     latest: "最新", name: "给这一版起名字", next: "后一版", none: "还没有版本", noneText: "每改一次，这里就多一版。", nowOf: (n: number, all: number) => `第 ${n} 版，共 ${all} 版`, number: (n: number) => `版本 ${n}`, previous: "前一版", published: "正在分享",
@@ -35,8 +36,7 @@ const chinese = {
   hiddenKinds: (hidden: number) => `另有 ${hidden} 个别的类型，没有列出来`, saveFormat: "存成什么格式", onlyKind: "只看哪种", enterFolder: "进入文件夹", countOf: (count: number) => ` ${count} 个`, leftWidth: "左侧宽度",
   rightWidth: "右侧宽度", foldSides: "收起两侧", byHand: "手动排列", name: "名称", modifiedAt: "修改时间", createdAt: "创建时间", noGroups: "不分组", groupKind: "按类型", groupModified: "按修改时间", groupOwner: "按谁放的",
   oldFirst: "从旧到新", newFirst: "从新到旧", smallFirst: "从小到大", bigFirst: "从大到小", aToZ: "从 A 到 Z", zToA: "从 Z 到 A", allKinds: "全部类型", viewing: "查看方式", findHere: "在这里找", whichKinds: "只看哪些类型",
-  kindCount: (count: number) => `${count} 种类型`, sortAndGroup: "排序和分组", tileSize: "缩略图大小", small: "小", medium: "中", large: "大", layout: "布局", tiles: "缩略图", list: "清单", withSelection: "对选中的项目",
-  unselect: "取消选择", selectAllOf: (total: number) => `全选 ${total} 项`, moreActions: "更多操作", renameNamed: (name: string) => `给“${name}”改名`, locked: "已锁住", starred: "已收藏",
+  kindCount: (count: number) => `${count} 种类型`, sortAndGroup: "排序和分组", tileSize: "缩略图大小", small: "小", medium: "中", large: "大", layout: "布局", tiles: "缩略图", list: "清单", withSelection: "对选中的项目", selectAllOf: (total: number) => `全选 ${total} 项`, moreActions: "更多操作", renameNamed: (name: string) => `给“${name}”改名`, locked: "已锁住", starred: "已收藏",
   lockedRename: (name: string) => `“${name}”锁住了，不能改名`, actionsOf: (label: string) => `${label}的操作`, actionsNamed: (name: string) => `“${name}”的操作`,
   actionsMany: (count: number) => `${count} 项的操作`, selectedCount: (count: number) => `已选 ${count} 项`, whichColumns: "显示哪些列", lockedDelete: (name: string) => `“${name}”锁住了，不能删除`,
   allSelected: (count: number) => `已选全部 ${count} 项`, lockedAway: (name: string) => `“${name}”锁住了，不能移走`, didMany: (text: string, count: number) => `${text}了 ${count} 项`, copy: "复制", cut: "剪切",
@@ -79,7 +79,8 @@ export type FileWords = typeof chinese;
 
 const english: FileWords = {
   joined: (items) => items.join(", "),
-  locale: "en", justNow: "just now",
+  justNow: "just now",
+  locale: "en",
   version: {
     all: (n) => `All ${n} versions`, changes: (added, removed) => `${added} ${added === 1 ? "line" : "lines"} added, ${removed} removed`, compareLatest: "Compare with latest", comparePrevious: "Compare with previous", duplicate: "Save as a new one", earlier: "Earlier versions",
     latest: "Latest", name: "Name this version", next: "Next version", none: "No versions yet", noneText: "Every change adds one here.", nowOf: (n, all) => `Version ${n} of ${all}`, number: (n) => `Version ${n}`, previous: "Previous version", published: "Shared",
@@ -121,7 +122,7 @@ const english: FileWords = {
   byHand: "By hand", name: "Name", modifiedAt: "Modified", createdAt: "Created", noGroups: "No groups", groupKind: "By kind", groupModified: "By time modified", groupOwner: "By who added it",
   oldFirst: "Oldest first", newFirst: "Newest first", smallFirst: "Smallest first", bigFirst: "Largest first", aToZ: "A to Z", zToA: "Z to A", allKinds: "All kinds", viewing: "View",
   findHere: "Search here", whichKinds: "Kinds to show", kindCount: (count) => `${count} kinds`, sortAndGroup: "Sort and group", tileSize: "Thumbnail size", small: "Small", medium: "Medium",
-  large: "Large", layout: "Layout", tiles: "Thumbnails", list: "List", withSelection: "For the selection", unselect: "Clear selection", selectAllOf: (total) => `Select all ${total}`,
+  large: "Large", layout: "Layout", tiles: "Thumbnails", list: "List", withSelection: "For the selection", selectAllOf: (total) => `Select all ${total}`,
   moreActions: "More actions", renameNamed: (name) => `Rename “${name}”`, locked: "Locked", starred: "Favourite", lockedRename: (name) => `“${name}” is locked and cannot be renamed`,
   actionsOf: (label) => `Actions for ${label}`, actionsNamed: (name) => `Actions for “${name}”`, actionsMany: (count) => `Actions for ${count} items`,
   selectedCount: (count) => `${count} selected`, whichColumns: "Columns to show", lockedDelete: (name) => `“${name}” is locked and cannot be deleted`,

@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from "react";
 import { Button } from "../core/foundation.ts";
-import { AnnotationLayer, RegionPicker, RevisionComposer, SlideDeck, type Annotation, type ContentTarget, type RevisionRequest, type Slide, type SlideRenderContext } from "../index.ts";
+import { AnnotationLayer, AreaPicker, RevisionComposer, SlideDeck, type Annotation, type ContentTarget, type RevisionRequest, type Slide, type SlideRenderContext } from "../index.ts";
 import { me } from "./content.ts";
 import { newId, useLog, wait } from "./shell.tsx";
 
@@ -94,7 +94,7 @@ export function SlidesScene() {
         onRetry={async (slide) => { log("onRetry", slide.title); change(slide.id, { status: "generating" }); await wait(1400); setPages((old) => old.map((item) => { if (item.id !== slide.id) return item; const { error: _, ...rest } = item; return { ...rest, status: "ready" }; })); }}
         overlay={(slide) => (
           <>
-            <RegionPicker active={marking} onCancel={() => setMarking(false)} onSelect={(area) => { log("onPick"); setMarking(false); setDraft({ id: newId("area"), kind: "area", label: `第 ${pages.indexOf(slide as Page) + 1} 页的一块`, area }); }} />
+            <AreaPicker active={marking} onCancel={() => setMarking(false)} onSelect={(area) => { log("onPick"); setMarking(false); setDraft({ id: newId("area"), kind: "area", label: `第 ${pages.indexOf(slide as Page) + 1} 页的一块`, area }); }} />
             <AnnotationLayer annotations={notes.filter((note) => note.slide === slide.id)} current={active} onCurrentChange={setActive} draft={draft} onCancelDraft={() => setDraft(undefined)}
               onSubmitDraft={(where, text) => { log("onSubmitDraft", text); setNotes((old) => [...old, { id: newId("sn"), slide: slide.id, by: me, at: Date.now(), text, target: where }]); setDraft(undefined); }}
               onReply={(note, text) => { log("onReply", text); setNotes((old) => old.map((item) => (item.id === note.id ? { ...item, replies: [...(item.replies ?? []), { id: newId("r"), by: me, at: Date.now(), text }] } : item))); }}

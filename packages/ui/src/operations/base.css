@@ -43,8 +43,6 @@
 /* ---- 时间与人 ---- */
 .du-operations-time { color: inherit; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .du-operations-delta { display: inline-flex; gap: var(--du-space-1h); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.du-operations-delta > ins { color: var(--du-success-ink); }
-.du-operations-delta > del { color: var(--du-danger-ink); }
 
 /* ---- 报错与空白 ---- */
 

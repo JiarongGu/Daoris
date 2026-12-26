@@ -5,7 +5,7 @@ import { useId, useState } from "react";
 import { useWords } from "../settings.tsx";
 import type { FailureData, Handled } from "../types.ts";
 import { useAct } from "../parts/act.ts";
-import { Countdown, Problem, When, Who } from "../parts/bits.tsx";
+import { CountdownText, Problem, When, Who } from "../parts/bits.tsx";
 import { Button, Collapse, CopyButton, cx, Icon, Badge } from "../parts/shared.ts";
 import "../base.css";
 import "./alerts.css";
@@ -42,7 +42,7 @@ export function RecoveryPanel({ failure, onRecover, onRetryNow, onHold, classNam
       )}
       {auto && (
         <div className="du-operations-recovery-auto">
-          <span role="status"><Countdown to={failure.retryAt!} prefix={w.retriesIn} />{failure.retries && <span className="du-operations-quiet"> · {w.tries(failure.retries.done, failure.retries.total)}</span>}</span>
+          <span role="status"><CountdownText to={failure.retryAt!} prefix={w.retriesIn} />{failure.retries && <span className="du-operations-quiet"> · {w.tries(failure.retries.done, failure.retries.total)}</span>}</span>
           <div className="du-operations-acts">
             {onHold && <Button size="sm" variant="ghost" busy={act.busy === "hold"} disabled={act.busy === "now"} onClick={() => act.run("hold", onHold)}>{w.hold}</Button>}
             {onRetryNow && <Button size="sm" icon="refresh" busy={act.busy === "now"} disabled={act.busy === "hold"} onClick={() => act.run("now", onRetryNow)}>{w.now}</Button>}

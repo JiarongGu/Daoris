@@ -1,4 +1,5 @@
 /** 一份文件的变更卡片：页眉、已看过、收起，以及没有可比内容时的各种情形。 */
+import { ChangeCount } from "../../foundation/changes.tsx";
 import { useMemo, type CSSProperties, type ReactNode } from "react";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { useCopy } from "../../foundation/hooks.ts";
@@ -10,7 +11,7 @@ import { useControlled } from "../hooks/basics.ts";
 import { CodeSkeleton } from "../parts/controls.tsx";
 import { Icon } from "../parts/icons.tsx";
 import { useWords } from "../words.ts";
-import { DiffStat, StatusMark } from "./DiffStat.tsx";
+import { StatusMark } from "./StatusMark.tsx";
 import { DiffView, type DiffViewProps } from "./DiffView.tsx";
 import { ThreadCard } from "./Thread.tsx";
 import "../styles/base.css";
@@ -113,7 +114,7 @@ export function DiffFile(props: DiffFileProps) {
             <span>{folder}</span><strong>{name}</strong>
           </span>
         </button>
-        <DiffStat additions={file.additions} deletions={file.deletions} bar />
+        <ChangeCount added={file.additions} removed={file.deletions} bar />
         {comments > 0 && <span className="du-developer-count" title={words.openComments(comments)}><Icon name="chat" size="sm" />{comments}</span>}
         <span className="du-developer-tools">
           {end}

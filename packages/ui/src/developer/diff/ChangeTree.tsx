@@ -1,4 +1,5 @@
 /** 变更文件清单：目录树或平铺，能筛，标出已看过与评论数。 */
+import { ChangeCount } from "../../foundation/changes.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "../../foundation/icon.tsx";
@@ -8,7 +9,7 @@ import type { FileChange } from "../core/diff.ts";
 import { clamp } from "../core/text.ts";
 import { changeTree, type ChangeNode } from "../core/tree.ts";
 import { useWords } from "../words.ts";
-import { DiffStat, StatusMark } from "./DiffStat.tsx";
+import { StatusMark } from "./StatusMark.tsx";
 import "../styles/base.css";
 import { Segments } from "../../foundation/segments.tsx";
 import { Empty } from "../../foundation/empty.tsx";
@@ -132,7 +133,7 @@ export function ChangeTree({
                     <span className="du-developer-change-name">{node.name}{layout === "list" && node.folder && <small>{node.folder}</small>}</span>
                     {count > 0 && <span className="du-developer-count" title={words.openComments(count)}><Icon name="chat" size="xs" />{count}</span>}
                     {done ? <span className="du-developer-change-done" role="img" aria-label={words.viewed}><Icon name="check" size="sm" /></span>
-                      : <DiffStat additions={node.file.additions} deletions={node.file.deletions} />}
+                      : <ChangeCount added={node.file.additions} removed={node.file.deletions} />}
                   </>
                 )}
               </div>

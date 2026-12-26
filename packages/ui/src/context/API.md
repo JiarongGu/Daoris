@@ -179,7 +179,7 @@ const { MemoryLibrary } = Context;
 |`ContinuityBrief`|隔几天回来先看：等你决定的、做完的、变了的|
 |`DecisionLog` `DecisionCard`|定过什么、为什么、当时没选什么；同一 `topic` 的旧决定收在新的下面|
 |`DecisionNotice`|动手之前发现和以前定的不一样|
-|`ConflictResolver`|两种以上说法不一致：选一个、分场合，或者重写|
+|`StatementConflict`|两种以上说法不一致：选一个、分场合，或者重写|
 |`RepeatQuestion`|同一个问题以前答过，照旧答或以后都这么答|
 |`StandingAnswers`|不用再问的事，替人答过几次，随时收回|
 |`RecallSearch`|找以前怎么说的，找到的带进这次对话|
@@ -211,7 +211,7 @@ const sources: Context.ResearchSource[] = [
 
 编号按第一次出现的次序自动生成，正文、来源列表和导出共用一套；同一处引用同一来源的几句原话合成一个编号。`claims` 逐条写明哪些来源支持、哪些反对，没依据的和有分歧的排在前面。`reportMarkdown` 把引用转成脚注。来源找不到时会写明“这个来源不见了”，不会悄悄略过。
 
-`SourceList` `SourceCard` `ClaimList` `Citation` 可以放进自己的版面。
+`ResearchSourceList` `ResearchSourceCard` `ClaimList` `ResearchCitation` 可以放进自己的版面。
 
 ## 历史与来源
 
@@ -262,7 +262,7 @@ Mac 上 Ctrl 都可以换成 ⌘。输入法选词时的回车不会提交。对
 |6 人说得最少|`RepeatQuestion` `StandingAnswers` `GuidanceComposer` `RecallSearch`|
 |9 走偏了能拉回来|`SelfRuleReview` `MemoryImpact` `RevisionHistory` `ProvenanceTrail` 与撤回、恢复|
 |10 适合任何项目|`ProjectLibrary` `RepositoryMap` `InstructionStack` `KnowledgeLibrary`|
-|11 几个月不走散|`DecisionLog` `DecisionNotice` `ConflictResolver` `ContinuityBrief` `ContinuityTimeline`|
+|11 几个月不走散|`DecisionLog` `DecisionNotice` `StatementConflict` `ContinuityBrief` `ContinuityTimeline`|
 
 ## 组件不做的事
 

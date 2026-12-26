@@ -35,7 +35,7 @@ export function SourceMark({ source, size = "xs", className, style, ref }: { sou
   return <Avatar ref={ref} className={className} style={style} decorative shape="square" name={from} hue={source.hue ?? hueOf(from)} size={size} icon={source.kind === "web" || source.kind === "paper" ? undefined : kindIcon[source.kind]} />;
 }
 
-export interface SourceCardProps extends RootProps<HTMLElement> {
+export interface ResearchSourceCardProps extends RootProps<HTMLElement> {
   source: ResearchSource;
   /** 报告里的编号。 */
   number?: number;
@@ -48,7 +48,7 @@ export interface SourceCardProps extends RootProps<HTMLElement> {
 }
 
 /** 一个来源：谁写的、什么时候、可不可靠、引的是哪几句。没采用的说明为什么。 */
-export function SourceCard({ source, number, cited, query, lit, onOpen, onExclude, className, style, ref }: SourceCardProps) {
+export function ResearchSourceCard({ source, number, cited, query, lit, onOpen, onExclude, className, style, ref }: ResearchSourceCardProps) {
   const { sources: w, common } = useContextWords();
   const { locale } = useWords();
   const { copy } = useCopy();
@@ -89,7 +89,7 @@ export function SourceCard({ source, number, cited, query, lit, onOpen, onExclud
   );
 }
 
-export interface SourceListProps extends RootProps {
+export interface ResearchSourceListProps extends RootProps {
   sources: readonly ResearchSource[];
   /** 正文里的编号与引用次数，用 numberSources 算。 */
   numbers?: ReadonlyMap<string, number>;
@@ -101,7 +101,7 @@ export interface SourceListProps extends RootProps {
 }
 
 /** 全部来源。先看引用过的；读过但没采用的也查得到，并写着原因。 */
-export function SourceList({ sources, numbers, counts, litId, onOpen, onExclude, actions, className,  }: SourceListProps) {
+export function ResearchSourceList({ sources, numbers, counts, litId, onOpen, onExclude, actions, className,  }: ResearchSourceListProps) {
   const { sources: w, common } = useContextWords();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"cited" | "all" | "rejected">(numbers?.size ? "cited" : "all");
@@ -118,7 +118,7 @@ export function SourceList({ sources, numbers, counts, litId, onOpen, onExclude,
         {sources.length > 0 && <Segments label={common.filter} value={which} onChange={setFilter} options={(["cited", "all", "rejected"] as const).filter((each) => each !== "cited" || numbers?.size).map((each) => ({ value: each, label: w.filters[each], count: sources.filter((source) => inside(source, each)).length }))} />}
       </div>
       {shown.length === 0 ? <Empty art={<Icon name="globe" size="xl" />} title={sources.length ? common.nothingFound(query) : w.empty} /> : (
-        <ol className="du-context-lines">{shown.map((source) => <li key={source.id} data-source={source.id}><SourceCard source={source} number={numbers?.get(source.id)} cited={counts?.get(source.id)} query={query} lit={source.id === litId} onOpen={onOpen} onExclude={onExclude} /></li>)}</ol>
+        <ol className="du-context-lines">{shown.map((source) => <li key={source.id} data-source={source.id}><ResearchSourceCard source={source} number={numbers?.get(source.id)} cited={counts?.get(source.id)} query={query} lit={source.id === litId} onOpen={onOpen} onExclude={onExclude} /></li>)}</ol>
       )}
     </Section>
   );

@@ -4,9 +4,9 @@
   有得看的几件排在最前，两列，露出自己的开头；旁边开着阅读区时，它们也收成一行。
   不需要 OutputsProvider，也不认识会话。每一行说什么、按下去做什么都由使用者给。
 */
+import { ChangeCount } from "../../foundation/changes.tsx";
 import { useMergedRef } from "../../foundation/hooks.ts";
 import { use, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { DiffStat } from "../../developer/diff/DiffStat.tsx";
 import { SearchField } from "../../forms/index.ts";
 import { Icon } from "../../foundation/icon.tsx";
 import { Skeleton } from "../../foundation/loading.tsx";
@@ -69,7 +69,7 @@ function Group({ group, apart, opens, current, last, open, turn, extent }: {
   return (
     <section className="du-outputs-section" aria-label={title}>
       {title !== undefined && <div className="du-outputs-shelf-head">
-        <Heading title={title} count={families(items).length} open={open} onTurn={turn}>{stat && stat.added + stat.removed > 0 && <DiffStat additions={stat.added} deletions={stat.removed} />}</Heading>
+        <Heading title={title} count={families(items).length} open={open} onTurn={turn}>{stat && stat.added + stat.removed > 0 && <ChangeCount added={stat.added} removed={stat.removed} />}</Heading>
         {actions && <ShelfActs actions={actions} acting={acting} />}
       </div>}
       <ShelfTold acting={acting} />

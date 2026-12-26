@@ -10,7 +10,7 @@ import type { Awaitable } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { Meta } from "../parts/basics.tsx";
 import { Floating } from "../parts/floating.tsx";
-import { ClaimList, SourceList, SourceMark } from "./sources.tsx";
+import { ClaimList, ResearchSourceList, SourceMark } from "./sources.tsx";
 import { numberSources, reportMarkdown, type Report, type ReportBlock, type ReportClaim, type ReportRun, type ResearchSource } from "./types.ts";
 import "../parts/parts.css";
 import "../projects/projects.css";
@@ -20,7 +20,7 @@ import { Callout } from "../../foundation/feedback.tsx";
 import { Timestamp } from "../../foundation/time.tsx";
 import "./research.css";
 
-export interface CitationProps extends RootProps<HTMLSpanElement> {
+export interface ResearchCitationProps extends RootProps<HTMLSpanElement> {
   /** 一处可以有几个来源，number 是正文里的编号。同一个来源的几句原话合在一个编号下。 */
   items: readonly { source?: ResearchSource; number: number; quoteId?: string }[];
   onOpen?: (source: ResearchSource) => void;
@@ -29,7 +29,7 @@ export interface CitationProps extends RootProps<HTMLSpanElement> {
 }
 
 /** 正文里的引用。停一下就看到原文是怎么说的；点开后可以留住，几个来源左右翻。 */
-export function Citation({ items: given, onOpen, onLocate, className, style, ref }: CitationProps) {
+export function ResearchCitation({ items: given, onOpen, onLocate, className, style, ref }: ResearchCitationProps) {
   const { report: w, sources: s } = useContextWords();
   const items = [...new Map(given.map((item) => [item.number, item])).values()].map((item) => {
     const picked = given.filter((each) => each.number === item.number).map((each) => each.quoteId);
@@ -142,7 +142,7 @@ export function ResearchReport({ report, sources, claims, writing, onOpenSource,
   };
   const say = (runs: readonly ReportRun[]) => runs.map((run, at) => typeof run === "string" ? <Fragment key={at}>{run}</Fragment>
     : "strong" in run ? <strong key={at}>{run.strong}</strong> : "em" in run ? <em key={at}>{run.em}</em> : "code" in run ? <code key={at}>{run.code}</code>
-      : <Citation key={at} onOpen={onOpenSource} onLocate={locate} items={run.cite.map((each) => ({ source: known.get(each.source), number: numbers.get(each.source) ?? 0, quoteId: each.quote }))} />);
+      : <ResearchCitation key={at} onOpen={onOpenSource} onLocate={locate} items={run.cite.map((each) => ({ source: known.get(each.source), number: numbers.get(each.source) ?? 0, quoteId: each.quote }))} />);
   const draw = (block: ReportBlock) => {
     const mark = { "data-block": block.id, tabIndex: -1 };
     switch (block.kind) {
@@ -179,7 +179,7 @@ export function ResearchReport({ report, sources, claims, writing, onOpenSource,
         <aside ref={aside}>
           {sides.length > 1 && <Segments label={w.contents} value={shown} onChange={setSide} options={sides} />}
           {shown === "contents" && <nav aria-label={w.contents}><ul>{headings.map((block) => <li key={block.id} data-level={block.level}><button type="button" aria-current={here === block.id ? "location" : undefined} onClick={() => jump(block.id)}>{block.text}</button></li>)}</ul></nav>}
-          {shown === "sources" && <SourceList sources={sources} numbers={numbers} counts={counts} litId={lit} onOpen={onOpenSource} onExclude={onExcludeSource} />}
+          {shown === "sources" && <ResearchSourceList sources={sources} numbers={numbers} counts={counts} litId={lit} onOpen={onOpenSource} onExclude={onExcludeSource} />}
           {shown === "claims" && claims && <ClaimList claims={claims} sources={sources} numbers={numbers} onOpenSource={locate} onShow={(claim) => jump(claim.block!)} onRecheck={onRecheck} />}
         </aside>
       </div>

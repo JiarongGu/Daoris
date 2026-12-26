@@ -5,7 +5,7 @@ import { Sparkline, SpanTimeline, type Span } from "../../data/index.ts";
 import { useToast } from "../../foundation/toast.tsx";
 import {
   AlertBell, AlertCenter, BackgroundList, BackgroundTray, BatonTrack, CheckpointList, countPhases, CrewBoard, GiveBackDialog, groupOf, isLive, LimitBoard, LimitNotice, LinkBanner, LoopNotice, MoveDialog,
-  OperationsCenter, PlacePicker, RecoveryPanel, RemotePanel, RepairRounds, ResourcePanel, ReviewGate, RunCounts, RunHeader, RunList, ScheduleEditor, ScheduleList, SetupProgress, StageTrack, SwitchDialog, TakeoverBar, UpcomingRuns,
+  OperationsCenter, RunPlacePicker, RecoveryPanel, RemotePanel, RepairRounds, ResourcePanel, ReviewGate, RunCounts, RunHeader, RunList, ScheduleEditor, ScheduleList, SetupProgress, StageTrack, SwitchDialog, TakeoverBar, UpcomingRuns,
   type AlertHandlers, type BackgroundHandlers, type CenterSection, type PhaseGroup, type RunData, type RunHandlers, type ScheduleData, type ScheduleDraft,
 } from "../index.ts";
 import { moment } from "../core/time.ts";
@@ -123,7 +123,7 @@ export function LiveCenter({ host }: { host: Host }) {
     ) },
     { id: "remote", label: "地点与遥控", icon: "monitor", content: () => (
       <div className="du-operations-demo-stack">
-        <Block title="新的活在哪里做" note="换到“隔离环境”试试：第一次准备会在半路断开" aside={<PlacePicker places={places} value={world.place} onChange={host.choosePlace} />}>
+        <Block title="新的活在哪里做" note="换到“隔离环境”试试：第一次准备会在半路断开" aside={<RunPlacePicker places={places} value={world.place} onChange={host.choosePlace} />}>
           {world.setup && world.place === "box" ? <SetupProgress steps={world.setup} title="准备隔离环境" onRetry={host.resumeSetup} onSkip={host.skipSetup} onCancel={() => host.choosePlace("copy")} /> : <p className="du-operations-demo-note">现在选的是“{places.find((one) => one.id === world.place)?.name}”，随时可以开始。</p>}
         </Block>
         <RemotePanel on={world.remote} onToggle={host.toggleRemote} devices={world.devices} pairing={world.pairing} onPair={host.pair} onRenew={host.pair} onReach={host.reach} onRemove={host.forget} />

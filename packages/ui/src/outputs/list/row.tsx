@@ -9,7 +9,7 @@ import { useWords as useSharedWords } from "../../foundation/words.tsx";
 import { describe, folderOf, isFileName, useLastLine } from "../core/facts.ts";
 import { bundleKey, isChangeOnly, isDelivery, isLive, isTrouble, whyOutdated, type OutputBundle } from "../core/gather.ts";
 import { ActProblem, OutputActs, useOutputActs } from "../parts/acts.tsx";
-import { ChangeCount } from "../parts/changes.tsx";
+import { ReviewableChanges } from "../parts/changes.tsx";
 import { Line } from "../parts/line.tsx";
 import { iconOf, OutputMark, OutputThumb } from "../parts/mark.tsx";
 import { FileName } from "../parts/name.tsx";
@@ -85,7 +85,7 @@ export function OutputRow({ of, variant = "list", query = "", apart, opens, peek
       apart={apart} told={told} says={says} opens={opens} query={query} below={apart !== undefined || !!from || !!says}
       second={under && <small className="du-outputs-ellipsis" data-trouble={trouble || undefined} data-command={live && last !== undefined && last !== item.now || undefined}>{under}</small>}
       time={time} actions={acts} marks={<>
-        {change && <ChangeCount named={!list} added={change.added} removed={change.removed} path={change.path} onReview={() => open(review!.id, change.path)} />}
+        {change && <ReviewableChanges named={!list} added={change.added} removed={change.removed} path={change.path} onReview={() => open(review!.id, change.path)} />}
         {list && earlier.length > 0 && <TextButton tone="neutral" icon="history" className="du-outputs-earlier" aria-label={words.earlier(earlier.length)} hint={words.earlier(earlier.length)} aria-expanded={wide} onClick={() => setWide(!wide)}>{earlier.length}</TextButton>}
       </>}>
       <ActProblem acting={acting} />

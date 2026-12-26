@@ -1,4 +1,5 @@
 // What is going on: one line above the box, the plan and the steps behind it, and one line when the turn is over.
+import { ChangeCount } from "../foundation/changes.tsx";
 import type { RootProps } from "../foundation/utils.ts";
 import { useId, useState, type ReactNode } from "react";
 import { ProgressRing } from "../foundation/loading.tsx";
@@ -8,7 +9,6 @@ import { Button, IconButton } from "../foundation/button.tsx";
 import { elapsed, duration } from "./core/clock";
 import { cx, useAction, useControlled, useSize } from "./core/hooks";
 import { useFoldable } from "./core/seek";
-import { Delta } from "./code-block";
 import { Problem } from "./parts/bar";
 import { Elapsed } from "./parts/elapsed";
 import { Fold } from "./parts/fold";
@@ -120,13 +120,13 @@ export function TurnSummary({ turn, start, tail, again, onOpenChange, onRetry, d
   // Under an answer that is there to read, that the turn is over needs no words. What it took does, and what it ran on.
   const named = ran && !(again && !wanted && quiet && took !== undefined), bare = took === undefined && !named && !changes.length, title = ran && !named ? words.turn.ranOn(ran) : undefined;
   const line = <>{quiet ? <span className={bare && more ? undefined : "du-foundation-hidden"}>{bare && more ? words.turn.facts : words.turn.done}</span> : <><StateMark state={state} />{words.turn[state]}</>}{took !== undefined && <span className="du-conversation-time">{duration(took, words)}</span>}{named && <span title={words.turn.ran}>{ran}</span>}{named && wanted && <span className="du-conversation-turn-wanted">{words.turn.wanted(wanted)}</span>}
-    {changes.length > 0 && <span className="du-conversation-turn-changed">{changes.length === 1 ? <span className="du-conversation-path" title={changes[0]!.path}>{changes[0]!.path.split(/[\\/]/).at(-1)}</span> : words.turn.changed(changes.length)}<Delta added={added} removed={removed} /></span>}</>;
+    {changes.length > 0 && <span className="du-conversation-turn-changed">{changes.length === 1 ? <span className="du-conversation-path" title={changes[0]!.path}>{changes[0]!.path.split(/[\\/]/).at(-1)}</span> : words.turn.changed(changes.length)}<ChangeCount added={added} removed={removed} /></span>}</>;
   return <div style={style} ref={ref} className={cx("du-conversation du-conversation-turn", className)} data-state={state} data-size={scale}>
     <div className="du-conversation-turn-head">{start}{more ? <button type="button" className="du-conversation-turn-line" title={title} aria-expanded={open} aria-controls={id} onClick={toggle}>{line}<span className="du-conversation-turning"><Icon name="chevronRight" size="sm" /></span></button> : <p className="du-conversation-turn-line" title={title}>{line}</p>}
       {onRetry && state !== "done" && <Button size="xs" variant="ghost" busy={retry.busy} onClick={() => void retry.run()}>{words.retry}</Button>}{tail}</div>
     {error ? <div data-part="problem"><Problem>{error}</Problem></div> : <Problem>{retry.error}</Problem>}
     {more && <Fold open={open} id={id}><div className="du-conversation-turn-detail">
-      {changes.length > 0 && <ul data-part="changes" aria-label={words.turn.changes}>{changes.map(change => { const inner = <><Icon name="fileEdit" size="md" /><span className="du-conversation-path">{change.path}</span><Delta {...change} /></>; return <li key={change.path}>{onOpenChange ? <button type="button" onClick={() => onOpenChange(change.path)}>{inner}</button> : <span>{inner}</span>}</li>; })}</ul>}
+      {changes.length > 0 && <ul data-part="changes" aria-label={words.turn.changes}>{changes.map(change => { const inner = <><Icon name="fileEdit" size="md" /><span className="du-conversation-path">{change.path}</span><ChangeCount {...change} /></>; return <li key={change.path}>{onOpenChange ? <button type="button" onClick={() => onOpenChange(change.path)}>{inner}</button> : <span>{inner}</span>}</li>; })}</ul>}
       {facts.length > 0 && <FactList facts={facts} />}
     </div></Fold>}
   </div>;

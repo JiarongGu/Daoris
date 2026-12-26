@@ -5,7 +5,7 @@ import type { RunState } from "../../conversation/types.ts";
 import { glyphs } from "../../foundation/glyphs.ts";
 import { useWords } from "../settings.tsx";
 import type { Phase, RunData, Tone } from "../types.ts";
-import { Countdown } from "../parts/bits.tsx";
+import { CountdownText } from "../parts/bits.tsx";
 import { cx, Icon, StateMark, type IconName, type IconSize, Badge, GlyphDrawing, type Glyph } from "../parts/shared.ts";
 import "../base.css";
 import "./run.css";
@@ -68,7 +68,7 @@ export function RunNotice({ run, actions, className, style, ref }: RunNoticeProp
   return (
     <div style={style} ref={ref} className={cx("du-operations du-operations-notice", className)} data-tone={error ? "danger" : phaseTone[run.phase]} role={error ? "alert" : "status"}>
       <Icon name={error ? "alert" : holdIcon[hold!.reason]} size="md" />
-      <span>{error ?? hold!.text}{!error && hold!.until !== undefined && <> · <Countdown to={hold!.until} prefix={words.goesOnIn} /></>}</span>
+      <span>{error ?? hold!.text}{!error && hold!.until !== undefined && <> · <CountdownText to={hold!.until} prefix={words.goesOnIn} /></>}</span>
       {actions && <div className="du-operations-acts">{actions}</div>}
     </div>
   );

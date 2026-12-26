@@ -84,7 +84,7 @@ import "@daoris/ui/style.css";
 
 | 组件 | 用处 |
 | --- | --- |
-| `PlaceList` `PlacePicker` | 选在哪里做。`blocked` 写明选不了的原因 |
+| `PlaceList` `RunPlacePicker` | 选在哪里做。`blocked` 写明选不了的原因 |
 | `PlaceChip` | 一个地点的小牌子 |
 | `SetupProgress` | 准备环境的过程，断在哪步就从哪步接着来 |
 | `MoveDialog` | 换个地方接着做。`onPlace` 时宿主开始检查，结果放进 `checks`；有 `stop` 就搬不了，能当场解决的写上 `fix` |

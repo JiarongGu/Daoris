@@ -139,7 +139,7 @@ const signIn: Identity.SignInHandlers = {
 | `ConsentPanel` | 别人来要权限：谁、要什么、用哪个账号、在哪里、多久 |
 | `ScopePicker` `ScopeSummary` | 选权限；一行话的摘要 |
 | `ToolAccess` | 每个工具直接用、先问、不许用。没定的，只看的直接用，会改动的先问 |
-| `ConnectionCheck` `PlacePicker` | 一步步检查；选可用范围 |
+| `ConnectionCheck` `AllowedPlaces` | 一步步检查；选可用范围 |
 
 - 选一项权限会带上它依赖的（`requires`），去掉一项会带走依赖它的。算法在 `settleScopes` `addScopes` `dropScopes` `compareScopes`，宿主也能用。
 - `ConsentPanel` 里权限只能减，不能加。范围和期限默认取第一项，请把最窄的排最前。每次提问换一个 `key`，免得沿用上一次的勾选。

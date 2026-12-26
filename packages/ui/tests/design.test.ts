@@ -55,7 +55,7 @@ test("a layout changes at one of six widths", () => {
 });
 
 test("what a component says stands in its group's table", () => {
-  const tables = /\/(demo|words?|english|common|[\w-]*words|labels)(\/|\.tsx?$)|\.stories\./, data = ["calendar/core/lunar.ts", "calendar/core/moments.ts", "calendar/core/zones.ts", "foundation/search.ts", "developer/diff/DiffStat.tsx"];
+  const tables = /\/(demo|words?|english|common|[\w-]*words|labels)(\/|\.tsx?$)|\.stories\./, data = ["calendar/core/lunar.ts", "calendar/core/moments.ts", "calendar/core/zones.ts", "foundation/search.ts", "developer/diff/StatusMark.tsx"];
   const said = globSync("src/**/*.{ts,tsx}").map(name => name.replaceAll("\\", "/")).filter(name => !tables.test(name) && !data.some(own => name.endsWith(own)))
     .flatMap(file => readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, comment => comment.replace(/[^\n]/g, "")).split("\n").flatMap((line, at) => /["'`>][^"'`]*[\u4e00-\u9fff]/.test(line.replace(/(^|\s)\/\/.*$/, "")) ? [`${file}:${at + 1}`] : []));
   assert.deepEqual(said, []);

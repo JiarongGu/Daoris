@@ -19,7 +19,7 @@ export function describePerson(person: Person, w: WorkspaceWords): string {
     .join("，");
 }
 
-export interface AvatarProps extends RootProps<HTMLSpanElement> {
+export interface PersonAvatarProps extends RootProps<HTMLSpanElement> {
   person: Person;
   size?: "xs" | "sm" | "md" | "lg" | "xl";
   /** 旁边已经写了名字时设为 true，读屏不重复念。 */
@@ -28,7 +28,7 @@ export interface AvatarProps extends RootProps<HTMLSpanElement> {
 }
 
 /** 一位协作者的头像。人是圆的，智能体与小组是方的，形状就分得清。 */
-export function Avatar({ person, size = "md", decorative = false, showPresence = false, className, style, ref }: AvatarProps) {
+export function PersonAvatar({ person, size = "md", decorative = false, showPresence = false, className, style, ref }: PersonAvatarProps) {
   const w = useWorkspaceWords();
   const { kind = "human", name } = person;
   return (
@@ -60,7 +60,7 @@ export interface PersonLineProps extends RootProps<HTMLSpanElement> {
 export function PersonLine({ person, size = "md", tag, description, showPresence = true, className, style, ref }: PersonLineProps) {
   const w = useWorkspaceWords();
   return (
-    <NameLine ref={ref} style={style} className={cx("du-workspace-root du-workspace-person", className)} name={person.name} avatar={<Avatar person={person} size={size} decorative showPresence={showPresence} />}
+    <NameLine ref={ref} style={style} className={cx("du-workspace-root du-workspace-person", className)} name={person.name} avatar={<PersonAvatar person={person} size={size} decorative showPresence={showPresence} />}
       details={[person.kind && person.kind !== "human" && w.kinds[person.kind]]}
       tags={<>
         {tag && <Badge size="sm" tone="accent">{tag}</Badge>}
@@ -79,7 +79,7 @@ export interface PersonChipProps extends RootProps<HTMLSpanElement> {
 export function PersonChip({ person, onRemove, disabled, className, style, ref }: PersonChipProps) {
   const w = useWorkspaceWords();
   return (
-    <Tag ref={ref} className={className} style={style} icon={<Avatar person={person} size="xs" decorative />} onRemove={onRemove} removeLabel={w.removePerson(person.name)} disabled={disabled}>{person.name}</Tag>
+    <Tag ref={ref} className={className} style={style} icon={<PersonAvatar person={person} size="xs" decorative />} onRemove={onRemove} removeLabel={w.removePerson(person.name)} disabled={disabled}>{person.name}</Tag>
   );
 }
 
@@ -87,7 +87,7 @@ export interface AvatarStackProps extends RootProps<HTMLSpanElement> {
   people: readonly Person[];
   /** 最多露出几位，其余收进「+N」，点开看全部。 */
   max?: number;
-  size?: AvatarProps["size"];
+  size?: PersonAvatarProps["size"];
   label?: string;
 }
 
@@ -120,7 +120,7 @@ export function AvatarStack({ people, max = 4, size = "sm", label: ownLabel, cla
           </button>
         )}
       >
-        {people.map((person) => <Avatar key={person.id} person={person} size={size} />)}
+        {people.map((person) => <PersonAvatar key={person.id} person={person} size={size} />)}
       </AvatarGroup>
       <Floating
         open={open}

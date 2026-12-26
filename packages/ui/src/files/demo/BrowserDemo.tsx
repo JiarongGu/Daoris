@@ -4,7 +4,7 @@ import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import { useMemo, useRef, useState } from "react";
 import { IconButton } from "../../foundation/button.tsx";
 import {
-  describeOperation, FileDetails, FileShell, FileToolbar, FileView, FolderTree, kindLabel, kindOf, matchesQuery, OperationHistory, PathBar, SelectionBar, StorageMeter, VersionHistory,
+  describeOperation, FileDetails, FileShell, FileToolbar, FileView, FolderTree, kindLabel, kindOf, matchesQuery, OperationHistory, PathBar, FileSelectionBar, StorageMeter, VersionHistory,
 } from "../index.ts";
 import type { FileColumnId, FileDrag, FileEntry, FileGrouping, FileKind, FileLayout, FileMoveEvent, FileOperation, FileSort, FileTag, FileTileSize, FileViewHandle, FolderNode, OutsideFiles } from "../index.ts";
 import { Icon } from "../icons.tsx";
@@ -250,7 +250,7 @@ export function BrowserDemo({ shelf }: { shelf: Shelf }) {
                 <IconButton icon="panelRight" label={info ? "收起明细" : "展开明细"} pressed={info} onClick={() => setInfo(!info)} />
               </div>
               {chosen.length > 1 ? (
-                <SelectionBar
+                <FileSelectionBar
                   entries={chosen}
                   total={listed.length}
                   onSelectAll={() => view.current?.selectAll()}

@@ -8,7 +8,7 @@ import { useTask } from "../core/hooks.ts";
 import type { Awaitable, Origin, Scope } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Meta, scopeIcon, Section } from "../parts/basics.tsx";
-import { TextDiff } from "../parts/history.tsx";
+import { TextDiff } from "../../documents/review/TextDiff.tsx";
 import { memoryIcon } from "./library.tsx";
 import type { Memory } from "./types.ts";
 import "../parts/parts.css";

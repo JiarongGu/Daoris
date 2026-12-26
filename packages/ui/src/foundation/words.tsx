@@ -40,6 +40,9 @@ export interface Words {
   /** 调整先后的把手。 */
   moveHandle: (name: string) => string;
   movedTo: (name: string, at: number, total: number) => string;
+  /** 读屏念 +12 −3。 */
+  linesChanged: (added: number, removed: number) => string;
+  clearSelection: string;
   states: Record<WorkState, string>;
   /** 读屏念按键用的名字，没写到的键照原样念。 */
   keys: Record<string, string>;
@@ -78,6 +81,8 @@ const chinese: Words = {
   spans: { day: " 天", hour: " 小时", minute: " 分", second: " 秒", millisecond: " 毫秒" },
   moveHandle: (name) => `调整${name && ` ${name} `}的先后，按上下方向键`,
   movedTo: (name, at, total) => `${name} 移到第 ${at} 位，共 ${total} 位`,
+  linesChanged: (added, removed) => `增加 ${added} 行，删去 ${removed} 行`,
+  clearSelection: "取消选择",
   details: "查看详情",
   notices: "通知",
   states: { draft: "草稿", queued: "排队中", running: "进行中", waiting: "等你决定", paused: "已暂停", done: "已完成", failed: "失败", cancelled: "已取消" },
@@ -116,6 +121,8 @@ const english: Words = {
   spans: { day: "d", hour: "h", minute: "m", second: "s", millisecond: "ms" },
   moveHandle: (name) => `Reorder ${name}. Use the up and down arrows`,
   movedTo: (name, at, total) => `${name} moved to ${at} of ${total}`,
+  linesChanged: (added, removed) => `${added} added, ${removed} removed`,
+  clearSelection: "Clear selection",
   details: "Details",
   notices: "Notifications",
   states: { draft: "Draft", queued: "Queued", running: "Running", waiting: "Needs you", paused: "Paused", done: "Done", failed: "Failed", cancelled: "Cancelled" },

@@ -1,8 +1,8 @@
 export type { MenuEntry } from "../navigation/overlay/Menu.tsx";
 export type { Awaitable, Hue, Person, PersonKind, Presence, Size, TimeInput, Tone } from "./types.ts";
 
-export { Avatar, AvatarStack, PersonChip, PersonLine, describePerson } from "./People.tsx";
-export type { AvatarProps, AvatarStackProps, PersonChipProps, PersonLineProps } from "./People.tsx";
+export { PersonAvatar, AvatarStack, PersonChip, PersonLine, describePerson } from "./People.tsx";
+export type { PersonAvatarProps, AvatarStackProps, PersonChipProps, PersonLineProps } from "./People.tsx";
 
 export { AssigneePicker, PeoplePalette } from "./AssigneePicker.tsx";
 export type { AssigneeOption, AssigneePickerProps, PeoplePaletteProps } from "./AssigneePicker.tsx";
@@ -13,7 +13,7 @@ export type { Duty, Participant, ParticipantsProps } from "./Participants.tsx";
 export { Workload } from "./Workload.tsx";
 export type { WorkloadEntry, WorkloadProps } from "./Workload.tsx";
 
-export { PriorityMark, PriorityPicker, StatusDot, StatusPicker } from "./StatusPicker.tsx";
+export { PriorityMark, PriorityPicker, StatusPie, StatusPicker } from "./StatusPicker.tsx";
 export type { Priority, PriorityPickerProps, StatusOption, StatusPickerProps } from "./StatusPicker.tsx";
 
 export { TaskCard } from "./TaskCard.tsx";

@@ -1,6 +1,7 @@
+import { ChangeCount } from "../../foundation/changes.tsx";
 import type { RootProps } from "../../foundation/utils.ts";
 import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { ChangeCount, versionNumber } from "../../files/VersionHistory.tsx";
+import { versionNumber } from "../../files/VersionHistory.tsx";
 import { useFileWords } from "../../files/words.ts";
 import { cx, Icon, IconButton, useControlled } from "../core/foundation.ts";
 import type { ArtifactVersion } from "../types.ts";

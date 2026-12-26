@@ -6,7 +6,7 @@ import type { Handled, Rect, SelectionAction, SourceApp } from "../types.ts";
 import { useCompanionWords } from "../words.tsx";
 import "./selection.css";
 
-export interface SelectionToolbarProps extends RootProps {
+export interface SelectionActionBarProps extends RootProps {
   actions: readonly SelectionAction[];
   onAction: (action: SelectionAction) => Handled;
   /** 直接露出几个，其余收进“更多”。默认 4。 */
@@ -21,7 +21,7 @@ export interface SelectionToolbarProps extends RootProps {
 }
 
 /** 选中文字之后的一小条做法：翻译、改写、解释、问一句。焦点在上面时按数字键直接选。 */
-export function SelectionToolbar({ actions, onAction, limit = 4, onAsk, source, onMute, onDismiss, className, style, ref }: SelectionToolbarProps) {
+export function SelectionActionBar({ actions, onAction, limit = 4, onAsk, source, onMute, onDismiss, className, style, ref }: SelectionActionBarProps) {
   const words = useCompanionWords();
   const acting = useActing(words.failed);
   const [asking, setAsking] = useState(false);
@@ -64,7 +64,7 @@ export function SelectionToolbar({ actions, onAction, limit = 4, onAsk, source, 
   );
 }
 
-export interface SelectionPopupProps extends Omit<SelectionToolbarProps, "onDismiss"> {
+export interface SelectionPopupProps extends Omit<SelectionActionBarProps, "onDismiss"> {
   open: boolean;
   /** 选区现在在哪里，按网页窗口算。每次滚动都会再问，所以给函数。 */
   anchor: () => Element | Rect | null;
@@ -82,7 +82,7 @@ export function SelectionPopup({ open, anchor, from, side = "top", keyed, onDism
   return (
     <Floating open={open} anchor={anchor} from={from} side={side} align="center" gap={8} focus={keyed ? (panel) => firstFocusable(panel) : "none"} role="group" onDismiss={(reason) => onDismiss(reason)} className={cx("du-companion-selection-popup", className)}
       panel={{ "aria-label": words.selection.toolbar, onMouseDown: (event) => { if (!isTyping(event.target)) event.preventDefault(); } }}>
-      <SelectionToolbar {...bar} />
+      <SelectionActionBar {...bar} />
     </Floating>
   );
 }

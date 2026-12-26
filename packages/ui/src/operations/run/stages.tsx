@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useWords } from "../settings.tsx";
 import type { Checkpoint, Handled, RewindScope, Stage } from "../types.ts";
 import { useAct } from "../parts/act.ts";
-import { Card, Delta, Elapsed, Problem, When } from "../parts/bits.tsx";
+import { Card, FileChanges, Elapsed, Problem, When } from "../parts/bits.tsx";
 import { Button, DialogClose, Dialog, Icon, IconButton, ParticipantMark, RadioGroup, Empty } from "../parts/shared.ts";
 import "../base.css";
 import "./run.css";
@@ -71,7 +71,7 @@ export function CheckpointList({ checkpoints, current, onRewind, onCompare, onKe
               <i aria-hidden="true" />
               <div>
                 <span className="du-operations-points-title">{point.title}{point.kept && <Icon name="bookmark" size="sm" label={w.kept} />}</span>
-                <small><When at={point.at} />{point.changes && <Delta {...point.changes} />}{point.locked && <span>{point.locked}</span>}</small>
+                <small><When at={point.at} />{point.changes && <FileChanges {...point.changes} />}{point.locked && <span>{point.locked}</span>}</small>
               </div>
               <div className="du-operations-points-acts">
                 {onKeep && <IconButton size="sm" icon="bookmark" label={point.kept ? w.unkeep : w.keep} pressed={!!point.kept} action={() => onKeep(point.id, !point.kept)} />}
@@ -88,7 +88,7 @@ export function CheckpointList({ checkpoints, current, onRewind, onCompare, onKe
           footer={<><DialogClose><Button disabled={!!act.busy}>{words.cancel}</Button></DialogClose><Button type="submit" variant="solid" busy={!!act.busy} data-du-nav-start="">{w.go}</Button></>}>
           <div className="du-operations du-operations-stack">
             <RadioGroup<RewindScope> aria-label={w.scope} layout="cards" value={scope} onChange={setScope} options={(["both", "files", "talk"] as const).map((value) => ({ value, label: w.scopes[value], description: w.scopeDetails[value] }))} />
-            {asked?.changes && scope !== "talk" && <p className="du-operations-line du-operations-quiet">{w.undoes}<Delta {...asked.changes} /></p>}
+            {asked?.changes && scope !== "talk" && <p className="du-operations-line du-operations-quiet">{w.undoes}<FileChanges {...asked.changes} /></p>}
             <Problem>{act.error}</Problem>
           </div>
         </Dialog>

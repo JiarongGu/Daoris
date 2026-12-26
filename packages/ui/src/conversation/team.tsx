@@ -17,7 +17,7 @@ import { Icon } from "./parts/icon";
 import { StateMark } from "./parts/mark";
 import { WorkLine } from "./tool-card";
 import { ParticipantMark, ParticipantName, ParticipantStack } from "./parts/person";
-import { Prose } from "./prose";
+import { MessageProse } from "./prose";
 import { TimeOf } from "./message";
 import { useWords } from "./provider";
 import type { CompareData, ConversationHandlers, ConversationSize, ExchangeData, Finding, FindingAct, Handled, ReviewData, RunState, TeamMember } from "./types";
@@ -100,7 +100,7 @@ export function ExchangeCard({ exchange: { topic, lines, state, outcome }, onOpe
       <Badge tone={state === "open" ? "accent" : undefined}>{state === "open" ? say.open : say.settled}</Badge><small>{say.lines(lines.length)}</small><span className="du-conversation-turning"><Icon name="chevronRight" size="sm" /></span></button>
     <Fold open={open} id={id}><ol className="du-conversation-exchange-lines">{lines.map((line, n) => <li key={line.id} data-kind={line.kind} data-side={people.findIndex(({ id }) => id === line.from.id) % 2 ? "far" : "near"}>
       {lines[n - 1]?.from.id === line.from.id ? <span style={{ width: 22 }} /> : <ParticipantMark who={line.from} size="sm" />}
-      <div>{lines[n - 1]?.from.id !== line.from.id && <p className="du-conversation-exchange-who"><ParticipantName who={line.from} model={false} onOpen={onOpenParticipant} />{line.to && <small>{say.to(line.to.name)}</small>}{line.kind && <small>{say.kinds[line.kind]}</small>}<TimeOf at={line.at} /></p>}<Prose part={`line/${line.id}`} text={line.text} onOpenLink={onOpenLink} size={scale} /></div></li>)}</ol>
+      <div>{lines[n - 1]?.from.id !== line.from.id && <p className="du-conversation-exchange-who"><ParticipantName who={line.from} model={false} onOpen={onOpenParticipant} />{line.to && <small>{say.to(line.to.name)}</small>}{line.kind && <small>{say.kinds[line.kind]}</small>}<TimeOf at={line.at} /></p>}<MessageProse part={`line/${line.id}`} text={line.text} onOpenLink={onOpenLink} size={scale} /></div></li>)}</ol>
       {outcome && <p className="du-conversation-exchange-outcome" data-part="outcome"><Icon name="check" size="sm" />{outcome}</p>}</Fold>
   </section>;
 }
@@ -126,7 +126,7 @@ function FindingRow({ finding, onFinding, canShow, onOpenLink, size }: { finding
   return <li className="du-conversation-finding" data-state={state} data-weight={weight}>
     {description || reply ? <button type="button" className="du-conversation-finding-line" aria-expanded={open} aria-controls={id} onClick={turn}>{head}<span className="du-conversation-turning"><Icon name="chevronRight" size="sm" /></span></button> : <p className="du-conversation-finding-line">{head}</p>}
     {where && (onFinding && (canShow?.(finding) ?? true) ? <button type="button" data-part={`${own}/where`} className="du-conversation-finding-where du-conversation-path" onClick={() => void press("show")} title={say.acts.show}>{where}</button> : <span data-part={`${own}/where`} className="du-conversation-finding-where du-conversation-path">{where}</span>)}
-    {(description || reply) && <Fold open={open} id={id}>{description && <Prose part={`${own}/detail`} text={description} onOpenLink={onOpenLink} size={size} />}{reply && <blockquote data-part={`${own}/reply`}>{reply}</blockquote>}</Fold>}
+    {(description || reply) && <Fold open={open} id={id}>{description && <MessageProse part={`${own}/detail`} text={description} onOpenLink={onOpenLink} size={size} />}{reply && <blockquote data-part={`${own}/reply`}>{reply}</blockquote>}</Fold>}
     <Problem>{act.error}</Problem>
     {why !== undefined ? <div className="du-conversation-member-say"><Input size="sm" autoFocus value={why} placeholder={say.why} aria-label={say.why} readOnly={act.busy} onChange={setWhy} onKeyDown={event => {
       event.stopPropagation();
@@ -154,7 +154,7 @@ export function ReviewCard({ review: { from, subject, state, summary, findings, 
         <div className="du-conversation-report-body">
           <header><ParticipantName who={from} onOpen={onOpenParticipant} /><TimeOf at={at} /></header>
           <h4 data-part="title">{subject}</h4>
-          <Prose part="summary" text={summary} onOpenLink={onOpenLink} size={scale} />
+          <MessageProse part="summary" text={summary} onOpenLink={onOpenLink} size={scale} />
         </div>
       </Fold>
     </section>;
@@ -162,7 +162,7 @@ export function ReviewCard({ review: { from, subject, state, summary, findings, 
   return <section style={style} ref={ref} className={cx("du-conversation du-conversation-card du-conversation-review", className)} data-state={state} data-size={scale} aria-label={words.list([from.name, subject, say.states[state]])}>
     <header><ParticipantMark who={from} size="sm" /><span><ParticipantName who={from} onOpen={onOpenParticipant} /><h4 data-part="title">{subject}</h4></span>
       <Badge tone={reviewTones[state]} icon={<StateMark state={reviewMarks[state]} size="xs" />}>{say.states[state]}</Badge>{open > 0 && <small>{say.open(open)}</small>}<TimeOf at={at} /></header>
-    {summary && <Prose part="summary" text={summary} onOpenLink={onOpenLink} size={scale} />}
+    {summary && <MessageProse part="summary" text={summary} onOpenLink={onOpenLink} size={scale} />}
     {waiting.length > 0 && rows(waiting)}
     {!findings.length && state === "passed" && !summary && <p className="du-conversation-review-none">{say.none}</p>}
     {settled.length > 0 && <div><button type="button" className="du-conversation-team-fold" aria-expanded={show} aria-controls={`${ids}-s`} onClick={turnShow}><span className="du-conversation-turning"><Icon name="chevronRight" size="sm" /></span>{say.settled(settled.length)}</button><Fold open={show} id={`${ids}-s`}>{rows(settled)}</Fold></div>}
@@ -194,7 +194,7 @@ export function CompareAnswers({ compare: { question, answers, picked }, onSelec
     <div className="du-conversation-compare-room">{answers.map((answer, n) => <article key={answer.id} id={`${ids}-p${n}`} data-shown={n === shown || undefined} data-picked={answer.id === picked || undefined} data-left={picked !== undefined && answer.id !== picked || undefined} aria-label={answer.from.name}>
       <header><ParticipantMark who={answer.from} size="sm" /><ParticipantName who={answer.from} />{answer.duration !== undefined && <span className="du-conversation-time">{duration(answer.duration, words)}</span>}</header>
       {answer.gist && <p className="du-conversation-compare-gist" data-part={`answer/${answer.id}/gist`}>{answer.gist}</p>}
-      <div className="du-conversation-compare-text" tabIndex={0}><Prose part={`answer/${answer.id}`} text={answer.text} live={answer.state === "streaming"} onOpenLink={onOpenLink} size={scale} />{answer.state === "failed" && <Problem>{answer.error ?? words.states.failed}</Problem>}</div>
+      <div className="du-conversation-compare-text" tabIndex={0}><MessageProse part={`answer/${answer.id}`} text={answer.text} live={answer.state === "streaming"} onOpenLink={onOpenLink} size={scale} />{answer.state === "failed" && <Problem>{answer.error ?? words.states.failed}</Problem>}</div>
       <footer>{answer.id === picked ? <Badge tone="success" icon="check">{say.picked}</Badge>
         : onSelect && answer.state !== "failed" && <Button size="sm" variant={picked === undefined ? undefined : "ghost"} disabled={answer.state === "streaming" || pick.busy && pressed !== answer.id} busy={pick.busy && pressed === answer.id} onClick={() => { setPressed(answer.id); void pick.run(answer.id); }}>{say.pick}</Button>}</footer>
     </article>)}</div>

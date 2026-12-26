@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { useClock, useWords } from "../settings.tsx";
 import type { Handled, LinkState, Pairing, RemoteDevice, Tone } from "../types.ts";
 import { useAct } from "../parts/act.ts";
-import { Card, Countdown, Elapsed, Problem, When } from "../parts/bits.tsx";
+import { Card, CountdownText, Elapsed, Problem, When } from "../parts/bits.tsx";
 import { Button, CopyButton, Icon, Menu, Switch, Badge, extendIcons } from "../parts/shared.ts";
 import "../base.css";
 import "./remote.css";
@@ -36,7 +36,7 @@ export function LinkBanner({ link, onRetry, onLocal, className, style, ref }: Li
       <span>
         <strong>{w.links[link.state]}</strong>
         {link.error ? <span>{link.error}</span> : link.attempt ? <span>{w.attempt(link.attempt)}</span> : null}
-        {link.nextAt !== undefined && <span><Countdown to={link.nextAt} prefix={w.again} /></span>}
+        {link.nextAt !== undefined && <span><CountdownText to={link.nextAt} prefix={w.again} /></span>}
         {link.state === "offline" && link.since !== undefined && <span>{w.since} <Elapsed from={link.since} to={now} /></span>}
         {!!link.queued && <span>{w.queued(link.queued)}</span>}
       </span>
@@ -70,7 +70,7 @@ export function PairingCard({ pairing, picture, onRenew, className, style, ref }
         <div className="du-operations-acts">
           {!expired && <CopyButton value={pairing.code} variant="outline">{w.copyCode}</CopyButton>}
           {!expired && pairing.link && <CopyButton value={pairing.link} variant="ghost">{w.copyLink}</CopyButton>}
-          {pairing.expiresAt !== undefined && <span className="du-operations-quiet">{expired ? w.expired : <Countdown key={pairing.code} to={pairing.expiresAt} prefix={w.expires} onDone={() => setOld(pairing.code)} />}</span>}
+          {pairing.expiresAt !== undefined && <span className="du-operations-quiet">{expired ? w.expired : <CountdownText key={pairing.code} to={pairing.expiresAt} prefix={w.expires} onDone={() => setOld(pairing.code)} />}</span>}
           {onRenew && <Button size="sm" variant={expired ? "solid" : "ghost"} icon="refresh" busy={act.busy === "renew"} onClick={() => act.run("renew", onRenew)}>{w.renew}</Button>}
         </div>
         <Problem onClose={act.clear}>{act.error}</Problem>

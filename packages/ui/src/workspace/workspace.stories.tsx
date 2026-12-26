@@ -3,7 +3,7 @@ import type { Meta } from "@storybook/react-vite";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
-  AssigneePicker, Avatar, AvatarStack, Checklist, Handoff, Participants, PersonChip, Poll,
+  AssigneePicker, PersonAvatar, AvatarStack, Checklist, Handoff, Participants, PersonChip, Poll,
   PriorityPicker, StatusPicker, TaskBoard, TaskCard, Workload, applyChecklistChange, moveCard, translateMove,
 } from "./index.ts";
 import type {
@@ -281,7 +281,7 @@ function PeopleDemo() {
           <div className="du-workspace-row"><AssigneePicker options={options} defaultValue={["zhou"]} disabled /></div>
           <div className="du-workspace-row"><AssigneePicker options={options} defaultValue={["ink"]} readOnly /></div>
           <div className="du-workspace-row"><AssigneePicker options={options} invalid placeholder="必须指派一个人" /></div>
-          <div className="du-workspace-row">{(["xs", "sm", "md", "lg", "xl"] as const).map((size, index) => <Avatar key={size} person={everyone[index] ?? lin} size={size} showPresence={index > 1} />)}</div>
+          <div className="du-workspace-row">{(["xs", "sm", "md", "lg", "xl"] as const).map((size, index) => <PersonAvatar key={size} person={everyone[index] ?? lin} size={size} showPresence={index > 1} />)}</div>
           <div className="du-workspace-row"><AvatarStack people={everyone} max={3} /><PersonChip person={abacus} /><PersonChip person={zhou} onRemove={() => undefined} /></div>
         </div>
       </div>
@@ -455,7 +455,7 @@ function HandoffDemo() {
 function TimelineDemo() {
   const [earlier, setEarlier] = useState<"idle" | "loading" | "error" | "done">("idle");
   const fault = useFault();
-  const by = (person: Person) => ({ actor: person.name, icon: <Avatar person={person} size="xs" decorative /> });
+  const by = (person: Person) => ({ actor: person.name, icon: <PersonAvatar person={person} size="xs" decorative /> });
   return (
     <Section title="活动记录" text="一件事从头到尾发生过什么，改动写成「原来 → 现在」。" switches={<Switch on={fault.armed} onClick={fault.toggle}>下次载入失败</Switch>}>
       <div className="du-workspace-demo-grid" data-wide="">

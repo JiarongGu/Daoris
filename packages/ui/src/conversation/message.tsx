@@ -17,7 +17,7 @@ import { Problem, Toolbar } from "./parts/bar";
 import { FileRows, inFile, usePreview, weightOf } from "./parts/files";
 import { Fold, FoldEnd } from "./parts/fold";
 import { ParticipantMark, ParticipantName } from "./parts/person";
-import { Prose } from "./prose";
+import { MessageProse } from "./prose";
 import { useReadingWords } from "./reading-words";
 import { WorkLine } from "./tool-card";
 import { useConversationSettings, useWords } from "./provider";
@@ -177,7 +177,7 @@ function CameBack({ message, menu, content, onQuote, onOpenLink, onToOrigin, siz
     <WorkLine said={said} open={open} controls={id} onTurn={turn}><span className="du-conversation-tool-icon"><Icon name="reply" size="sm" /></span>
       <span className="du-conversation-tool-words"><span>{said}</span>{!open && begins && <span>{begins}</span>}</span></WorkLine>
     <Fold open={open} id={id}><div className="du-conversation-came">
-      {children}<Part id="text" className="du-conversation-given-text" data-quotable={message.id}>{content?.(message) ?? <Prose text={text} onOpenLink={onOpenLink} size={size} />}</Part>
+      {children}<Part id="text" className="du-conversation-given-text" data-quotable={message.id}>{content?.(message) ?? <MessageProse text={text} onOpenLink={onOpenLink} size={size} />}</Part>
       <div className="du-conversation-message-foot"><MessageActs {...{ message, menu, onQuote }} /><TimeOf at={at} />{onToOrigin && <button type="button" className="du-conversation-goto" onClick={onToOrigin}><Icon name="arrowUp" size="sm" />{reading.toOrigin}</button>}{rowsOf(text) > longFold && <FoldEnd id={id} onTurn={turn} />}</div>
     </div></Fold>
   </section>;
@@ -190,7 +190,7 @@ export function Message({ message, head = true, latest, foot = true, joined, siz
   // The press that opened the editor is gone while it is open, so the focus is given back once it is drawn again.
   useEffect(() => { if (!editing && back.current) { back.current = false; press.current?.focus(); } }, [editing]);
 
-  if (from.kind === "system") return <div style={style} ref={ref} className={cx("du-conversation du-conversation-message", className)} data-kind="system" data-size={scale}><Prose part="text" text={text} onOpenLink={onOpenLink} size={scale} /></div>;
+  if (from.kind === "system") return <div style={style} ref={ref} className={cx("du-conversation du-conversation-message", className)} data-kind="system" data-size={scale}><MessageProse part="text" text={text} onOpenLink={onOpenLink} size={scale} /></div>;
 
   const files = attachments.length > 0 && <MessageFiles files={attachments} onOpen={onOpenAttachment && (file => onOpenAttachment(file, id))} />;
   const more = taller && <button type="button" className="du-conversation-bubble-more" aria-expanded={open} data-tail onClick={turn}>
@@ -213,7 +213,7 @@ export function Message({ message, head = true, latest, foot = true, joined, siz
         <header>{named ? <><ParticipantMark who={from} size="xs" /><ParticipantName who={from} model={false} onOpen={onOpenParticipant} /><span>{given.as}</span></> : <><Icon name="clipboard" size="md" /><b>{given.as}</b></>}
           {settled && <MessageActs {...{ message, menu, onQuote }} />}<TimeOf at={message.at} /></header>
         {files}
-        <Part id="text" ref={body as Ref<HTMLElement | null>} className="du-conversation-given-text" data-quotable={id} data-cut={taller && !open || undefined}>{content?.(message) ?? <Prose text={text} onOpenLink={onOpenLink} size={scale} />}</Part>
+        <Part id="text" ref={body as Ref<HTMLElement | null>} className="du-conversation-given-text" data-quotable={id} data-cut={taller && !open || undefined}>{content?.(message) ?? <MessageProse text={text} onOpenLink={onOpenLink} size={scale} />}</Part>
         {more}
       </section>
       {became}
@@ -236,7 +236,7 @@ export function Message({ message, head = true, latest, foot = true, joined, siz
         </div>}
         {settled && <div className="du-conversation-message-side"><TimeOf at={message.at} /><MessageActs {...{ message, menu, onQuote, onBranch }} edit={press} onEdit={onEdit && (() => setEditing(true))} /></div>}
       </div>
-      : <Part id="text" className="du-conversation-message-body" data-quotable={id}>{content?.(message) ?? <Prose text={text} live={state === "streaming"} onOpenLink={onOpenLink} size={scale} />}</Part>}
+      : <Part id="text" className="du-conversation-message-body" data-quotable={id}>{content?.(message) ?? <MessageProse text={text} live={state === "streaming"} onOpenLink={onOpenLink} size={scale} />}</Part>}
     {became}
     {settled && !editing && (person ? (message.edited || version && version.count > 1 && onVersion) && <div className="du-conversation-message-foot">{message.edited && <small>{words.message.edited}</small>}<Versions message={message} onVersion={onVersion} /></div>
       : foot && <div className="du-conversation-message-foot"><AnswerFoot {...{ message, menu, onQuote, onRetry, onBranch, onVersion, onToStart }} /></div>)}

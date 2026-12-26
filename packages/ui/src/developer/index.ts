@@ -10,16 +10,16 @@ export { StackTrace, type StackTraceProps } from "./code/StackTrace.tsx";
 // 看变更
 export { DiffView, type Decisions, type DiffFound, type DiffViewHandle, type DiffViewProps } from "./diff/DiffView.tsx";
 export { DiffFile, splitChange, type DiffFileProps } from "./diff/DiffFile.tsx";
-export { DiffStat, StatusMark } from "./diff/DiffStat.tsx";
+export { StatusMark } from "./diff/StatusMark.tsx";
 export { InlineDiff } from "./diff/InlineDiff.tsx";
 export { ChangeTree, type ChangeTreeProps } from "./diff/ChangeTree.tsx";
-export { ConflictView, type ConflictChoices, type ConflictViewProps } from "./diff/ConflictView.tsx";
+export { MergeConflict, type ConflictChoices, type MergeConflictProps } from "./diff/ConflictView.tsx";
 
 // 审阅与评论
 export { ChangeReview, type ChangeReviewProps } from "./diff/ChangeReview.tsx";
 export { ReviewSubmit, type ReviewSubmission, type ReviewSubmitProps } from "./diff/ReviewSubmit.tsx";
 export { ThreadCard, type ThreadCardProps } from "./diff/Thread.tsx";
-export { Composer as CommentComposer, type ComposerProps as CommentComposerProps } from "./diff/Composer.tsx";
+export { CodeCommentComposer, type CodeCommentComposerProps } from "./diff/Composer.tsx";
 export { CommentBody, type CommentBodyProps } from "./diff/CommentBody.tsx";
 export { DraftContext, useDraftStore, type DraftStore } from "./hooks/drafts.ts";
 
@@ -36,7 +36,7 @@ export { FileLink, placeText, type OpenFile } from "./parts/links.tsx";
 export { LineText, type Mark } from "./parts/line.tsx";
 export type { LineAction } from "./parts/picked.tsx";
 export { formatRanges, type LineRange } from "./core/ranges.ts";
-export type { ScrollAlign } from "./hooks/virtual.ts";
+export type { ScrollAlign } from "../foundation/virtual.ts";
 
 // 文字
 export { developerWords, type DeveloperWords } from "./words.ts";

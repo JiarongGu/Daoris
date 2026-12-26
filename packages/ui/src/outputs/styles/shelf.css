@@ -9,7 +9,7 @@
 .du-outputs-shelf-note { margin: 0; padding: var(--du-space-1) var(--du-space-2); color: var(--du-subtle); font-size: var(--du-text-xs); overflow-wrap: anywhere; }
 .du-outputs-shelf-find { padding: 0 0 var(--du-space-2); }
 .du-outputs-shelf-rest { margin-top: var(--du-space-1); }
-.du-outputs-heading > .du-developer-stat { font-size: var(--du-text-2xs); font-weight: var(--du-weight-normal); }
+.du-outputs-heading > .du-foundation-changes { font-size: var(--du-text-2xs); font-weight: var(--du-weight-normal); }
 
 /* 跟着上一件来的文件，图标落在上一行名字的起点下面。 */
 :is(.du-outputs-shelf, .du-outputs-rows) li[data-under] { margin-inline-start: calc(var(--_icon, var(--du-space-4)) + var(--du-space-2)); }
@@ -27,7 +27,7 @@
 /* 改动的入口要认得出能按，又不抢名字。 */
 button.du-outputs-shelf-mark { height: 20px; padding: 0 var(--du-space-2); border-radius: var(--du-radius-full); background: var(--du-muted); }
 /* 写着行数的不用底色，数字靠右对齐，一眼能上下比。 */
-.du-outputs-shelf-mark:has(> .du-developer-stat) { justify-content: end; padding-inline: var(--du-space-1); background: none; font-variant-numeric: tabular-nums; }
+.du-outputs-shelf-mark:has(> .du-foundation-changes) { justify-content: end; padding-inline: var(--du-space-1); background: none; font-variant-numeric: tabular-nums; }
 span.du-outputs-shelf-mark { padding-inline: var(--du-space-1); }
 button.du-outputs-shelf-mark:hover { background: var(--du-active); }
 

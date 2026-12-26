@@ -50,7 +50,7 @@ export interface ConflictDecision {
 
 export type ConflictDecisions = Readonly<Record<string, ConflictDecision>>;
 
-export interface ConflictResolverProps extends RootProps<HTMLElement> {
+export interface NameConflictsProps extends RootProps<HTMLElement> {
   conflicts: readonly FileConflict[];
   /** 目标位置的名字。 */
   destination: string;
@@ -77,7 +77,7 @@ const actionsFor = (conflict: FileConflict): readonly ConflictAction[] => confli
 const newer = (a: ConflictSide, b: ConflictSide) => (toDate(a.modifiedAt)?.getTime() ?? 0) > (toDate(b.modifiedAt)?.getTime() ?? 0);
 
 /** 同名冲突：左边逐个过，右边把两份摆在一起比。全部定下来才能继续，不会替人默认选。 */
-export function ConflictResolver(props: ConflictResolverProps) {
+export function NameConflicts(props: NameConflictsProps) {
   const w = useFileWords();
   const { conflicts, destination, taken = [], onConfirm, onCancel, busy, className } = props;
   const [decisions, setDecisions] = useControlled<ConflictDecisions>(props.decisions, props.defaultDecisions ?? {}, props.onDecisionsChange);

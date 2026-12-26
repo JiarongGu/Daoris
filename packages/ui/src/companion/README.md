@@ -18,7 +18,7 @@ import { Companion } from "@daoris/ui";
 | 取材 | `GatherBar` `MaterialList` `MaterialCard` | `materialAttachment` `sourceName` |
 | 截屏与窗口 | `RegionPicker` `WindowPicker` | |
 | 拖入与连着的应用 | `DropIntake` `AppShelf` `AppLinks` `SharingBar` | `glanceDrop` `readDrop` `beginAppDrag` |
-| 选中文字 | `SelectionPopup` `SelectionToolbar` `RewritePanel` `VersionCompare` | `revisionParts` `hunksOf` `mergeRevision` |
+| 选中文字 | `SelectionPopup` `SelectionActionBar` `RewritePanel` `VersionCompare` | `revisionParts` `hunksOf` `mergeRevision` |
 | 放回来源 | `ReturnBar` `DeliveryMark` | |
 | 回到会话 | `SessionReturn` `LinkGate` | |
 | 通知 | `NoticeStack` `NoticeCard` `QuickReply` | `pileNotices` |

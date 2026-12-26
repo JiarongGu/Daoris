@@ -16,7 +16,7 @@ import { useReading } from "../core/content.ts";
 import { describe, folderOf, isCut, isFileName, useExtent } from "../core/facts.ts";
 import { isChangeOnly, isDelivery, isLive, isTrouble, outputsOf, seriesOf, whyOutdated } from "../core/gather.ts";
 import { ActProblem, OutputActs, useOutputActs } from "../parts/acts.tsx";
-import { ChangeCount } from "../parts/changes.tsx";
+import { ReviewableChanges } from "../parts/changes.tsx";
 import { ExtentNote } from "../parts/extent.tsx";
 import { iconOf, OutputMark } from "../parts/mark.tsx";
 import { useOutputParts, useOutputs } from "../provider.tsx";
@@ -104,7 +104,7 @@ export function OutputReader({ item, active = true, onBack, steps, tight, more =
             {(item.state !== "done" || told) && <span className="du-outputs-nowrap">{item.state !== "done" && <b data-trouble={isTrouble(item) || undefined}>{words.states[item.state]}</b>}{told}</span>}
             {item.startedAt !== undefined && (live || item.endedAt !== undefined) && <Duration since={item.startedAt} until={live ? undefined : item.endedAt} />}
             {!live && item.endedAt !== undefined && !tight && <Timestamp at={item.endedAt} />}
-            {own?.change && <ChangeCount named added={own.change.added} removed={own.change.removed} path={own.change.path} onReview={() => open(own.review!.id, own.change!.path)} />}
+            {own?.change && <ReviewableChanges named added={own.change.added} removed={own.change.removed} path={own.change.path} onReview={() => open(own.review!.id, own.change!.path)} />}
             {ask && !tight && (can.reveal ? <TextButton tone="neutral" icon="reply" busy={act.busy === "reveal"} hint={words.reveal} aria-label={words.revealed(ask)} onClick={() => void run.reveal()}><span className="du-outputs-ellipsis">{ask}</span></TextButton>
               : <span className="du-outputs-ellipsis">{words.revealed(ask)}</span>)}
           </p>

@@ -7,7 +7,7 @@ import { useTask } from "../core/hooks.ts";
 import type { Actor, Awaitable, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Meta } from "../parts/basics.tsx";
-import { TextDiff } from "../parts/history.tsx";
+import { TextDiff } from "../../documents/review/TextDiff.tsx";
 import "../parts/parts.css";
 import "./instructions.css";
 import { RadioGroup } from "../../forms/choice/Choice.tsx";

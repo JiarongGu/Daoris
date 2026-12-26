@@ -28,7 +28,7 @@ const { FileView } = Files;
 |---|---|
 |显示一个文件夹|`FileView`，`layout` 是 `grid`、`list` 或 `details`|
 |筛选、排序、分组、换布局|`FileToolbar`|
-|对选中的几项做事|`SelectionBar`|
+|对选中的几项做事|`FileSelectionBar`|
 |看在哪、去别处|`PathBar`、`FolderTree`|
 |看一项或几项的信息，改标签和备注|`FileDetails`|
 |空间用在哪|`StorageMeter`|
@@ -36,7 +36,7 @@ const { FileView } = Files;
 |收外面来的文件|`DropZone`；只要检查规则时用 `sortIntake`|
 |打开、多选、选文件夹、另存|`FilePicker`|
 |传输进度|`TransferQueue`；标题栏里用 `TransferSummary`|
-|处理同名|`ConflictResolver`|
+|处理同名|`NameConflicts`|
 |一个文件的旧版本|`VersionHistory`|
 |文件夹里发生过的事|`OperationHistory`；刚做完时用 `UndoNotice`|
 |把以上拼成一页|`FileShell`|

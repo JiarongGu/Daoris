@@ -3,9 +3,6 @@
 .du-conversation-details > header { display: flex; align-items: center; justify-content: space-between; gap: var(--du-space-2); min-height: var(--du-control-lg); padding: var(--du-space-1) var(--du-space-2) var(--du-space-1) var(--du-space-4); }
 .du-conversation-details > header > h3 { font-size: var(--du-conversation-text); font-weight: var(--du-weight-strong); }
 .du-conversation-details-room { flex: 1; min-height: 0; overflow: hidden auto; padding: 0 var(--du-space-2) var(--du-space-2h); overscroll-behavior: contain; scrollbar-width: thin; }
-.du-conversation-delta { flex: none; display: inline-flex; gap: var(--du-space-1h); font-variant-numeric: tabular-nums; }
-.du-conversation-delta > ins { color: var(--du-success-ink); text-decoration: none; }
-.du-conversation-delta > del { color: var(--du-danger-ink); text-decoration: none; }
 .du-conversation-details-button { font-weight: var(--du-weight-normal); font-variant-numeric: tabular-nums; }
 .du-conversation-details-button [data-tone="danger"] { color: var(--du-danger-ink); }
 @container du-conversation-header (max-width: 340px) { .du-conversation-details-button .du-foundation-button-label { display: none; } }

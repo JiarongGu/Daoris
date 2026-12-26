@@ -4,7 +4,7 @@ import { spoken } from "@daoris/documents";
 import { Markdown } from "../documents/article/article.tsx";
 import type { ArticleParts } from "../documents/article/context.ts";
 import { Icon } from "../foundation/icon.tsx";
-import { CodeBlock } from "./code-block";
+import { MessageCode } from "./code-block";
 import { cx, useLatest, useSize } from "./core/hooks";
 import { PartContext } from "./core/seek";
 import { useWords } from "./provider";
@@ -32,7 +32,7 @@ function link(href: string, children: ReactNode, follow?: () => void): ReactNode
   return follow ? <button type="button" className="du-conversation-prose-file" title={href} onClick={follow}>{children}</button> : <span title={href}>{children}</span>;
 }
 
-export interface ProseProps {
+export interface MessageProseProps {
   /** Markdown 文字。里面的 HTML 原样显示，不会执行。 */
   text: string;
   /** 还在写，末尾显示光标。 */
@@ -44,14 +44,14 @@ export interface ProseProps {
   className?: string;
 }
 
-export function Prose({ text, live, onOpenLink, size, part, className }: ProseProps) {
+export function MessageProse({ text, live, onOpenLink, size, part, className }: MessageProseProps) {
   const scale = useSize(size), around = use(PartContext), latest = useLatest(onOpenLink), given = !!onOpenLink;
   const files = use(InlineFilesContext);
   const parts = useMemo<ArticleParts>(() => {
     const draw = (href: string, children: ReactNode) => link(href, children, given ? () => latest.current?.(href) : undefined);
     const picture = (src: string, alt: string, linked = false) => linked ? alt || src : /^https?:/i.test(src) ? <Picture key={src} src={src} alt={alt} /> : draw(src, alt || src);
     return {
-      code: block => <CodeBlock code={block.text} language={block.language} title={block.title} live={block.unfinished} size={scale} />,
+      code: block => <MessageCode code={block.text} language={block.language} title={block.title} live={block.unfinished} size={scale} />,
       inlineCode: (text, children) => {
         const file = files?.(text);
         return file && <button type="button" className="du-conversation-prose-file" title={file.path} onClick={file.open}>{children}</button>;

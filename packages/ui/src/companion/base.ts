@@ -41,4 +41,4 @@ export { Picture } from "../media/Picture.tsx";
 export { clamp, largestCrop, moveCrop, neighbour, resizeCrop, type CropHandle } from "../media/core/geometry.ts";
 export { useDrag, useSize } from "../media/core/hooks.ts";
 
-export { diffText } from "../context/core/diff.ts";
+export { compareText } from "../documents/core/revise.ts";

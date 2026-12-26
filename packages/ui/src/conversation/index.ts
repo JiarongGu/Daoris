@@ -12,8 +12,8 @@ export * from "./conversation-list";
 
 export { AttachmentChip, Message, MessageEditor, QuotedPassage, SpeakerHead, VersionSwitcher, type AttachmentChipProps, type MessageEditorProps, type MessageProps } from "./message";
 export { Reasoning, type ReasoningProps } from "./reasoning";
-export { Prose, type ProseProps } from "./prose";
-export { CodeBlock, DiffView, TerminalView, type CodeBlockProps, type TerminalViewProps } from "./code-block";
+export { MessageProse, type MessageProseProps } from "./prose";
+export { MessageCode, MessageDiff, MessageTerminal, type MessageCodeProps, type MessageTerminalProps } from "./code-block";
 
 export { ToolCard, ToolGroup, ToolInput, ToolOutputView, workSummary, type ToolCardProps, type ToolGroupProps } from "./tool-card";
 export { PermissionCard, type PermissionCardProps } from "./permission";

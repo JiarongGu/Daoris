@@ -6,7 +6,7 @@ import { MeterTrack } from "../../foundation/meter.tsx";
 import { isLive } from "../core/lifecycle.ts";
 import { useWords } from "../settings.tsx";
 import type { Handled, RunData, RunHandlers } from "../types.ts";
-import { Delta, Elapsed, When, Who } from "../parts/bits.tsx";
+import { FileChanges, Elapsed, When, Who } from "../parts/bits.tsx";
 import { Icon, InlineEdit } from "../parts/shared.ts";
 import { placeIcon } from "../environment/place.tsx";
 import { RunControls } from "./controls.tsx";
@@ -42,7 +42,7 @@ export function RunHeader({ run, onRename, onOpenPlace, onOpenChanges, noticeAct
             <Who who={run.who} maker />
             {where && (onOpenPlace ? <button type="button" onClick={() => onOpenPlace(place.id)}>{where}</button> : <span>{where}</span>)}
             <span><Icon name="clock" size="sm" />{live ? <Elapsed from={run.startedAt} live /> : <><When at={run.endedAt ?? run.startedAt} />{run.endedAt !== undefined && <> · {words.took} <Elapsed from={run.startedAt} to={run.endedAt} /></>}</>}</span>
-            {changes && (onOpenChanges ? <button type="button" onClick={() => onOpenChanges(run.id)}><Delta {...changes} /></button> : <Delta {...changes} />)}
+            {changes && (onOpenChanges ? <button type="button" onClick={() => onOpenChanges(run.id)}><FileChanges {...changes} /></button> : <FileChanges {...changes} />)}
             {run.spent && <span>{run.spent}</span>}
           </div>
         </div>

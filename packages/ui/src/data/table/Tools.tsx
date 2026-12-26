@@ -1,3 +1,4 @@
+import { PickedBar } from "../../foundation/picked.tsx";
 import { NativeSelect } from "../../foundation/input.tsx";
 import { useState, type ReactNode } from "react";
 import { Button, IconButton } from "../../foundation/button.tsx";
@@ -94,9 +95,7 @@ export interface BulkBarProps extends RootProps { count: number; onClear: () => 
 export function BulkBar({ count, onClear, children, className, style, ref }: BulkBarProps) {
   const w = useDataWords();
   if (!count) return null;
-  return <div style={style} ref={ref} className={cx("du-data-bulk", className)} role="toolbar" aria-label={w.selected(count)}>
-    <strong aria-live="polite">{w.selected(count)}</strong><span className="du-data-bulk-acts">{children}</span><IconButton size="sm" icon="close" label={w.clearSelection} shortcut="Esc" onClick={onClear} />
-  </div>;
+  return <PickedBar floating text={w.selected(count)} shortcut="Esc" onClear={onClear} className={cx("du-data-bulk", className)} style={style} ref={ref}>{children}</PickedBar>;
 }
 
 export interface DataPagerProps extends RootProps<HTMLElement> {

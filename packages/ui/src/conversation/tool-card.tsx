@@ -1,4 +1,5 @@
 // What an agent did. One act is one line that opens to what went in and what came out; a stretch of them is one line that counts them.
+import { ChangeCount } from "../foundation/changes.tsx";
 import { memo, useEffect, useId, useState, type ReactNode } from "react";
 import { type IconName, Icon } from "../foundation/icon.tsx";
 import { IconButton, CopyButton } from "../foundation/button.tsx";
@@ -6,7 +7,7 @@ import { useAction, useSize } from "./core/hooks";
 import { Part, useFoldable, useLeft } from "./core/seek";
 import { listOf, valuesOf } from "./core/text";
 import { useRoving } from "../foundation/hooks.ts";
-import { CodeBlock, Delta, DiffView, TerminalView } from "./code-block";
+import { MessageCode, MessageDiff, MessageTerminal } from "./code-block";
 import { Problem } from "./parts/bar";
 import { Elapsed } from "./parts/elapsed";
 import { Fold } from "./parts/fold";
@@ -37,7 +38,7 @@ export const actWords = (call: Pick<ToolCallData, "kind" | "name" | "state">, wo
 
 /** 工具收到的内容。成组的值按名字列出，其余原样显示。 */
 export function ToolInput({ input, size }: { input: string | Record<string, unknown>; size?: ConversationSize }) {
-  if (typeof input === "string") return <CodeBlock code={input} most={14} size={size} />;
+  if (typeof input === "string") return <MessageCode code={input} most={14} size={size} />;
   return <dl className="du-conversation-tool-values">{valuesOf(input).map(([name, text]) => <div key={name}><dt>{name}</dt><dd data-long={text.includes("\n") || text.length > 160 || undefined}>{text}</dd></div>)}</dl>;
 }
 
@@ -46,10 +47,10 @@ type OnTarget = (target: string) => void;
 export function ToolOutputView({ output, live, command, commandPart, size, onOpenTarget, onOpenLink }: { output: ToolOutput; live?: boolean; command?: string; /** 命令那一行是哪一部分，查找靠它找过来。 */ commandPart?: string; size?: ConversationSize; onOpenTarget?: OnTarget; onOpenLink?: ConversationHandlers["onOpenLink"] }): ReactNode {
   const words = useWords();
   switch (output.type) {
-    case "text": return output.text ? <>{(output.omitted ?? 0) > 0 && <p className="du-conversation-tool-note">{words.omitted(output.omitted!)}</p>}<CodeBlock code={output.text} language={output.language} path={output.path} most={18} live={live} size={size} /></>
+    case "text": return output.text ? <>{(output.omitted ?? 0) > 0 && <p className="du-conversation-tool-note">{words.omitted(output.omitted!)}</p>}<MessageCode code={output.text} language={output.language} path={output.path} most={18} live={live} size={size} /></>
       : <p className="du-conversation-tool-note">{words.tools.noOutput}</p>;
-    case "terminal": return <TerminalView text={output.text} command={command} commandPart={commandPart} live={live} omitted={output.omitted} size={size} onOpenLink={onOpenLink} />;
-    case "diff": return <DiffView diff={output} size={size} onOpen={onOpenTarget} />;
+    case "terminal": return <MessageTerminal text={output.text} command={command} commandPart={commandPart} live={live} omitted={output.omitted} size={size} onOpenLink={onOpenLink} />;
+    case "diff": return <MessageDiff diff={output} size={size} onOpen={onOpenTarget} />;
     case "image": return <img className="du-conversation-tool-picture" src={output.src} alt={output.alt} loading="lazy" />;
     case "custom": return output.render();
     case "links": return <ul className="du-conversation-tool-links">{output.links.map((link, n) => /^https?:/i.test(link.url) && <li key={n}>
@@ -107,7 +108,7 @@ export const ToolCard = memo(function ToolCard({ call, variant = "card", counted
   const line = <>
     {(variant !== "brief" || state !== "done" && state !== "queued" && !live) && <span className="du-conversation-tool-icon">{variant === "card" || state === "done" || state === "queued" ? <Icon name={icons[kind]} /> : <StateMark state={state} size="md" />}</span>}
     <span className="du-conversation-tool-words" data-part={own}><span className={live ? "du-conversation-shimmer" : undefined}>{actWords(call, words)}</span><Target call={call} /></span>
-    {got && <span className="du-conversation-tool-got">{got}</span>}{delta && (variant !== "brief" || counted) && <Delta {...delta} />}{(variant !== "brief" || live) && <Elapsed from={startedAt} to={endedAt} live={live} />}
+    {got && <span className="du-conversation-tool-got">{got}</span>}{delta && (variant !== "brief" || counted) && <ChangeCount {...delta} />}{(variant !== "brief" || live) && <Elapsed from={startedAt} to={endedAt} live={live} />}
     {variant === "card" && state !== "done" && <StateMark state={state} />}
   </>;
   const brief = variant === "brief" || undefined;
@@ -226,7 +227,7 @@ function FileLine({ file: { path, calls, added, removed }, size, onOpenTarget, o
   const words = useWords(), reading = useReadingWords(), id = useId(), [open, turn] = useFoldable(nameOfFile(path), never), last = calls.at(-1)!, name = shortName(path), folder = path.slice(0, path.length - name.length).replace(/[\\/]$/, "");
   const shown = calls.flatMap(call => outputs(call).map((output, n) => ({ key: `${call.id}/${n}`, call, output }))), more = shown.length > 0, review = onOpenChange && (() => onOpenChange(path, last.id)), several = Math.max(...calls.map(({ files = 1 }) => files));
   const line = <><span className="du-conversation-tool-icon"><Icon name={icons[last.kind === "delete" ? "delete" : calls[0]!.kind]} /></span>
-    <span className="du-conversation-tool-words" title={path}><span>{name}</span>{folder && <span>{folder}</span>}</span>{several > 1 && <span className="du-conversation-tool-got">{reading.among(several)}</span>}<Delta added={added} removed={removed} /></>;
+    <span className="du-conversation-tool-words" title={path}><span>{name}</span>{folder && <span>{folder}</span>}</span>{several > 1 && <span className="du-conversation-tool-got">{reading.among(several)}</span>}<ChangeCount added={added} removed={removed} /></>;
   return <li className="du-conversation-tool" data-variant="line" data-file data-open={open && more || undefined}>
     <div className="du-conversation-tool-head">{more ? <button type="button" className="du-conversation-tool-line" aria-expanded={open} aria-controls={id} onClick={turn}>{line}<span className="du-conversation-turning"><Icon name="chevronRight" size="sm" /></span></button>
       : review ? <button type="button" className="du-conversation-tool-line" onClick={review}>{line}</button> : <div className="du-conversation-tool-line">{line}</div>}

@@ -8,7 +8,6 @@ export interface DocumentWords {
   /* 正文 */
   callout: Record<CalloutTone, string>;
   code: string;
-  codeLines: (count: number) => string;
   showAllLines: (count: number) => string;
   showLess: string;
   wrapLines: string;
@@ -198,7 +197,6 @@ export interface DocumentWords {
 const documentChinese: DocumentWords = {
   callout: { note: "说明", tip: "提示", important: "重要", warning: "注意", caution: "当心" },
   code: "代码",
-  codeLines: (count) => `${count} 行`,
   showAllLines: (count) => `展开全部 ${count} 行`,
   showLess: "收起",
   wrapLines: "自动换行",
@@ -380,7 +378,6 @@ const several = (count: number, one: string, many = one + "s"): string => `${cou
 const documentEnglish: DocumentWords = {
   callout: { note: "Note", tip: "Tip", important: "Important", warning: "Warning", caution: "Caution" },
   code: "Code",
-  codeLines: (count) => several(count, "line"),
   showAllLines: (count) => `Show all ${count} lines`,
   showLess: "Show less",
   wrapLines: "Wrap lines",

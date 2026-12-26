@@ -26,7 +26,7 @@ const developerChinese = {
   selectedLines: (start: number, end: number) => start === end ? `已选第 ${start} 行` : `已选第 ${start}–${end} 行，共 ${number(end - start + 1)} 行`,
   partial: (shown: number, total?: number) => total === undefined ? `已载入前 ${number(shown)} 行，后面还有` : `已载入前 ${number(shown)} 行，共 ${number(total)} 行`,
   moreCharacters: (count: number) => `还有 ${number(count)} 个字符`,
-  pickedActions: "所选的行", pickedCount: (count: number) => `已选 ${number(count)} 行`, clearPicked: "取消选择",
+  pickedActions: "所选的行", pickedCount: (count: number) => `已选 ${number(count)} 行`,
   pickedMissed: (count?: number) => count === undefined ? "中间没显示的行没有带上" : `中间 ${number(count)} 行没有载入，没有带上`,
   lineActions: "这一行的操作", actionsOfLine: (line: number) => `第 ${line} 行的操作`, copyLine: "复制这一行", copyLines: (count: number) => `复制这 ${number(count)} 行`, copyPlace: "复制位置",
   fold: "折叠", unfold: "展开", foldAll: "全部折叠", unfoldAll: "全部展开", foldLine: (line: number) => `折叠第 ${line} 行起的一段`, unfoldLine: (line: number) => `展开第 ${line} 行起的一段`,
@@ -40,7 +40,6 @@ const developerChinese = {
 
   /* 变更 */
   changesOf: (path: string) => `${path} 的变更`, changedFiles: "变更的文件", noChanges: "没有变更", diffFailed: "这份变更没能载入", diffMode: "对比方式", unified: "合在一起", split: "左右对照",
-  stat: (added: number, deleted: number) => `新增 ${number(added)} 行，删除 ${number(deleted)} 行`,
   changeStatus: { added: "新增", deleted: "删除", modified: "修改", renamed: "改名", copied: "复制", mode: "权限变更" } as Record<ChangeStatus, string>, latinMarks: false,
   addedLine: "新增：", deletedLine: "删除：", noNewline: "文件末尾没有换行",
   showNext: (count: number) => `往下展开 ${count} 行`, showPrevious: (count: number) => `往上展开 ${count} 行`, showAllHidden: (count: number) => `展开这 ${number(count)} 行`, loadContext: (count: number) => `载入这 ${number(count)} 行`,
@@ -98,7 +97,7 @@ const developerEnglish: DeveloperWords = {
   lineCount: (count, more) => more ? `${number(count)}+ lines` : some(count, "line"), lineRange: (start, end) => start === end ? `Line ${start}` : `Lines ${start}–${end}`,
   selectedLines: (start, end) => start === end ? `Line ${start} selected` : `Lines ${start}–${end} selected, ${number(end - start + 1)} in all`,
   partial: (shown, total) => total === undefined ? `First ${some(shown, "line")} loaded, with more to come` : `First ${number(shown)} of ${number(total)} lines loaded`,
-  pickedActions: "Selected lines", pickedCount: (count) => `${some(count, "line")} selected`, clearPicked: "Clear selection",
+  pickedActions: "Selected lines", pickedCount: (count) => `${some(count, "line")} selected`,
   pickedMissed: (count) => count === undefined ? "Lines not shown between are not included" : `${some(count, "line")} between ${count === 1 ? "is" : "are"} not loaded and not included`,
   moreCharacters: (count) => `${number(count)} more characters`,
   lineActions: "Line actions", actionsOfLine: (line) => `Actions for line ${line}`, copyLine: "Copy line", copyLines: (count) => `Copy ${number(count)} lines`, copyPlace: "Copy location",
@@ -111,7 +110,6 @@ const developerEnglish: DeveloperWords = {
   stack: "Stack trace", rawText: "Show as text", outsideFrames: (count) => `${some(count, "frame")} in dependencies and runtime`,
 
   changesOf: (path) => `Changes in ${path}`, changedFiles: "Changed files", noChanges: "No changes", diffFailed: "These changes did not load", diffMode: "Comparison", unified: "Unified", split: "Side by side",
-  stat: (added, deleted) => `${some(added, "line")} added, ${number(deleted)} deleted`,
   changeStatus: { added: "Added", deleted: "Deleted", modified: "Modified", renamed: "Renamed", copied: "Copied", mode: "Mode changed" }, latinMarks: true,
   addedLine: "Added: ", deletedLine: "Deleted: ", noNewline: "No newline at end of file",
   showNext: (count) => `Show ${count} lines below`, showPrevious: (count) => `Show ${count} lines above`, showAllHidden: (count) => `Show ${some(count, "hidden line")}`, loadContext: (count) => `Load ${some(count, "line")}`,

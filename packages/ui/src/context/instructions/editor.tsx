@@ -8,7 +8,7 @@ import { compactNumber } from "../core/text.ts";
 import type { Actor, Awaitable, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Fold, Load, Meta } from "../parts/basics.tsx";
-import { TextDiff } from "../parts/history.tsx";
+import { TextDiff } from "../../documents/review/TextDiff.tsx";
 import "../parts/parts.css";
 import "./instructions.css";
 import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";

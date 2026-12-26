@@ -1,7 +1,7 @@
 // 每个组件单独的样子，和它们在各种状态下的样子。
 import { useState, type ReactNode } from "react";
 import { Button } from "../../foundation/button.tsx";
-import { ActivityBar, ActivityTimeline, AttachmentChip, CompareAnswers, ConversationFlow, ConversationList, ConversationSkeleton, ConversationStateMark, ExchangeCard, HandoffCard, HandoffTrail, Message, ParticipantMark, ParticipantStack, PermissionCard, PlanList, Prose, QuestionCard, Reasoning, ReviewCard, TeamPanel, ToolCard, ToolGroup, TurnSummary,
+import { ActivityBar, ActivityTimeline, AttachmentChip, CompareAnswers, ConversationFlow, ConversationList, ConversationSkeleton, ConversationStateMark, ExchangeCard, HandoffCard, HandoffTrail, Message, ParticipantMark, ParticipantStack, PermissionCard, PlanList, MessageProse, QuestionCard, Reasoning, ReviewCard, TeamPanel, ToolCard, ToolGroup, TurnSummary,
   type ActivityData, type CompareData, type ConversationEntry, type HandoffData, type PermissionData, type QuestionData, type RunState } from "../index";
 import { SwitchForm } from "../../operations/index.ts";
 import { ago, calls, carry, conversations, critic, failedCall, handoff, lead, me, money, opened, permission, question, review, risky, site, targets, team, writer } from "./data";
@@ -140,7 +140,7 @@ export function EdgesPage({ onSay }: { onSay: Say }) {
     <Piece title="600 条消息" note="离开底部后出现回到最新的按钮，看不见的部分不排版。">{frame(<ConversationFlow entries={hundreds} />)}</Piece>
     <Piece title="列表：载入、失败、空" wide><div className="du-conversation-demo-three">{frame(<ConversationList items={[]} loading onOpen={() => {}} />)}{frame(<ConversationList items={[]} error="读不到保存的位置。" onRetry={() => onSay("重新载入")} onOpen={() => {}} />)}{frame(<ConversationList items={[]} onOpen={() => {}} onCreate={() => onSay("新对话")} />)}</div></Piece>
     <Piece title="列表：两行、按项目、没找到" wide><div className="du-conversation-demo-three">{frame(<ConversationList items={conversations} preview onOpen={() => {}} current="lease" />)}{frame(<ConversationList items={conversations} groupBy="project" size="sm" onOpen={() => {}} most={2} />)}{frame(<ConversationList items={conversations} query="不存在的词" onQueryChange={() => onSay("由外面决定搜什么")} onOpen={() => {}} />)}</div></Piece>
-    <Piece title="难缠的内容" note="长地址、长标识、不停顿的句子、像代码的 HTML。" wide><Prose text={awkward} onOpenLink={href => onSay(`链接指向 ${href.slice(0, 40)}`)} /></Piece>
+    <Piece title="难缠的内容" note="长地址、长标识、不停顿的句子、像代码的 HTML。" wide><MessageProse text={awkward} onOpenLink={href => onSay(`链接指向 ${href.slice(0, 40)}`)} /></Piece>
     <Piece title="很长的一句话"><Message message={{ id: "long", from: me, at: ago(1), text: Array.from({ length: 34 }, (_, n) => `${n + 1}. 摊位要往里收一点，桌布垂到地面。`).join("\n") }} /></Piece>
     <Piece title="很窄的地方"><div className="du-conversation-demo-narrow"><PermissionCard permission={{ ...permission, id: "n" }} onAnswer={() => pause(400)} size="sm" /><HandoffCard handoff={handoff} size="sm" onAction={() => pause(400)} /><ToolCard call={calls[5]!} size="sm" /></div></Piece>
   </Board>;

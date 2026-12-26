@@ -1,4 +1,4 @@
-import { useId, type ComponentPropsWithRef, type MouseEvent, type ReactNode } from "react";
+import { useId, type ComponentPropsWithRef, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { CopyButton } from "./button.tsx";
 import { Icon, renderIcon, type IconSource } from "./icon.tsx";
 import { Truncate } from "./text.tsx";
@@ -61,24 +61,31 @@ export interface Fact {
   /** 给了就在值后面放复制按钮，true 表示复制 value 本身。 */
   copy?: string | true;
   key?: string;
+  /** 路径、编号这类用等宽字。 */
+  mono?: boolean;
+  /** 分几列时占满整行。 */
+  wide?: boolean;
 }
 
 export interface FactsProps extends Omit<ComponentPropsWithRef<"dl">, "children"> {
   items: readonly Fact[];
-  /** 名字一栏的宽度；stacked 时名字在上、值在下。 */
+  /** 名字一栏的宽度。 */
   termWidth?: number;
-  stacked?: boolean;
+  /** 名字在旁边，还是在值的上面。 */
+  layout?: "side" | "stack";
+  /** 一行放几对，窄了自动变少。 */
+  columns?: 1 | 2 | 3;
 }
 
 /** 名字和值，一行一条。没有值的写“—”，不留空白。 */
-export function Facts({ items, termWidth = 112, stacked, className, style, ...rest }: FactsProps) {
+export function Facts({ items, termWidth = 112, layout = "side", columns = 1, className, style, ...rest }: FactsProps) {
   return (
-    <dl {...rest} className={cx("du-foundation-facts", stacked && "du-foundation-facts-stacked", className)} style={{ ...(stacked ? {} : { gridTemplateColumns: `minmax(0, ${termWidth}px) minmax(0, 1fr)` }), ...style }}>
-      {items.map(({ term, value, copy, key }, at) => {
+    <dl {...rest} data-layout={layout} data-columns={columns > 1 ? columns : undefined} className={cx("du-foundation-facts", className)} style={{ "--_term": `${termWidth}px`, ...style } as CSSProperties}>
+      {items.map(({ term, value, copy, key, mono, wide }, at) => {
         const missing = value === undefined || value === null || value === "";
         const text = copy === true ? (typeof value === "string" || typeof value === "number" ? String(value) : undefined) : copy;
         return (
-          <div key={key ?? (typeof term === "string" ? term : at)} className="du-foundation-fact">
+          <div key={key ?? (typeof term === "string" ? term : at)} className="du-foundation-fact" data-mono={mono || undefined} data-wide={wide || undefined}>
             <dt>{term}</dt>
             <dd>
               {missing ? <span className="du-foundation-fact-none">—</span> : typeof value === "string" && text ? <Truncate at="middle">{value}</Truncate> : <span className="du-foundation-fact-value">{value}</span>}

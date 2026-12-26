@@ -23,7 +23,7 @@ import { Timestamp } from "../../foundation/time.tsx";
 import { Highlight } from "../../foundation/text.tsx";
 import "../projects/projects.css";
 
-export interface ConflictResolverProps extends RootProps {
+export interface StatementConflictProps extends RootProps {
   /** 两种或更多说法。 */
   claims: readonly Claim[];
   /** 建议以哪个为准，以及理由。建议不会自动选上。 */
@@ -38,7 +38,7 @@ export interface ConflictResolverProps extends RootProps {
 const letter = (at: number) => String.fromCharCode(65 + at);
 
 /** 几种说法不一致时请人定一个。可以选一个、写清各自的场合，或者重新写；数字键直接选。 */
-export function ConflictResolver({ claims, suggestion, affected, onSettle, onLater, onOpenOrigin, className,  }: ConflictResolverProps) {
+export function StatementConflict({ claims, suggestion, affected, onSettle, onLater, onOpenOrigin, className,  }: StatementConflictProps) {
   const { conflicts: w } = useContextWords();
   const [choice, setChoice] = useState<string>();
   const [when, setWhen] = useState<Record<string, string>>({});

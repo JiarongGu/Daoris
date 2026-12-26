@@ -11,7 +11,7 @@ import { Icon } from "../../foundation/icon.tsx";
 import { bundleKey, groupOf, isChangeOnly, isLive, isTrouble } from "../core/gather.ts";
 import { useLeads } from "../list/list.tsx";
 import { OutputRow, useApart } from "../list/row.tsx";
-import { ChangeCount } from "../parts/changes.tsx";
+import { ReviewableChanges } from "../parts/changes.tsx";
 import { Few } from "../parts/few.tsx";
 import { useOutputs } from "../provider.tsx";
 import { useWords } from "../words.ts";
@@ -44,7 +44,7 @@ export function ReplyOutputs({ turn, most = 4, className, style, ref }: ReplyOut
       <div className="du-outputs-made">
         {changed.length > 1 && review && (
           <header><Icon name="diff" size="md" /><span className="du-outputs-ellipsis">{review.title}</span>
-            <ChangeCount named added={changed.reduce((sum, { added }) => sum + added, 0)} removed={changed.reduce((sum, { removed }) => sum + removed, 0)} onReview={() => open(review.id)} /></header>
+            <ReviewableChanges named added={changed.reduce((sum, { added }) => sum + added, 0)} removed={changed.reduce((sum, { removed }) => sum + removed, 0)} onReview={() => open(review.id)} /></header>
         )}
         <ul><Few all={lines} most={most} keep={({ item }) => isLive(item) || isTrouble(item)} beside={<TextButton tone="neutral" icon="panelRight" onClick={() => list({ turn, section: "delivery" })}>{words.allBeside(lines.length)}</TextButton>}>
           {(one) => <OutputRow key={bundleKey(one)} of={one} variant="reply" apart={apart.get(bundleKey(one))} onSteps={steps ? () => list({ turn, section: "process" }) : undefined} />}

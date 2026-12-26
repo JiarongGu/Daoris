@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import {
-  Citation, CodeBlock, CommentComposer, CommentThread, defaultReading, HighlightSwatches, Markdown, Outline, outlineOf, PageJump, Prose, ReadingSettings, SourceList, ZoomControl,
+  Citation, DocumentCode, CommentComposer, CommentThread, defaultReading, HighlightSwatches, Markdown, DocumentOutline, outlineOf, PageJump, Prose, ReadingSettings, SourceList, ZoomControl,
   FindBar, useFind, type HighlightTone, type ReadingPreferences, type ZoomLevel,
 } from "../index.ts";
 import { ago, article, me, people, sources } from "./data.ts";
@@ -47,7 +47,7 @@ export function Pieces() {
         </Prose>
       </Piece>
       <Piece title="目录" text="上下键走动，左右键收起展开，回车跳过去。标题多时可以筛选。">
-        <Outline items={outline} current={section} filterable onSelect={(id) => { setSection(id); report(`跳到 #${id}`); }} note={(id) => (id === "place" ? 2 : undefined)} />
+        <DocumentOutline items={outline} current={section} filterable onSelect={(id) => { setSection(id); report(`跳到 #${id}`); }} note={(id) => (id === "place" ? 2 : undefined)} />
       </Piece>
       <Piece title="文字的细节"><Markdown measure="full" text={types} /></Piece>
       <Piece title="查找" text="默认不分大小写与全角半角。"><Finder /></Piece>
@@ -65,7 +65,7 @@ export function Pieces() {
         </div>
       </Piece>
       <Piece title="代码块" text="长代码先收起，行号不会被复制走。" wide>
-        <CodeBlock title="shelves.ts" language="ts" lineNumbers maxLines={8} text={Array.from({ length: 22 }, (_, at) => `shelf(${at + 1}, { row: "${"ABCD"[at % 4]}", books: ${180 + ((at * 37) % 90)} });`).join("\n")} />
+        <DocumentCode title="shelves.ts" language="ts" lineNumbers maxLines={8} text={Array.from({ length: 22 }, (_, at) => `shelf(${at + 1}, { row: "${"ABCD"[at % 4]}", books: ${180 + ((at * 37) % 90)} });`).join("\n")} />
       </Piece>
       <Piece title="资料条" text="放在一段回答的末尾，横着排成一行。" wide><SourceList sources={sources} layout="strip" onOpen={(source) => report(`打开资料：${source.title}`)} /></Piece>
     </div>

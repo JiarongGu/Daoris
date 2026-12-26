@@ -18,7 +18,7 @@ export interface DataWords {
   sortAsc: string; sortDesc: string; sortClear: string; sortedAsc: string; sortedDesc: string; pinLeft: string; pinRight: string; unpin: string; hideColumn: string; fitColumn: string;
   groupBy: string; groupByThis: string; ungroup: string; noGroup: string; columns: string; density: string; densities: Record<"sm" | "md" | "lg", string>;
   sort: string; exportCsv: string; resetView: string; moveUp: string; moveDown: string; loadMore: string; loadingMore: string; loadFailed: string; atEnd: string;
-  edit: string; saving: string; invalid: string; summary: string; clearSelection: string; moved: (name: string, position: number) => string; copiedCells: string;
+  edit: string; saving: string; invalid: string; summary: string;moved: (name: string, position: number) => string; copiedCells: string;
   page: (page: number, pages: number) => string; previousPage: string; nextPage: string; perPage: string;
   // 筛选
   addFilter: string; filters: string; filterBy: string; removeFilter: (name: string) => string; editFilter: (text: string) => string; values: string; minimum: string; maximum: string; from: string; to: string;
@@ -52,7 +52,7 @@ const dataChinese: DataWords = {
   sortAsc: "升序排列", sortDesc: "降序排列", sortClear: "取消排序", sortedAsc: "升序", sortedDesc: "降序", pinLeft: "固定在左侧", pinRight: "固定在右侧", unpin: "取消固定", hideColumn: "隐藏此列", fitColumn: "按内容调整列宽",
   groupBy: "分组", groupByThis: "按此列分组", ungroup: "取消分组", noGroup: "不分组", columns: "列", density: "行高", densities: { sm: "紧凑", md: "适中", lg: "宽松" },
   sort: "排序", exportCsv: "导出 CSV", resetView: "恢复默认视图", moveUp: "上移", moveDown: "下移", loadMore: "加载更多", loadingMore: "正在加载更多", loadFailed: "后面的没有加载出来", atEnd: "已经到底了",
-  edit: "编辑", saving: "正在保存", invalid: "这个值不能用", summary: "合计", clearSelection: "取消选择", moved: (name, position) => `${name}移到第 ${position} 列`, copiedCells: "已复制到剪贴板",
+  edit: "编辑", saving: "正在保存", invalid: "这个值不能用", summary: "合计", moved: (name, position) => `${name}移到第 ${position} 列`, copiedCells: "已复制到剪贴板",
   page: (page, pages) => `第 ${grouped(page)} 页，共 ${grouped(pages)} 页`, previousPage: "上一页", nextPage: "下一页", perPage: "每页",
   addFilter: "添加筛选", filters: "筛选条件", filterBy: "按什么筛选", removeFilter: (name) => `移除“${name}”条件`, editFilter: (text) => `修改条件：${text}`, values: "取值", minimum: "最小", maximum: "最大", from: "从", to: "到",
   ops: { contains: "包含", lacks: "不包含", is: "等于", starts: "开头是", min: "不小于", max: "不大于", between: "介于", any: "是其中之一", not: "不是", within: "最近", since: "不早于", until: "不晚于", empty: "为空", filled: "不为空" },
@@ -83,7 +83,7 @@ const dataEnglish: DataWords = {
   sortAsc: "Sort ascending", sortDesc: "Sort descending", sortClear: "Clear sort", sortedAsc: "ascending", sortedDesc: "descending", pinLeft: "Pin left", pinRight: "Pin right", unpin: "Unpin", hideColumn: "Hide column", fitColumn: "Fit to content",
   groupBy: "Group", groupByThis: "Group by this", ungroup: "Ungroup", noGroup: "No grouping", columns: "Columns", density: "Row height", densities: { sm: "Compact", md: "Cozy", lg: "Roomy" },
   sort: "Sort", exportCsv: "Export CSV", resetView: "Reset view", moveUp: "Move up", moveDown: "Move down", loadMore: "Load more", loadingMore: "Loading more", loadFailed: "The rest did not load", atEnd: "That is everything",
-  edit: "Edit", saving: "Saving", invalid: "That value cannot be used", summary: "Total", clearSelection: "Clear selection", moved: (name, position) => `${name} moved to column ${position}`, copiedCells: "Copied to the clipboard",
+  edit: "Edit", saving: "Saving", invalid: "That value cannot be used", summary: "Total", moved: (name, position) => `${name} moved to column ${position}`, copiedCells: "Copied to the clipboard",
   page: (page, pages) => `Page ${page} of ${pages}`, previousPage: "Previous page", nextPage: "Next page", perPage: "Per page",
   addFilter: "Add filter", filters: "Filters", filterBy: "Filter by", removeFilter: (name) => `Remove the ${name} filter`, editFilter: (text) => `Edit filter: ${text}`, values: "Values", minimum: "Min", maximum: "Max", from: "From", to: "To",
   ops: { contains: "contains", lacks: "does not contain", is: "is", starts: "starts with", min: "is at least", max: "is at most", between: "is between", any: "is any of", not: "is not", within: "in the last", since: "on or after", until: "on or before", empty: "is empty", filled: "is not empty" },

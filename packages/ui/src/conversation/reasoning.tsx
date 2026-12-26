@@ -8,7 +8,7 @@ import { Part, useFoldable } from "./core/seek";
 import { previewText } from "@daoris/documents";
 import { Elapsed } from "./parts/elapsed";
 import { Fold } from "./parts/fold";
-import { Prose } from "./prose";
+import { MessageProse } from "./prose";
 import { useWords } from "./provider";
 import type { ConversationHandlers, ConversationSize, ReasoningData } from "./types";
 import "./base.css";
@@ -38,6 +38,6 @@ export function Reasoning({ reasoning: { text = "", state, startedAt, endedAt },
       : <p className="du-conversation-reasoning-line">{line}</p>}
     {peek && <p className="du-conversation-reasoning-peek" aria-hidden="true"><span>{peek}</span></p>}
     {has && <Fold open={open} id={id}><Part id="text" ref={body as Ref<HTMLElement | null>} className="du-conversation-reasoning-body" tabIndex={0} role="group" aria-label={words.reasoning.doneUntimed}
-      onScroll={(event: UIEvent<HTMLElement>) => { const node = event.currentTarget; foot.current = node.scrollHeight - node.clientHeight - node.scrollTop < 24; }}><Prose text={text} onOpenLink={onOpenLink} size={scale} /></Part></Fold>}
+      onScroll={(event: UIEvent<HTMLElement>) => { const node = event.currentTarget; foot.current = node.scrollHeight - node.clientHeight - node.scrollTop < 24; }}><MessageProse text={text} onOpenLink={onOpenLink} size={scale} /></Part></Fold>}
   </div>;
 }

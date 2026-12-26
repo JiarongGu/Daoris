@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../foundation/button.tsx";
-import { ConflictResolver, TransferQueue, TransferSummary } from "../index.ts";
+import { NameConflicts, TransferQueue, TransferSummary } from "../index.ts";
 import type { FileConflict, Transfer } from "../index.ts";
 import { Checkbox } from "../../forms/choice/Choice.tsx";
 import { ago, scene } from "./sample.ts";
@@ -105,7 +105,7 @@ export function TransferDemo() {
         </div>
         {resolving ? (
           <div className="du-files-demo-card">
-            <ConflictResolver
+            <NameConflicts
               conflicts={single}
               destination="摊位"
               taken={["摊主名单.xlsx", "摊位 1.pdf"]}
@@ -156,7 +156,7 @@ export function ConflictDemo() {
         <span role="status">{result ?? "数字键选，上下键换文件。都定下来之前不能继续。"}</span>
       </div>
       <div className="du-files-demo-card" data-tall>
-        <ConflictResolver
+        <NameConflicts
           key={round}
           conflicts={clashes}
           destination="冬日市集"

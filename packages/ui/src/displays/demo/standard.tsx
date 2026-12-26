@@ -2,8 +2,9 @@
   常见的二十七种块，每种都用组件库里现成的组件来画。
   这是宿主一侧的例子：数据长什么样、怎么读，由宿主和它的来源约定，组件库不规定。照抄一份改成自己的即可。
 */
+import { Facts } from "../../foundation/card.tsx";
 import { useMemo } from "react";
-import { BarChart, DataTable, Facts, Metric, MetricGroup, RankBars, Timeline, TrendChart, type CellValue, type DataColumn } from "../../data/index.ts";
+import { BarChart, DataTable, Metric, MetricGroup, RankBars, Timeline, TrendChart, type CellValue, type DataColumn } from "../../data/index.ts";
 import { CodeBlock, DiffFile, parsePatch, TerminalView } from "../../developer/index.ts";
 import { InlineMarkdown, Markdown } from "../../documents/index.ts";
 import { Badge, Callout, Disclosure, ProgressBar, ProgressRing, Row, spokenDuration, Stack, Text, Timestamp, type Tone } from "../../foundation/index.ts";
@@ -144,7 +145,7 @@ export const standard: Record<string, DisplayRenderer<any>> = {
 
   fields: draw({
     read: (data) => every(fields(data).fields, (field) => text(field.label) === undefined ? undefined : { label: text(field.label)!, value: field.value as DisplayCell, note: text(field.note) }),
-    Draw: ({ value }) => <Facts facts={value.map(({ label, value: cell, note }) => ({ key: label, label, value: <><DisplayValue value={cell} />{note && <> <Text tone="subtle" size="xs">{note}</Text></>}</> }))} />,
+    Draw: ({ value }) => <Facts items={value.map(({ label, value: cell, note }) => ({ key: label, term: label, value: <><DisplayValue value={cell} />{note && <> <Text tone="subtle" size="xs">{note}</Text></>}</> }))} />,
   }),
   stats: draw({
     read: (data) => every(fields(data).stats, (stat) => text(stat.label) === undefined ? undefined

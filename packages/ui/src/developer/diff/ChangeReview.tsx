@@ -2,6 +2,7 @@
  * 审阅一批变更：左边文件清单，右边连着看或一份一份看，评论、取舍、已看过、结论都在一处。
  * 单键快捷键只在本部件里、且不在打字时生效；按 `?` 看全部。
  */
+import { ChangeCount } from "../../foundation/changes.tsx";
 import { ResizeEdge } from "../../navigation/layout/ResizeEdge.tsx";
 import {
   useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode,
@@ -29,7 +30,7 @@ import { Ruler } from "../parts/ruler.tsx";
 import { useWords } from "../words.ts";
 import { ChangeTree } from "./ChangeTree.tsx";
 import { DiffFile, FILE_HEADER, type DiffFileProps } from "./DiffFile.tsx";
-import { DiffStat, StatusMark } from "./DiffStat.tsx";
+import { StatusMark } from "./StatusMark.tsx";
 import type { Decisions, DiffFound, DiffViewHandle } from "./DiffView.tsx";
 import { ReviewSubmit, type ReviewSubmission } from "./ReviewSubmit.tsx";
 import "../styles/base.css";
@@ -372,7 +373,7 @@ export function ChangeReview(props: ChangeReviewProps) {
             {title ? <strong>{title}</strong> : single && <strong title={single.path}>{single.path}</strong>}
             <span className="du-developer-meta">
               {description}{description && ready && " · "}
-              {ready && <>{single ? single.status !== "modified" && <StatusMark status={single.status} /> : words.fileCount(files.length)} <DiffStat {...total} /></>}
+              {ready && <>{single ? single.status !== "modified" && <StatusMark status={single.status} /> : words.fileCount(files.length)} <ChangeCount added={total.additions} removed={total.deletions} /></>}
             </span>
           </div>
           {ready && many && (

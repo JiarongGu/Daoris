@@ -1,5 +1,6 @@
+import { Facts } from "../../foundation/card.tsx";
 import { useMemo, useState } from "react";
-import { DataNotice, DataPanel, DataSkeleton, DataTable, DataTree, DetailPane, DonutChart, DrillStage, DrillTrail, Facts, formatDate, formatDuration, formatMoney, formatNumber, Metric, MetricGroup, RankBars, SpanTimeline, StatusCell, Timeline, TrendChart, UpcomingTimeline, useDrill, useDrillStage, type DataColumn, type DataStatus, type TimelineEvent } from "../index.ts";
+import { DataNotice, DataPanel, DataSkeleton, DataTable, DataTree, DetailPane, DonutChart, DrillStage, DrillTrail, formatDate, formatDuration, formatMoney, formatNumber, Metric, MetricGroup, RankBars, SpanTimeline, StatusCell, Timeline, TrendChart, UpcomingTimeline, useDrill, useDrillStage, type DataColumn, type DataStatus, type TimelineEvent } from "../index.ts";
 import { Button } from "../../foundation/button.tsx";
 import { Timestamp } from "../../foundation/time.tsx";
 import { Chapter, useReport } from "./parts.tsx";
@@ -55,12 +56,12 @@ export function Drills() {
   return <Chapter title="钻取与详情" note="一层层往里看，回来时焦点和位置都还在。">
     <DataPanel title="项目 › 模型 › 会话"><div className="du-data-demo-stack"><DrillTrail drill={drill} /><DrillStage drill={drill}>{(step) => <Level step={step} />}</DrillStage></div></DataPanel>
     <DataPanel flush title="列表与详情" description="中间的边可以拖；窄处详情会盖上来">
-      <div className="du-data-demo-pane"><DetailPane title={row?.title} detail={row ? <div className="du-data-demo-stack"><Facts facts={[{ key: "id", label: "编号", value: row.id, copy: row.id, mono: true }, { key: "state", label: "状态", value: <StatusCell tone={stateOf(row.state).tone}>{stateOf(row.state).label}</StatusCell> }, { key: "project", label: "项目", value: row.project }, { key: "started", label: "开始", value: formatDate(row.started, "full") }, { key: "cost", label: "花费", value: money(row.cost) }, { key: "note", label: "备注", value: row.note }]} /><TrendChart label="逐分钟用量" legend={false} height={130} kind="area" x={Array.from({ length: 12 }, (_, index) => `${index + 1} 分`)} series={[{ key: "t", name: "用量", values: Array.from({ length: 12 }, (_, index) => (row.tokens * (index + 5)) % 4000), color: 5 }]} /></div> : null}
+      <div className="du-data-demo-pane"><DetailPane title={row?.title} detail={row ? <div className="du-data-demo-stack"><Facts items={[{ key: "id", term: "编号", value: row.id, copy: row.id, mono: true }, { key: "state", term: "状态", value: <StatusCell tone={stateOf(row.state).tone}>{stateOf(row.state).label}</StatusCell> }, { key: "project", term: "项目", value: row.project }, { key: "started", term: "开始", value: formatDate(row.started, "full") }, { key: "cost", term: "花费", value: money(row.cost) }, { key: "note", term: "备注", value: row.note }]} /><TrendChart label="逐分钟用量" legend={false} height={130} kind="area" x={Array.from({ length: 12 }, (_, index) => `${index + 1} 分`)} series={[{ key: "t", name: "用量", values: Array.from({ length: 12 }, (_, index) => (row.tokens * (index + 5)) % 4000), color: 5 }]} /></div> : null}
         onClose={() => setOpen(null)} position={row && { at: at + 1, total: rows.length }} onStep={(step) => { const next = rows[at + step]; if (next) setOpen(next.id); }}>
         <DataTable label="会话列表" columns={short} rows={rows} rowKey={(item) => item.id} height="fill" currentRow={open} onRowOpen={(item) => { setOpen(item.id); report("onRowOpen", item.id); }} /></DetailPane></div>
     </DataPanel>
     <div className="du-data-demo-grid"><DataPanel className="du-data-demo-wide" title="结构化内容" description="搜索会带出整条路径；左右键收起展开"><DataTree label="设置" value={settings} height={330} onPathOpen={(path) => report("onPathOpen", path)} /></DataPanel>
-      <DataPanel title="字段"><Facts facts={[{ key: "path", label: "位置", value: "文稿/访谈/二月/整理后的纪要-最终.md", copy: "文稿/访谈/二月/整理后的纪要-最终.md", mono: true }, { key: "owner", label: "负责人", value: "沈知夏" }, { key: "size", label: "长度", value: "一万两千字" }, { key: "due", label: "截止", value: null }]} /></DataPanel></div>
+      <DataPanel title="字段"><Facts items={[{ key: "path", term: "位置", value: "文稿/访谈/二月/整理后的纪要-最终.md", copy: "文稿/访谈/二月/整理后的纪要-最终.md", mono: true }, { key: "owner", term: "负责人", value: "沈知夏" }, { key: "size", term: "长度", value: "一万两千字" }, { key: "due", term: "截止", value: null }]} /></DataPanel></div>
   </Chapter>;
 }
 

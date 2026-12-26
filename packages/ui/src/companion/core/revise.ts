@@ -1,4 +1,4 @@
-import { diffText } from "../base.ts";
+import { compareText } from "../base.ts";
 
 /** 一处改动。before 为空是加上的，after 为空是删掉的。 */
 export interface ChangeHunk {
@@ -15,8 +15,8 @@ export function revisionParts(before: string, after: string): RevisionPart[] {
   const parts: RevisionPart[] = [];
   let open: ChangeHunk | undefined;
   let count = 0;
-  for (const part of diffText(before, after)) {
-    if (part.kind === "same") {
+  for (const part of compareText(before, after)) {
+    if (part.type === "same") {
       open = undefined;
       parts.push({ kind: "same", text: part.text });
       continue;
@@ -25,7 +25,7 @@ export function revisionParts(before: string, after: string): RevisionPart[] {
       open = { id: ++count, before: "", after: "" };
       parts.push({ kind: "change", hunk: open });
     }
-    if (part.kind === "removed") open.before += part.text; else open.after += part.text;
+    if (part.type === "removed") open.before += part.text; else open.after += part.text;
   }
   return parts;
 }

@@ -1,7 +1,3 @@
-.du-context-diff { overflow-wrap: anywhere; white-space: pre-wrap; }
-.du-context-diff ins { border-radius: var(--du-radius-xs); background-color: var(--du-added); box-shadow: 0 0 0 1px var(--du-added); color: var(--du-ink); text-decoration: none; }
-.du-context-diff del { border-radius: var(--du-radius-xs); background-color: var(--du-removed); box-shadow: 0 0 0 1px var(--du-removed); color: var(--du-subtle); text-decoration-color: color-mix(in srgb, var(--du-danger) 60%, transparent); }
-
 .du-context-course { position: relative; display: grid; }
 .du-context-course > li { position: relative; padding: 0 0 var(--du-space-4) var(--du-space-6); }
 .du-context-course > li:last-child { padding-bottom: 0; }
