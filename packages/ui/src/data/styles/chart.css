@@ -105,8 +105,8 @@
 .du-data-treemap-board { position: relative; overflow: hidden; border-radius: var(--du-radius); }
 .du-data-treemap-board > div { position: absolute; inset: 0; animation: du-data-enter var(--du-slow) var(--du-ease); }
 .du-data-treemap-board > [data-way="out"] { animation-name: du-data-leave; }
-.du-data-treemap-board [data-tile] { position: absolute; display: flex; align-items: flex-start; gap: var(--du-space-1); padding: var(--du-space-2) var(--du-space-2h); overflow: hidden; border: 0; border-radius: var(--du-radius-sm); outline: none; background: color-mix(in oklab, var(--tint) var(--depth), var(--du-surface)); box-shadow: inset 0 0 0 1.5px var(--du-data-ground, var(--du-bg)); color: var(--du-ink); font: inherit; text-align: start; cursor: pointer; transition: background-color var(--du-fast); }
-.du-data-treemap-board [data-tile]:hover { background: color-mix(in oklab, var(--tint) 46%, var(--du-surface)); }
+.du-data-treemap-board [data-tile] { position: absolute; display: flex; align-items: flex-start; gap: var(--du-space-1); padding: var(--du-space-2) var(--du-space-2h); overflow: hidden; border: 0; border-radius: var(--du-radius-sm); outline: none; background: color-mix(in oklab, var(--_tint) var(--_depth), var(--du-surface)); box-shadow: inset 0 0 0 1.5px var(--du-data-ground, var(--du-bg)); color: var(--du-ink); font: inherit; text-align: start; cursor: pointer; transition: background-color var(--du-fast); }
+.du-data-treemap-board [data-tile]:hover { background: color-mix(in oklab, var(--_tint) 46%, var(--du-surface)); }
 .du-data-treemap-board [data-tile]:focus-visible { box-shadow: inset 0 0 0 1.5px var(--du-data-ground, var(--du-bg)), inset 0 0 0 4px var(--du-accent); }
 .du-data-treemap-board [data-tile] > span { flex: 1; display: grid; min-width: 0; }
 .du-data-treemap-board [data-tile] :is(strong, small, em) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

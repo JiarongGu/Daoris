@@ -15,6 +15,7 @@ import { FieldInside, useControl } from "../field/Field.tsx";
 import type { ControlProps } from "../field/Field.tsx";
 import "../styles/base.css";
 import "../styles/choice.css";
+import "../../foundation/chip.css";
 
 export interface CheckboxProps extends ControlProps, Pick<RootProps, "className" | "style"> {
   checked?: boolean;

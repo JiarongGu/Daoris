@@ -112,8 +112,8 @@ export function TabStrip({
       if (!mark) return;
       mark.hidden = !tab;
       if (!tab) return;
-      mark.style.setProperty("--at", (upright ? tab.offsetTop : tab.offsetLeft) + "px");
-      mark.style.setProperty("--long", (upright ? tab.offsetHeight : tab.offsetWidth) + "px");
+      mark.style.setProperty("--_at", (upright ? tab.offsetTop : tab.offsetLeft) + "px");
+      mark.style.setProperty("--_long", (upright ? tab.offsetHeight : tab.offsetWidth) + "px");
       // The first place is taken without a slide.
       if (!mark.dataset.ready) requestAnimationFrame(() => { mark.dataset.ready = "true"; });
     };

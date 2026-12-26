@@ -281,7 +281,7 @@ export function ScheduleTimeline(props: ScheduleTimelineProps) {
     }));
   }, [layout, width]);
   const current = items.find((item) => item.id === open);
-  const style = { "--day": `${width}px`, "--days": dates.length } as CSSProperties;
+  const style = { "--_day": `${width}px`, "--_days": dates.length } as CSSProperties;
 
   if (!rows.length) return <p className={cx("du-calendar-empty", props.className)}>{empty}</p>;
   return (

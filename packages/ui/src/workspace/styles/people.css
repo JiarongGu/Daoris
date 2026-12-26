@@ -5,14 +5,14 @@
   box-shadow: 2px -2px 0 -0.5px var(--du-surface), 3px -3px 0 -0.5px var(--_tint);
 }
 
-:is(.du-workspace-label, .du-workspace-column-dot)[data-hue="1"] { --shade: var(--du-hue-1); --tint: var(--du-hue-1-soft); }
-:is(.du-workspace-label, .du-workspace-column-dot)[data-hue="2"] { --shade: var(--du-hue-2); --tint: var(--du-hue-2-soft); }
-:is(.du-workspace-label, .du-workspace-column-dot)[data-hue="3"] { --shade: var(--du-hue-3); --tint: var(--du-hue-3-soft); }
-:is(.du-workspace-label, .du-workspace-column-dot)[data-hue="4"] { --shade: var(--du-hue-4); --tint: var(--du-hue-4-soft); }
-:is(.du-workspace-label, .du-workspace-column-dot)[data-hue="5"] { --shade: var(--du-hue-5); --tint: var(--du-hue-5-soft); }
-:is(.du-workspace-label, .du-workspace-column-dot)[data-hue="6"] { --shade: var(--du-hue-6); --tint: var(--du-hue-6-soft); }
-:is(.du-workspace-label, .du-workspace-column-dot)[data-hue="7"] { --shade: var(--du-hue-7); --tint: var(--du-hue-7-soft); }
-:is(.du-workspace-label, .du-workspace-column-dot)[data-hue="8"] { --shade: var(--du-hue-8); --tint: var(--du-hue-8-soft); }
+:is(.du-workspace-label, .du-workspace-column-dot)[data-hue="1"] { --_shade: var(--du-hue-1); --_tint: var(--du-hue-1-soft); }
+:is(.du-workspace-label, .du-workspace-column-dot)[data-hue="2"] { --_shade: var(--du-hue-2); --_tint: var(--du-hue-2-soft); }
+:is(.du-workspace-label, .du-workspace-column-dot)[data-hue="3"] { --_shade: var(--du-hue-3); --_tint: var(--du-hue-3-soft); }
+:is(.du-workspace-label, .du-workspace-column-dot)[data-hue="4"] { --_shade: var(--du-hue-4); --_tint: var(--du-hue-4-soft); }
+:is(.du-workspace-label, .du-workspace-column-dot)[data-hue="5"] { --_shade: var(--du-hue-5); --_tint: var(--du-hue-5-soft); }
+:is(.du-workspace-label, .du-workspace-column-dot)[data-hue="6"] { --_shade: var(--du-hue-6); --_tint: var(--du-hue-6-soft); }
+:is(.du-workspace-label, .du-workspace-column-dot)[data-hue="7"] { --_shade: var(--du-hue-7); --_tint: var(--du-hue-7-soft); }
+:is(.du-workspace-label, .du-workspace-column-dot)[data-hue="8"] { --_shade: var(--du-hue-8); --_tint: var(--du-hue-8-soft); }
 
 .du-workspace-person {
   display: flex;

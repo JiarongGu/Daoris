@@ -14,6 +14,7 @@ import { useContextWords } from "../core/words.tsx";
 import { ActorName, Fold, Load, Meta, originIcon, ScopeTag, Section } from "../parts/Basics.tsx";
 import type { Decision, DecisionStatus } from "./types.ts";
 import "../parts/parts.css";
+import "../parts/history.css";
 import "./continuity.css";
 import "../rail/rail.css";
 import { ChoiceMenu, MenuButton } from "../../navigation/overlay/MenuButton.tsx";

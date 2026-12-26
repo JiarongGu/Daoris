@@ -1,5 +1,5 @@
 /* Seven lines at most, whatever the number: the rest is scrolled to inside. */
-.du-conversation-files { width: 100%; height: calc(var(--rows) * 30px + 8px); min-width: 0; }
+.du-conversation-files { width: 100%; height: calc(var(--_rows) * 30px + 8px); min-width: 0; }
 .du-conversation-files .du-navigation-scroll { overscroll-behavior: contain; }
 .du-conversation-file { display: flex; align-items: center; flex: 1; gap: var(--du-space-2); min-width: 0; color: var(--du-ink); font-size: var(--du-text-sm); line-height: var(--du-leading-dense); }
 .du-conversation-file-face { display: grid; place-items: center; flex: none; width: 22px; height: 22px; overflow: hidden; border-radius: var(--du-radius-xs); color: var(--du-subtle); }

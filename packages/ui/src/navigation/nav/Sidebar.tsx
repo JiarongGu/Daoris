@@ -180,7 +180,7 @@ export function SidebarItem({
   </li>;
 
   return <li style={style} ref={ref} className={cx("du-navigation-sidebar-row", className)}>
-    <div className="du-navigation-sidebar-line" data-active={current ? "" : undefined} data-asked={asked ? "" : undefined} style={{ "--depth": depth } as CSSProperties}
+    <div className="du-navigation-sidebar-line" data-active={current ? "" : undefined} data-asked={asked ? "" : undefined} style={{ "--_depth": depth } as CSSProperties}
       onContextMenu={event => {
         if (!menu || !event.currentTarget.contains(event.target as Node) || renaming) return;
         event.preventDefault();

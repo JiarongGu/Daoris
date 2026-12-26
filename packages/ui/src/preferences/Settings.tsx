@@ -11,6 +11,7 @@ import { fold } from "../foundation/search.ts";
 import { SettingsOrigins, SettingsPart, SettingsRow, SettingsRows } from "./Rows.tsx";
 import { usePreferenceWords } from "./words.ts";
 import "./preferences.css";
+import "./draft.css";
 
 export interface Scope {
   id: string;

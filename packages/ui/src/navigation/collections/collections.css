@@ -2,7 +2,7 @@
 .du-navigation-rows:focus-visible { outline: none; }
 .du-navigation-rows-all { position: relative; }
 .du-navigation-rows-shown { position: absolute; inset: 0 0 auto; will-change: transform; }
-.du-navigation-row { position: relative; display: flex; align-items: center; gap: var(--du-space-2); min-height: var(--du-nav-row); padding: var(--du-space-half) var(--du-space-2) var(--du-space-half) calc(var(--du-space-1h) + var(--depth, 0) * var(--du-space-4)); border-radius: var(--du-radius-sm); }
+.du-navigation-row { position: relative; display: flex; align-items: center; gap: var(--du-space-2); min-height: var(--du-nav-row); padding: var(--du-space-half) var(--du-space-2) var(--du-space-half) calc(var(--du-space-1h) + var(--_depth, 0) * var(--du-space-4)); border-radius: var(--du-radius-sm); }
 .du-navigation-row:not([data-aside]):hover, .du-navigation-row[data-asked] { background: var(--du-hover); }
 .du-navigation-row[data-on] { background: var(--du-nav-here); }
 .du-navigation-row[data-on]:hover { background: color-mix(in srgb, var(--du-ink) 11%, transparent); }
@@ -18,7 +18,7 @@
 .du-navigation-row-turn svg { width: var(--du-icon-xs); height: var(--du-icon-xs); transition: rotate var(--du-fast); }
 .du-navigation-row-turn[data-open] svg { rotate: 90deg; }
 .du-navigation-row-turn[data-branch]:hover { color: var(--du-ink); }
-.du-navigation-row-guide { position: absolute; inset: 0 auto 0 calc(13px + var(--at) * 18px); width: 1px; background: transparent; transition: background-color var(--du-normal); pointer-events: none; }
+.du-navigation-row-guide { position: absolute; inset: 0 auto 0 calc(13px + var(--_at) * 18px); width: 1px; background: transparent; transition: background-color var(--du-normal); pointer-events: none; }
 /* Lines that say how deep one is show while the tree is in use. */
 .du-navigation-rows[data-guides]:is(:hover, :focus-within) .du-navigation-row-guide { background: var(--du-line); }
 .du-navigation-row-icon { display: inline-grid; place-items: center; flex: none; min-width: var(--du-nav-icon); min-height: var(--du-nav-icon); color: var(--du-subtle); }
@@ -39,7 +39,7 @@
 .du-navigation-row[data-aside="failed"] .du-navigation-row-aside { color: var(--du-danger); }
 .du-navigation-row-retry { flex: none; padding: 1px var(--du-space-1h); border-radius: var(--du-radius-xs); color: var(--du-accent-ink); font-size: var(--du-nav-small); font-weight: var(--du-weight-medium); }
 .du-navigation-row-retry:hover { background: var(--du-hover); }
-.du-navigation-rows-landing { inset-inline: calc(8px + var(--depth, 0) * var(--du-space-4)) 4px; height: 2px; margin-block-start: -1px; }
+.du-navigation-rows-landing { inset-inline: calc(8px + var(--_depth, 0) * var(--du-space-4)) 4px; height: 2px; margin-block-start: -1px; }
 .du-navigation-rows-landing::before { content: ""; position: absolute; inset: -2px auto auto -5px; width: 6px; height: 6px; border-radius: 50%; background: inherit; }
 
 .du-navigation-tick { display: grid; place-items: center; flex: none; width: 16px; height: 16px; border: 1px solid color-mix(in srgb, var(--du-ink) 32%, transparent); border-radius: var(--du-radius-xs); background: var(--du-surface); color: var(--du-on-accent); transition: background-color var(--du-fast), border-color var(--du-fast); }

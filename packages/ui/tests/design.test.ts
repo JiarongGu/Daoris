@@ -99,3 +99,7 @@ test("a rule that looks inside with :has() names what it draws", () => {
     return parts.slice(0, -1).some(part => part.includes(":has")) && !/[.#[\w]/.test(parts.at(-1)!.replace(/::?[\w-]+/g, ""));
   }).map(one => `${file} ${one}`)), []);
 });
+
+test("a variable is a shared one, or marked as a component's own", () => {
+  assert.deepEqual(sheets.flatMap(file => [...read(file).matchAll(/(?<![\w-])--(?!du-|_)[a-z][\w-]*/g)].map(([name]) => `${file} ${name}`)), []);
+});

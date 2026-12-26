@@ -16,10 +16,10 @@
 .du-navigation-sidebar-section:hover .du-navigation-sidebar-action, .du-navigation-sidebar-action:focus-within { opacity: 1; }
 
 .du-navigation-sidebar-items { display: grid; gap: 1px; }
-.du-navigation-sidebar-line { position: relative; display: flex; align-items: center; min-width: 0; border-radius: var(--du-radius-md); --in: calc(var(--depth, 0) * 16px); }
+.du-navigation-sidebar-line { position: relative; display: flex; align-items: center; min-width: 0; border-radius: var(--du-radius-md); --_in: calc(var(--_depth, 0) * 16px); }
 .du-navigation-sidebar-line:hover, .du-navigation-sidebar-line[data-asked], .du-navigation-sidebar-line:has(> .du-navigation-sidebar-acts [aria-expanded="true"]) { background: var(--du-hover); }
 .du-navigation-sidebar-line[data-active] { background: var(--du-nav-here); }
-.du-navigation-sidebar-item { display: flex; align-items: center; gap: var(--du-nav-gap); flex: 1; min-width: 0; min-height: var(--du-nav-row); padding: var(--du-space-1) var(--du-nav-pad) var(--du-space-1) calc(var(--du-nav-pad) + var(--in, 0px)); border-radius: inherit; scroll-margin: var(--du-space-3); }
+.du-navigation-sidebar-item { display: flex; align-items: center; gap: var(--du-nav-gap); flex: 1; min-width: 0; min-height: var(--du-nav-row); padding: var(--du-space-1) var(--du-nav-pad) var(--du-space-1) calc(var(--du-nav-pad) + var(--_in, 0px)); border-radius: inherit; scroll-margin: var(--du-space-3); }
 .du-navigation-sidebar-item:focus-visible { outline-offset: -2px; }
 .du-navigation-sidebar-item[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
 .du-navigation-sidebar-line[data-active] .du-navigation-sidebar-name { font-weight: var(--du-weight-medium); }
@@ -35,7 +35,7 @@
 .du-navigation-sidebar-state:not([data-state="busy"])::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--du-accent); }
 .du-navigation-sidebar-state[data-state="failed"]::before { background: var(--du-danger); border-radius: var(--du-radius-xs); rotate: 45deg; }
 .du-navigation-sidebar-state[data-state="unread"]::before { width: 6px; height: 6px; background: var(--du-ink); }
-.du-navigation-sidebar-branch { position: absolute; inset-inline-start: calc(var(--in) - 7px); display: grid; place-items: center; width: 16px; height: 20px; border-radius: var(--du-radius-xs); color: var(--du-subtle); z-index: 1; }
+.du-navigation-sidebar-branch { position: absolute; inset-inline-start: calc(var(--_in) - 7px); display: grid; place-items: center; width: 16px; height: 20px; border-radius: var(--du-radius-xs); color: var(--du-subtle); z-index: 1; }
 .du-navigation-sidebar-branch:hover { color: var(--du-ink); }
 /* The row's acts take the place of its figure, so the name keeps its width. */
 .du-navigation-sidebar-acts { position: absolute; inset-inline-end: 3px; display: flex; gap: 1px; opacity: 0; pointer-events: none; }

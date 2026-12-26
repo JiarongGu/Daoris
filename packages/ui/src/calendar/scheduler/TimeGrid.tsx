@@ -231,7 +231,7 @@ export function TimeGrid({ columns, occurrences, extraZones = [], startHour }: T
   const firstDate = columns[0].date;
   const gutters = [...extraZones, zone];
   const laneRows = Math.max(1, shownLanes + (floatingBanner ? 1 : 0) + (lanes > shownLanes ? 1 : 0));
-  const style = { "--columns": size, "--hour": `${hourHeight}px`, "--gutters": gutters.length } as CSSProperties;
+  const style = { "--_columns": size, "--_hour": `${hourHeight}px`, "--_gutters": gutters.length } as CSSProperties;
 
   return (
     <div ref={scroller} className="du-calendar-grid" style={style} data-dragging={ghost ? "" : undefined}>

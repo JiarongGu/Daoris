@@ -115,7 +115,7 @@ export function Treemap({ label, nodes, height = 280, format, path: givenPath, o
       : <div ref={measure} className="du-data-treemap-board" style={{ height }}>
         <div ref={board} key={path.join("/")} data-way={way} onKeyDown={keyed}>{tiles.map(({ item, x, y, width: wide, height: tall }, index) => {
           const share = formatPercent(weigh(item) / total, { digits: 0 }, w.locale), roomy = wide > 64 && tall > 40;
-          return <button key={item.key} type="button" data-tile="" tabIndex={index === 0 ? 0 : -1} style={{ left: x, top: y, width: wide, height: tall, "--tint": tint(item), "--depth": `${Math.round(30 - (index / Math.max(1, tiles.length)) * 16)}%` } as CSSProperties}
+          return <button key={item.key} type="button" data-tile="" tabIndex={index === 0 ? 0 : -1} style={{ left: x, top: y, width: wide, height: tall, "--_tint": tint(item), "--_depth": `${Math.round(30 - (index / Math.max(1, tiles.length)) * 16)}%` } as CSSProperties}
             aria-label={`${item.name}，${say(weigh(item))}，${share}`} title={roomy ? undefined : `${item.name} · ${say(weigh(item))}`} onClick={() => enter(item)}>
             {wide > 34 && tall > 22 && <span><strong>{item.name}</strong>{roomy && <small>{say(weigh(item))} · {share}</small>}{roomy && tall > 74 && item.note && <em>{item.note}</em>}</span>}
             {item.children?.length && roomy ? <Icon name="chevronRight" size="sm" /> : null}

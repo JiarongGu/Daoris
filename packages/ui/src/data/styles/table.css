@@ -3,13 +3,13 @@
 .du-data-scroll { position: relative; flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior-x: contain; outline: none; }
 .du-data-table:has(> .du-data-scroll:focus-visible) { border-color: var(--du-accent-line); }
 .du-data-canvas { position: relative; min-width: 100%; }
-.du-data-cells { display: flex; width: 100%; background: var(--row); }
+.du-data-cells { display: flex; width: 100%; background: var(--_row); }
 .du-data-gap { flex: none; }
 .du-data-fill { flex: 1 0 0; }
 .du-data-cell { position: relative; display: flex; align-items: center; flex: none; min-width: 0; height: 100%; padding: 0 var(--du-space-2h); overflow: hidden; }
 .du-data-cell[data-align="end"] { justify-content: flex-end; text-align: end; }
 .du-data-cell[data-align="center"] { justify-content: center; text-align: center; }
-.du-data-cell[data-pin] { position: sticky; z-index: 1; background: var(--row); }
+.du-data-cell[data-pin] { position: sticky; z-index: 1; background: var(--_row); }
 .du-data-cell[data-special] { justify-content: center; padding: 0; }
 .du-data-cell[data-special="select"] input, .du-data-cell[data-special] button { pointer-events: none; }
 .du-data-cell[data-special]:not(.du-data-head-cell) { cursor: pointer; }
@@ -18,7 +18,7 @@
 .du-data-scroll[data-x] .du-data-cell[data-pin="left"][data-edge] { box-shadow: 1px 0 0 var(--du-line), 7px 0 9px -7px var(--du-scrim); }
 .du-data-scroll[data-more-x] .du-data-cell[data-pin="right"][data-edge] { box-shadow: -1px 0 0 var(--du-line), -7px 0 9px -7px var(--du-scrim); }
 
-.du-data-head { position: sticky; z-index: 4; top: 0; --row: var(--du-surface); }
+.du-data-head { position: sticky; z-index: 4; top: 0; --_row: var(--du-surface); }
 .du-data-head > .du-data-cells > * { border-bottom: 1px solid var(--du-line); }
 .du-data-head .du-data-gap, .du-data-head .du-data-fill { height: 100%; }
 .du-data-scroll[data-y] .du-data-head { box-shadow: var(--du-shadow-1); }
@@ -49,21 +49,21 @@
 .du-data-head-cell[data-drop="after"]::before { right: 0; }
 
 .du-data-body { position: relative; }
-.du-data-row { position: absolute; left: 0; width: 100%; --row: var(--du-surface); }
+.du-data-row { position: absolute; left: 0; width: 100%; --_row: var(--du-surface); }
 .du-data-row > .du-data-cells > * { border-bottom: 1px solid color-mix(in srgb, var(--du-line) 72%, transparent); }
 .du-data-row > .du-data-cells > :is(.du-data-gap, .du-data-fill) { height: 100%; }
 /* 表格到这里结束，外框或合计行已经有一条线了 */
 .du-data-table:not([data-fill]) .du-data-row[data-last] > .du-data-cells > * { border-bottom-color: transparent; }
-.du-data-row:hover { --row: color-mix(in srgb, var(--du-ink) 3.5%, var(--du-surface)); }
-.du-data-row[data-current] { --row: color-mix(in srgb, var(--du-ink) 7%, var(--du-surface)); }
-.du-data-row[data-selected] { --row: color-mix(in srgb, var(--du-accent) 8%, var(--du-surface)); }
-.du-data-row[data-selected]:hover { --row: color-mix(in srgb, var(--du-accent) 12%, var(--du-surface)); }
-.du-data-row[data-kind="group"] { --row: color-mix(in srgb, var(--du-muted) 62%, var(--du-surface)); cursor: pointer; }
+.du-data-row:hover { --_row: color-mix(in srgb, var(--du-ink) 3.5%, var(--du-surface)); }
+.du-data-row[data-current] { --_row: color-mix(in srgb, var(--du-ink) 7%, var(--du-surface)); }
+.du-data-row[data-selected] { --_row: color-mix(in srgb, var(--du-accent) 8%, var(--du-surface)); }
+.du-data-row[data-selected]:hover { --_row: color-mix(in srgb, var(--du-accent) 12%, var(--du-surface)); }
+.du-data-row[data-kind="group"] { --_row: color-mix(in srgb, var(--du-muted) 62%, var(--du-surface)); cursor: pointer; }
 .du-data-row[data-kind="group"] .du-data-cell { overflow: visible; color: var(--du-subtle); font-size: var(--du-text-xs); }
 .du-data-body[data-openable] .du-data-row[data-kind="row"] .du-data-cell:not([data-special]) { cursor: pointer; }
-.du-data-row[data-tone]::before { content: ""; position: absolute; z-index: 2; top: 6px; left: 0; width: 3px; height: calc(var(--tall, 38px) - 12px); border-radius: 0 var(--du-radius-full) var(--du-radius-full) 0; background: var(--du-subtle); }
-.du-data-table[data-rows="sm"] { --tall: var(--du-row-md); }
-.du-data-table[data-rows="lg"] { --tall: 50px; }
+.du-data-row[data-tone]::before { content: ""; position: absolute; z-index: 2; top: 6px; left: 0; width: 3px; height: calc(var(--_tall, 38px) - 12px); border-radius: 0 var(--du-radius-full) var(--du-radius-full) 0; background: var(--du-subtle); }
+.du-data-table[data-rows="sm"] { --_tall: var(--du-row-md); }
+.du-data-table[data-rows="lg"] { --_tall: 50px; }
 .du-data-row[data-tone="danger"]::before, .du-data-card[data-tone="danger"]::before { background: var(--du-danger); }
 .du-data-row[data-tone="warning"]::before, .du-data-card[data-tone="warning"]::before { background: var(--du-warning); }
 .du-data-row[data-tone="accent"]::before, .du-data-card[data-tone="accent"]::before { background: var(--du-accent); }
@@ -89,12 +89,12 @@
 .du-data-edit-problem { position: absolute; z-index: 2; top: calc(100% + 5px); inset-inline-start: 0; width: max-content; max-width: 260px; padding: var(--du-space-1) var(--du-space-2); border-radius: var(--du-radius-sm); background: var(--du-danger); box-shadow: var(--du-shadow-2); color: var(--du-on-danger); font-size: var(--du-text-xs); text-align: start; }
 .du-data-saving { display: inline-flex; align-items: center; gap: var(--du-space-1h); min-width: 0; color: var(--du-faint); }
 
-.du-data-foot { position: sticky; z-index: 3; bottom: 0; --row: var(--du-surface); font-weight: var(--du-weight-medium); }
+.du-data-foot { position: sticky; z-index: 3; bottom: 0; --_row: var(--du-surface); font-weight: var(--du-weight-medium); }
 .du-data-foot > .du-data-cells > * { border-top: 1px solid var(--du-line); height: 100%; }
 .du-data-foot-label { color: var(--du-subtle); font-weight: var(--du-weight-normal); }
 .du-data-more { position: absolute; left: 0; display: flex; align-items: center; justify-content: center; gap: var(--du-space-2); height: 48px; width: 100%; color: var(--du-faint); font-size: var(--du-text-xs); }
 .du-data-table-notice { position: sticky; left: 0; }
-.du-data-skeleton-rows { --row: transparent; }
+.du-data-skeleton-rows { --_row: transparent; }
 
 /* 状态、标题、条、标签 */
 .du-data-status { display: inline-flex; align-items: center; gap: var(--du-space-2); min-width: 0; white-space: nowrap; }

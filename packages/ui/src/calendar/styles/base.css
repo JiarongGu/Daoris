@@ -1,13 +1,13 @@
 /* 日历目录共用的零件：外框、浮层、小控件。按钮、图标、颜色和尺寸都取自 foundation。 */
 
-:is([class^="du-calendar"], [class^="du-calendar"] *)[data-hue="1"] { --hue: var(--du-hue-1); --hue-soft: var(--du-hue-1-soft); }
-:is([class^="du-calendar"], [class^="du-calendar"] *)[data-hue="2"] { --hue: var(--du-hue-2); --hue-soft: var(--du-hue-2-soft); }
-:is([class^="du-calendar"], [class^="du-calendar"] *)[data-hue="3"] { --hue: var(--du-hue-3); --hue-soft: var(--du-hue-3-soft); }
-:is([class^="du-calendar"], [class^="du-calendar"] *)[data-hue="4"] { --hue: var(--du-hue-4); --hue-soft: var(--du-hue-4-soft); }
-:is([class^="du-calendar"], [class^="du-calendar"] *)[data-hue="5"] { --hue: var(--du-hue-5); --hue-soft: var(--du-hue-5-soft); }
-:is([class^="du-calendar"], [class^="du-calendar"] *)[data-hue="6"] { --hue: var(--du-hue-6); --hue-soft: var(--du-hue-6-soft); }
-:is([class^="du-calendar"], [class^="du-calendar"] *)[data-hue="7"] { --hue: var(--du-hue-7); --hue-soft: var(--du-hue-7-soft); }
-:is([class^="du-calendar"], [class^="du-calendar"] *)[data-hue="8"] { --hue: var(--du-hue-8); --hue-soft: var(--du-hue-8-soft); }
+:is([class^="du-calendar"], [class^="du-calendar"] *)[data-hue="1"] { --_hue: var(--du-hue-1); --_hue-soft: var(--du-hue-1-soft); }
+:is([class^="du-calendar"], [class^="du-calendar"] *)[data-hue="2"] { --_hue: var(--du-hue-2); --_hue-soft: var(--du-hue-2-soft); }
+:is([class^="du-calendar"], [class^="du-calendar"] *)[data-hue="3"] { --_hue: var(--du-hue-3); --_hue-soft: var(--du-hue-3-soft); }
+:is([class^="du-calendar"], [class^="du-calendar"] *)[data-hue="4"] { --_hue: var(--du-hue-4); --_hue-soft: var(--du-hue-4-soft); }
+:is([class^="du-calendar"], [class^="du-calendar"] *)[data-hue="5"] { --_hue: var(--du-hue-5); --_hue-soft: var(--du-hue-5-soft); }
+:is([class^="du-calendar"], [class^="du-calendar"] *)[data-hue="6"] { --_hue: var(--du-hue-6); --_hue-soft: var(--du-hue-6-soft); }
+:is([class^="du-calendar"], [class^="du-calendar"] *)[data-hue="7"] { --_hue: var(--du-hue-7); --_hue-soft: var(--du-hue-7-soft); }
+:is([class^="du-calendar"], [class^="du-calendar"] *)[data-hue="8"] { --_hue: var(--du-hue-8); --_hue-soft: var(--du-hue-8-soft); }
 
 .du-calendar-caption { display: block; color: var(--du-subtle); font-size: var(--du-text-xs); line-height: var(--du-leading); }
 .du-calendar-empty { padding: var(--du-space-6) var(--du-space-4); color: var(--du-subtle); font-size: var(--du-text-sm); text-align: center; }

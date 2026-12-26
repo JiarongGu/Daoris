@@ -64,7 +64,7 @@ function FileRow<T extends Filed>({ file, facts }: { file: T; facts?: ((file: T)
 export function FileRows<T extends Filed>({ files, label, facts, onOpen, onRemove, actions }: FileRowsProps<T>) {
   const list = useRef<ListHandle>(null), at = (place: Pick<Sought, "part">) => files.find(file => inFile(place, file));
   useBrought(useSoughtIn(place => !!at(place)), place => { const file = at(place); if (file) list.current?.reveal(file.id, "center"); });
-  return <div className="du-conversation-files" style={{ "--rows": Math.min(files.length, 7) } as object} onKeyDown={event => {
+  return <div className="du-conversation-files" style={{ "--_rows": Math.min(files.length, 7) } as object} onKeyDown={event => {
     if (!onRemove || event.defaultPrevented || event.key !== "Delete" && event.key !== "Backspace") return;
     const row = event.currentTarget.querySelector<HTMLElement>("[data-row][data-active]");
     if (row) { event.preventDefault(); onRemove(row.dataset.row!); }

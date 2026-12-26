@@ -132,7 +132,7 @@ export function MonthGrid({ month, occurrences, weekStart, weekNumbers, onMonthC
       </div>
       <div ref={measure} className="du-calendar-monthview-scroll">
         {weekNumbers && <div className="du-calendar-monthview-weeks" aria-hidden="true">{weeks.map((week) => <span key={week[0]}>{isoWeek(week[3]).week}</span>)}</div>}
-        <div ref={grid} role="grid" aria-label={w.eventsOn(formatMonth(w, month))} className="du-calendar-monthview-grid" style={{ "--rows": weeks.length, "--row": `${MIN_ROW}px` } as CSSProperties}>
+        <div ref={grid} role="grid" aria-label={w.eventsOn(formatMonth(w, month))} className="du-calendar-monthview-grid" style={{ "--_rows": weeks.length, "--_row": `${MIN_ROW}px` } as CSSProperties}>
           {rows.map(({ week, start, items, lanes }) => {
             const overflow = laneCount(lanes) > capacity;
             const visible = overflow ? capacity - 1 : capacity;

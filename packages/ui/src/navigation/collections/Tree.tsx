@@ -300,7 +300,7 @@ export function Tree<T = unknown>({
     <div ref={view.listRef} className="du-navigation-rows-all" style={{ height: view.total }} role="presentation">
       <div className="du-navigation-rows-shown" style={{ transform: `translateY(${view.offset}px)` }} role="presentation">
         {rows.slice(view.start, view.end).map((row, i) => {
-          const index = view.start + i, depth = { "--depth": row.depth } as CSSProperties;
+          const index = view.start + i, depth = { "--_depth": row.depth } as CSSProperties;
           if (row.kind !== "node") return <div key={row.id} ref={view.measure} data-index={index} data-key={row.id} className="du-navigation-row" data-aside={row.kind} style={depth} role="presentation">
             <Guides depth={row.depth} />
             <span className="du-navigation-row-aside" role={row.kind === "failed" ? "alert" : undefined}>{row.kind === "loading" ? <><Spinner size="xs" />{labels.loading}</> : row.kind === "empty" ? labels.emptyBranch : row.error || labels.failed}</span>
@@ -337,7 +337,7 @@ export function Tree<T = unknown>({
           </div>;
         })}
       </div>
-      {drop?.line != null && <span className="du-navigation-landing du-navigation-rows-landing" style={{ top: drop.line, "--depth": drop.depth } as CSSProperties} />}
+      {drop?.line != null && <span className="du-navigation-landing du-navigation-rows-landing" style={{ top: drop.line, "--_depth": drop.depth } as CSSProperties} />}
     </div>
     {menu && <MenuAt at={asked?.at ?? null} keyed={asked?.keyed} label={asked?.node.label} size={own} from={() => box.current} onClose={() => setAsked(null)}
       entries={asked ? withRename(menu(asked.node, selected.includes(asked.node.id) ? selected : [asked.node.id])) : undefined} />}
@@ -351,7 +351,7 @@ export function Tree<T = unknown>({
   }
 }
 
-const Guides = ({ depth }: { depth: number }) => <>{Array.from({ length: depth }, (_, at) => <span key={at} className="du-navigation-row-guide" style={{ "--at": at } as CSSProperties} aria-hidden="true" />)}</>;
+const Guides = ({ depth }: { depth: number }) => <>{Array.from({ length: depth }, (_, at) => <span key={at} className="du-navigation-row-guide" style={{ "--_at": at } as CSSProperties} aria-hidden="true" />)}</>;
 
 export const Tick = ({ checked, disabled, onPress }: { checked: boolean | "mixed"; disabled?: boolean; onPress: (event: { shiftKey: boolean }) => void }) =>
   <span className="du-navigation-tick" data-on={checked ? "" : undefined} data-disabled={disabled ? "" : undefined} aria-hidden="true" onPointerDown={event => event.stopPropagation()}

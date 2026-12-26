@@ -15,6 +15,7 @@ import { ActorName, Meta, Section } from "../parts/Basics.tsx";
 import type { BriefItem, Milestone, MilestoneKind, RecallHit, RecallKind } from "./types.ts";
 import "../../foundation/input.css";
 import "../parts/parts.css";
+import "../parts/history.css";
 import "./continuity.css";
 import { Segments } from "../../foundation/Segments.tsx";
 import { SkeletonRows } from "../../foundation/Loading.tsx";

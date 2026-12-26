@@ -49,8 +49,8 @@
 .du-workspace-label {
   padding-inline: var(--du-space-1h);
   border-radius: var(--du-radius-xs);
-  background: var(--tint);
-  color: var(--shade);
+  background: var(--_tint);
+  color: var(--_shade);
   font-size: var(--du-text-xs);
   line-height: var(--du-leading-normal);
 }
@@ -230,7 +230,7 @@ li:is(:focus, :focus-within) > .du-workspace-card .du-workspace-card-actions > *
   inline-size: 8px;
   block-size: 8px;
   border-radius: 50%;
-  background: var(--shade);
+  background: var(--_shade);
 }
 
 .du-workspace-column-tally {

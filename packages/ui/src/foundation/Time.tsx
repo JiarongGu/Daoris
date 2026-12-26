@@ -4,6 +4,7 @@ import { Hint } from "./Hint.tsx";
 import { useNow } from "./hooks.ts";
 import { cx, type RootProps } from "./utils.ts";
 import { useWords, wordsIn } from "./words.tsx";
+import "./text.css";
 
 /** 离现在多久：一天之内说多久前，再往前说昨天、星期几，然后是日期。 */
 export function relativeTime(at: Moment, now: number, words: { locale: string; justNow: string }): string {

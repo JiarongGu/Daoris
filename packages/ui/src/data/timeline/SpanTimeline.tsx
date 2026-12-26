@@ -185,7 +185,7 @@ export function SpanTimeline({ label, spans, now = Date.now(), height = 320, nam
           </span>
           <span className="du-data-span-track" style={{ width: room }} onPointerMove={(event) => { const box = event.currentTarget.getBoundingClientRect(); setTip({ row, x: names + event.clientX - box.left, y: event.currentTarget.offsetTop - (scroller.current?.scrollTop ?? 0) }); }}>
             {inView(row) && <>
-              <i className="du-data-span-bar" data-live={row.live || undefined} data-parent={row.kids > 0 || undefined} style={{ left, width: long, "--tint": row.color } as CSSProperties} />
+              <i className="du-data-span-bar" data-live={row.live || undefined} data-parent={row.kids > 0 || undefined} style={{ left, width: long, "--_tint": row.color } as CSSProperties} />
               {(inside || after || left > wide) && <small data-in={inside || undefined} style={inside ? { left: left + 7 } : after ? { left: left + long + 6 } : { left: left - wide + 6 }}>{text}</small>}
             </>}
             {span.marks?.map((mark) => { const x = xs.to(toTime(mark.at)); return x < 0 || x > room ? null : <b key={mark.label + x} className="du-data-span-mark" title={mark.label} style={{ left: x, background: toneColor(mark.tone ?? "warning") }} />; })}
