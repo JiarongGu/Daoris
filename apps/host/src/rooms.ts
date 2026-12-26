@@ -54,8 +54,13 @@ export function openRooms({ data, conversations, notify }: { data: string; conve
   const run: RunTurn = async (turn, hands) => {
     since.set(turn.seat, Date.now())
     changed(turn.room)
+    // Which conversation its work is in is no message in the room. A window follows the work from here on.
+    const session = (id: string) => {
+      hands.session(id)
+      changed(turn.room)
+    }
     try {
-      return await turns(turn, hands)
+      return await turns(turn, { ...hands, session })
     } finally {
       since.delete(turn.seat)
       changed(turn.room)

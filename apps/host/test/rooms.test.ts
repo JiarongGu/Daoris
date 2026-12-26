@@ -75,6 +75,8 @@ test('a convention told to one maker\'s agent is used by the next one\'s, and af
   const first = await matter('claude')
   await host.call('room.say', { room: first, text: 'From now on, dates in full.' })
   await said(host, first, /I will/)
+  const isFollowed = ({ method, params }: { method: string; params: any }) => method === 'room.changed' && params.seats.some(({ session, since }: any) => session && since)
+  assert.ok(host.notices.some(isFollowed), 'a window can follow the work while it is under way')
 
   const second = await matter('grok')
   await host.call('room.say', { room: second, text: 'Write a notice for the dinner.' })
