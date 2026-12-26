@@ -257,6 +257,7 @@ export declare const NATIVE_CHAT_USAGE_LIMIT_CONTINUE_MESSAGE: string
 export declare function agentJournalSubmissionKey(clientMessageId: string): string
 export declare function structuredAgentSessionTurnFailure(items: readonly Item[], turnItemId: string): { kind: string } | undefined
 export declare function structuredAgentSessionTurnFailureLine(items: readonly Item[], turnItemId: string): string | undefined
+export declare function readAgentSessionFailureFact(rejection: unknown): { kind: string } | undefined
 export declare function structuredAgentSessionRefusalLine(rejection: unknown, agent: string | undefined): string | undefined
 
 /** `credential` keeps the server behind the address and token `grant` gives. */
@@ -311,8 +312,8 @@ export type Settings = {
   accountCooldowns?: object
   accountFallbackCooldowns?: object
   automaticAccountSwitchFloors?: object
-  claudeManagedAccounts: readonly { id: string }[]
-  codexManagedAccounts: readonly { id: string }[]
+  claudeManagedAccounts: readonly { id: string; email: string }[]
+  codexManagedAccounts: readonly { id: string; email: string }[]
   providerAccountOrder?: Partial<Record<AccountMaker, readonly string[]>>
 }
 export interface SettingsStore {

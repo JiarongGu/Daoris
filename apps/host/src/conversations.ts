@@ -196,6 +196,11 @@ export async function openConversations({ data, state, commands, computer }: Ope
       const cut = await readSavedUsageLimitCut(host.deps.journalDatabase, sessionId)
       return cut?.turnItemId === turnItemId && cut.resetsAt === undefined && usageLimitCutContinuable(host.deps, sessionId, cut) ? 'later' : 'never'
     },
+    /** Whose account the agent of a conversation was last started under, where its maker has several. */
+    accountOf(sessionId: string): string | undefined {
+      const { provider, launchedAccount } = host.deps.store.getConversation(sessionId) ?? {}
+      return provider && launchedAccount?.accountId ? accounts.emailOf(provider, launchedAccount.accountId) : undefined
+    },
     /** A person's choice not to go on by itself, and to after all. */
     keepWaiting: ({ on, ...cut }: { on: boolean; sessionId: string; turnItemId: string; resetsAt: number }) => host.usageLimitContinue[on ? 'resume' : 'cancel'](cut),
     previewRewind: ({ sessionId, itemId }: { sessionId: string; itemId: string }) => previewRewind(host, sessionId, itemId),

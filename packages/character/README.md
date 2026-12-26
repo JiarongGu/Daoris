@@ -47,7 +47,7 @@
 
 | 给什么 | 怎么写 |
 | --- | --- |
-| 跑一轮 agent（`RunTurn`） | 按 `turn.maker` 选一家，把 `instructions`、`remembered`、`lines`、`question` 说给它，返回最后的话。agent 拿到这些话以后用 `hands.session` 说出会话编号，下一轮在 `turn.session` 里；没说之前都算没拿到。重启后接着做的一轮，`turn.unheard` 是其中还没拿到的 |
+| 跑一轮 agent（`RunTurn`） | 按 `turn.maker` 选一家，把 `instructions`、`remembered`、`lines`、`question` 说给它，返回最后的话。agent 拿到这些话以后用 `hands.session` 说出会话编号，下一轮在 `turn.session` 里；没说之前都算没拿到。重启后接着做的一轮，`turn.unheard` 是其中还没拿到的。职责变了要开新会话时，`turn.former` 是原来那个，先让它不再自己往下做 |
 | 轮次中间的事 | 要许可、要选择用 `hands.raise`；问同事用 `hands.ask`；记东西用 `hands.remember`；人插的话从 `hands.listen` 来；前一段答完、又去做后来的话时，先用 `hands.answered` 把前一段的答复说出来；有动静就 `hands.sign`，在等额度也算 |
 | 停和关 | `turn.signal` 中止时看原因：`Stopped` 是人停了它，停下 agent，把写到一半的交回来；别的是道衍要关了，抛错，下次启动接着做 |
 | 记忆（`Memory`） | `find` 按归属和这次的话找，`keep` 存一条，拿不准换掉谁时把可能的几条交回去 |

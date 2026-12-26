@@ -266,6 +266,8 @@ export async function openAccounts({ data, state, commands, computer }: Options)
       automaticSwitchAdapters: adapters
     },
     bindLimits: (home: string, accountId: string | null) => limits.bindClaudeRateLimits(home, accountId),
+    /** Whose account it is. */
+    emailOf: (agent: string, accountId: string) => (keepsAccounts(agent) ? maker(agent).saved().find(({ id }) => id === accountId)?.email : undefined),
 
     list,
     /** Opens the maker's own sign-in and waits for the person to finish it there. */

@@ -9,8 +9,8 @@
 //
 // Two messages it works on, and is done with. { writes: { file: text } } writes those. { job } begins the job in job.txt
 // and finishes it there. STAND_IN_LIMITS is a file that says until when which account is used up, { email: milliseconds }.
-// One that is stops between the two, and any other message finishes what was begun. Asked to sign in, it does so at once,
-// as whoever the file STAND_IN_PERSON names.
+// One that is stops between the two, and any other message finishes what was begun. One that is 'signed out' there does
+// nothing at all. Asked to sign in, it does so at once, as whoever the file STAND_IN_PERSON names.
 //
 // With STAND_IN_SCRIPT, a module, it works through that instead and ends its turn: see ./notice.mjs. While the file
 // STAND_IN_BROKEN names is there, it does not start.
@@ -80,7 +80,8 @@ if (SIGN_IN && args.includes('login')) {
   process.exit(0)
 }
 const email = SIGN_IN && existsSync(SIGN_IN.file) ? SIGN_IN.email() : undefined
-const usedUpUntil = () => (process.env.STAND_IN_LIMITS && JSON.parse(readFileSync(process.env.STAND_IN_LIMITS, 'utf8'))[email]) || 0
+const standing = () => process.env.STAND_IN_LIMITS && JSON.parse(readFileSync(process.env.STAND_IN_LIMITS, 'utf8'))[email]
+const usedUpUntil = () => Number(standing()) || 0
 
 const questions = JSON.parse(process.env.STAND_IN_QUESTIONS ?? 'null')
 const report = { pid: process.pid, account, email, planted, model: undefined, knows: [], resumed: false, heard: [], answer: null, stopped: false }
@@ -116,6 +117,7 @@ async function callTool(name, input) {
 
 /** The one thing it does; `say` puts each step into the maker's words. */
 async function turn(heard, say) {
+  if (standing() === 'signed out') return say.signedOut()
   if (script) {
     const stopped = new Promise((resolve) => (stop = () => resolve(false)))
     const text = heard.map((part) => part.text).join('')
@@ -328,6 +330,11 @@ const codex = {
           const { answers } = await ask(turnId, { id: turnId, method: 'item/tool/requestUserInput', params: request })
           return Object.fromEntries(asked.map(({ id, question }) => [question, answers[id].answers[0]]))
         },
+        signedOut() {
+          const error = { message: 'Your access token could not be refreshed. Please log out and sign in again.', codexErrorInfo: 'unauthorized', additionalDetails: null }
+          notify('error', { turnId, willRetry: false, error })
+          this.end('failed', error)
+        },
         fail(message) {
           const error = { message, codexErrorInfo: null, additionalDetails: null }
           notify('error', { turnId, willRetry: false, error })
@@ -448,6 +455,11 @@ function claudeStandIn() {
         async choose() {
           const asked = questions.map(({ question, options }) => ({ header: question, question, multiSelect: false, options: options.map((label) => ({ label, description: label })) }))
           return (await mayUse('AskUserQuestion', { questions: asked })).updatedInput.answers
+        },
+        signedOut() {
+          const text = 'Invalid API key · Please run /login'
+          say({ type: 'assistant', error: 'authentication_failed', message: { ...message([{ type: 'text', text }]), model: '<synthetic>' } })
+          this.end('success', { is_error: true, api_error_status: 401, result: text })
         },
         fail(text) {
           say({ type: 'assistant', error: 'rate_limit', message: { ...message([{ type: 'text', text }]), model: '<synthetic>' } })

@@ -134,6 +134,7 @@ export function beginTurn(seat: Id, calls: Message[], cutOff: number | undefined
       model: role.model,
       permissions: role.permissions,
       session: sessionId,
+      former: sessionId === undefined ? session?.id : undefined,
       instructions: introduce({
         role, project, colleagues: colleagues(), companion: companion === undefined ? undefined : get(kernel, 'companion', companion),
       }),

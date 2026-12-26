@@ -5,6 +5,7 @@ import {
   agentSessionSendBodyFingerprint,
   getStructuredAgentSessionHost,
   NATIVE_CHAT_USAGE_LIMIT_CONTINUE_MESSAGE,
+  readAgentSessionFailureFact,
   structuredAgentSessionRefusalLine,
   structuredAgentSessionSendBody,
   structuredAgentSessionSendTurn,
@@ -45,8 +46,8 @@ type Leave = Asked & {
 }
 
 /** One message to the agent. `given` is called when Orca passes it on, `reached` once the agent has it, and `missed` if it never
- *  will. */
-type Told = { clientMessageId: string; fingerprint: string; here: boolean; given?: (() => void) | undefined; reached(): void; missed(error: Error): void }
+ *  will. `root` is there for Orca's own words, which have the agent go on: the turn that a limit ended. */
+type Told = { clientMessageId: string; fingerprint: string; here: boolean; root?: string; given?: (() => void) | undefined; reached(): void; missed(error: Error): void }
 
 type At = { room: number; seat: number; session: string }
 export type Writing = At & { text: string }
@@ -55,7 +56,7 @@ export type Waiting = At & { waits: { maker: string; until: number | null } | nu
 
 type Rooms = {
   data: string
-  conversations: Pick<Conversations, 'create' | 'send' | 'respond' | 'cancel' | 'subscribe' | 'goesOn' | 'onStatus'>
+  conversations: Pick<Conversations, 'create' | 'send' | 'respond' | 'cancel' | 'subscribe' | 'goesOn' | 'onStatus' | 'accountOf'>
   tools: ReturnType<typeof openTools>
   writing(what: Writing): void
   waiting(what: Waiting): void
@@ -72,9 +73,9 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
     /** What its answer comes to so far, by the turns of its own it took. */
     const answer = new Map<string, string>()
     let soFar = ''
-    /** The agent's last turn, where a limit ended it and it goes on by itself. `judge` asks whether it still does, and `leave`
-     *  stops looking for when. */
-    let limited: { itemId: string; judge(): void; leave(): void } | undefined
+    /** The turn that a limit ended, where the agent goes on by itself. `itemId` is the last that came of it: the same turn, or a
+     *  later one on an account that was not signed in. `judge` asks whether it still goes on, and `leave` stops looking for when. */
+    let limited: { root: string; itemId: string; judge(): void; leave(): void } | undefined
     /** What is told only once the agent is done with what a limit had kept it from. */
     let later: readonly Line[] = []
     /** What waits in Orca's queue and will not go out by itself, by its id. */
@@ -143,15 +144,16 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
       const begin = rows.findLastIndex(({ body }) => body.kind === 'message' && body.role === 'user' && !isGoingOn(body))
       const turns = rows.slice(begin + 1).filter(({ body }) => body.kind === 'turn' && body.state !== 'running')
       const last = turns.at(-1)
-      if (!last || !isLimited(rows, last.itemId)) return false
+      const root = turns.findLast(({ itemId }) => failureOf(rows, itemId) === LIMITED)
+      if (!last || !root || (last !== root && failureOf(rows, last.itemId) !== SIGNED_OUT)) return false
       // Daoris was closed as Orca had just said so to it.
-      const on = goneOn(last.itemId)
+      const on = goneOn(last.itemId, root.itemId)
       if (on && !turnOf(placed(on))) return false
       for (const { itemId } of turns) answer.set(itemId, structuredAgentSessionTurnReply(rows, itemId).prose)
       soFar = wholeOf(answer)
       later = unheard
       if (!later.length) reached()
-      hold(last.itemId, structuredAgentSessionTurnFailureLine(rows, last.itemId) ?? `${turn.maker} could not finish`)
+      hold(root.itemId, last.itemId, structuredAgentSessionTurnFailureLine(rows, last.itemId) ?? `${turn.maker} could not finish`)
       settle()
       return true
     }
@@ -186,13 +188,13 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
     }
 
     /** What Orca said to the agent to have it go on after that turn, once something came of it. */
-    function goneOn(itemId: string): Told | undefined {
+    function goneOn(itemId: string, root: string): Told | undefined {
       const rows = [...items.values()]
       const since = rows.slice(rows.findIndex((row) => row.itemId === itemId) + 1 || rows.length)
       const words = new Set(since.flatMap(({ itemId, body }) => (isGoingOn(body) ? itemId : [])))
       return [...submissions.values()]
         .filter(({ clientMessageId }) => words.has(agentJournalSubmissionKey(clientMessageId)))
-        .map(({ clientMessageId, payloadFingerprint }): Told => ({ clientMessageId, fingerprint: payloadFingerprint, here: true, reached() {}, missed() {} }))
+        .map(({ clientMessageId, payloadFingerprint }): Told => ({ clientMessageId, fingerprint: payloadFingerprint, here: true, root, reached() {}, missed() {} }))
         .find((one) => turnOf(placed(one)) || ['refused', 'none'].includes(placed(one).kind))
     }
 
@@ -282,15 +284,23 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
       settle()
     }
 
-    /** A limit ended the agent's turn. Orca goes on with it on the next account that has room, or when one has again, so it is
-     *  not over, unless Orca says that it will not. */
-    function hold(itemId: string, why: string): void {
+    /** Why the agent could not go on, and where it was not signed in, as whom the person has to sign in again. */
+    function reasonOf(kind: string | undefined, line: string): string {
+      const account = kind === SIGNED_OUT ? conversations.accountOf(sessionId) : undefined
+      return account ? `Sign in to ${account} again: ${line}` : line
+    }
+
+    /** A limit ended the agent's turn, `root`. Orca goes on with it on the next account that has room, or when one has again, so
+     *  it is not over, unless Orca says that it will not. The next account may not be signed in, and then Orca looks further:
+     *  `itemId` is what came of that. */
+    function hold(root: string, itemId: string, why: string, kind?: string): void {
       let said: number | null | undefined
       const say = (until: number | null) => {
         if (until !== said) waiting({ room: turn.room, seat: turn.seat, session: sessionId, waits: { maker: turn.maker, until: (said = until) } })
       }
       let unfollow = () => {}
       const here = (limited = {
+        root,
         itemId,
         judge: () => void judge().catch(end),
         leave() {
@@ -300,7 +310,7 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
         }
       })
       async function judge(): Promise<void> {
-        const goesOn = await conversations.goesOn(sessionId, itemId)
+        const goesOn = await conversations.goesOn(sessionId, root)
         if (limited !== here || ended || turn.signal.aborted || goesOn === 'now') return
         if (goesOn === 'later') return say(said ?? null)
         // Orca does not go on with it where the agent was told something since, and that stands for what the limit left
@@ -308,11 +318,19 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
         if (busy) return
         here.leave()
         if (told.length) return settle()
-        await pass(new Error(why))
+        const reason = reasonOf(kind, why)
+        // Once this is told, nobody listens any more. Signed in to again, the account would have Orca go on all the same.
+        await conversations.cancel({ sessionId }).catch((error) => console.error('an agent may go on by itself', error))
+        if (turn.signal.aborted) return end({ text: soFar })
+        await pass(new Error(reason))
       }
       unfollow = conversations.onStatus(({ sessionId: of, status, usageLimitContinue: wait }) => {
         if (of !== sessionId || limited !== here) return
-        if (wait?.turnItemId !== itemId) return status === 'idle' && said ? say(null) : undefined
+        if (wait?.turnItemId !== root) {
+          if (status !== 'idle') return
+          if (said) say(null)
+          return here.judge()
+        }
         if (wait.state === 'scheduled') say(Math.min(wait.switchResetAt ?? Infinity, wait.continueAt ?? wait.resetsAt))
         else here.judge()
       })
@@ -359,7 +377,7 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
       if (limited) {
         // The agent goes on with Orca's own words to it, or with something it was told meanwhile. Those stand for what the limit
         // left unanswered.
-        const on = goneOn(limited.itemId)
+        const on = goneOn(limited.itemId, limited.root)
         if (!on && !told.some((one) => turnOf(placed(one)))) return
         if (on) told.unshift(on)
         limited.leave()
@@ -383,6 +401,7 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
       if (open) return
 
       let why: string | undefined
+      let kind: string | undefined
       told.splice(0, together.length)
       if (own) {
         // Ended only to take the words that come next, it is not over yet.
@@ -390,13 +409,17 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
         const cut = own.turn.state !== 'completed' && !own.turn.steered
         if (cut || own.turn.outcome === 'failure') {
           why = structuredAgentSessionTurnFailureLine(rows, own.itemId) ?? `${turn.maker} ${cut ? 'was cut short' : 'could not finish'}`
-          if (!turn.signal.aborted && isLimited(rows, own.itemId)) return hold(own.itemId, why)
+          kind = failureOf(rows, own.itemId)
+          if (!turn.signal.aborted && kind === LIMITED) return hold(own.itemId, own.itemId, why)
+          if (!turn.signal.aborted && kind === SIGNED_OUT && first.root) return hold(first.root, own.itemId, why, kind)
         }
       } else if (at.kind !== 'shared') {
         why = (at.kind === 'refused' && structuredAgentSessionRefusalLine(at.rejection, turn.maker)) || `${turn.maker} did not take the message`
+        kind = at.kind === 'refused' ? readAgentSessionFailureFact(at.rejection)?.kind : undefined
         if (at.kind !== 'unsent') told.shift()!.missed(new Error(why))
+        if (!turn.signal.aborted && kind === SIGNED_OUT && first.root) return hold(first.root, agentJournalSubmissionKey(first.clientMessageId), why, kind)
       }
-      pass(why === undefined || turn.signal.aborted ? undefined : new Error(why)).catch(end)
+      pass(why === undefined || turn.signal.aborted ? undefined : new Error(reasonOf(kind, why))).catch(end)
     }
 
     function prompted(item: Item, body: Approval | Question): void {
@@ -449,7 +472,9 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
     }
   }
 
-  async function open({ maker, model, folder, room, permissions }: Turn): Promise<string> {
+  async function open({ maker, model, folder, room, permissions, former }: Turn): Promise<string> {
+    // It may still wait for an account to have room, and would then do the same work again.
+    if (former) await conversations.cancel({ sessionId: former }).catch((error) => console.error('an agent may go on by itself', error))
     const workspace = folder ?? join(data, 'rooms', String(room))
     mkdirSync(workspace, { recursive: true })
     const { sessionId } = await conversations.create({ agent: maker, workspace, model, ...(permissions === undefined ? {} : { permission: permissions as PermissionMode }) }, tools.tools)
@@ -457,8 +482,10 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
   }
 }
 
-/** Whether a limit ended the turn. */
-const isLimited = (rows: readonly Item[], turnItemId: string): boolean => structuredAgentSessionTurnFailure(rows, turnItemId)?.kind === 'usageLimitReached'
+/** The two reasons why Orca goes on with an agent on another account. */
+const LIMITED = 'usageLimitReached'
+const SIGNED_OUT = 'notSignedIn'
+const failureOf = (rows: readonly Item[], turnItemId: string): string | undefined => structuredAgentSessionTurnFailure(rows, turnItemId)?.kind
 /** Whether it is what Orca says to an agent to have it go on after that. */
 const isGoingOn = (body: Item['body']): boolean => body.kind === 'message' && body.blocks[0]?.text === NATIVE_CHAT_USAGE_LIMIT_CONTINUE_MESSAGE
 

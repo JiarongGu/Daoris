@@ -39,8 +39,9 @@ const GIT = join(execFileSync('git', ['--exec-path'], { encoding: 'utf8' }).trim
 const WINDOWS = process.env.SystemRoot ?? 'C:\\Windows'
 const PROGRAMS = [GIT, join(WINDOWS, 'System32'), join(WINDOWS, 'System32', 'WindowsPowerShell', 'v1.0')]
 
-/** Says until when each account is used up. */
-export const limit = (at: (...path: string[]) => string, until: Record<string, number>) => writeFileSync(at('limits.json'), JSON.stringify(until))
+/** Says until when each account is used up, or that its maker does not know it any more. */
+export type Limits = Record<string, number | 'signed out'>
+export const limit = (at: (...path: string[]) => string, until: Limits) => writeFileSync(at('limits.json'), JSON.stringify(until))
 /** Orca saves within a second who is used up. Killed before that, it tries them once more, and then waits two minutes for
  *  Claude's limits, which no test can read. */
 export const saved = () => new Promise((next) => setTimeout(next, 2_000))

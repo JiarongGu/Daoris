@@ -40,6 +40,8 @@ export { readSavedUsageLimitCut } from '../../../refs/orca/src/main/native-chat/
 export { usageLimitCutContinuable } from '../../../refs/orca/src/main/native-chat/agent-session-wire/recovery/structured-agent-session-usage-limit-disposition'
 /** Why a turn failed, or why a message was refused before any. */
 export { structuredAgentSessionRefusalLine, structuredAgentSessionTurnFailure, structuredAgentSessionTurnFailureLine } from '../../../refs/orca/src/shared/agent-session/requests/structured-agent-session-turn-failure'
+/** What such a refusal is about. */
+export { readAgentSessionFailureFact } from '../../../refs/orca/src/shared/agent-session/failures/agent-session-failure'
 /** Whether a tool call may change something, read from its shell command where it has one. */
 export { toolCallHasSideEffects } from '../../../refs/orca/src/shared/agent-session/requests/tool-call-side-effects'
 /** What a tool was given, out of the text some makers wrap it in. */

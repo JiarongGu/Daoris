@@ -29,6 +29,8 @@ export interface Turn {
   readonly lines: readonly Line[]
   /** What the turn is to answer. With options, `Reply.choice` names one, or the question goes on to the next. */
   readonly question?: Asked & { readonly from: string } | undefined
+  /** The session the seat had before its role was another. The room goes on without it. */
+  readonly former?: string | undefined
   /** This turn began before a restart. The answers it had been waiting for are among the lines. */
   readonly resumed: boolean
   /** Of the lines, those that came after what the agent has. Left out where it has not even what the turn begins with. */
