@@ -1,3 +1,4 @@
+export { preferenceWords, usePreferenceWords, type PreferenceWords } from "./words.ts";
 export * from "./settings.tsx";
 export * from "./shell.tsx";
 export * from "./rows.tsx";

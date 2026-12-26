@@ -48,7 +48,7 @@ function NewProject() {
 |几格合成一格|`InputGroup`|
 |可增减、可排序的几行|`ListEditor`、`KeyValueEditor`、`ConditionEditor`|
 |带格式的正文|`RichEditor`，只看用 `RichText`|
-|带文件|`AttachmentEditor`；撰写框里用 `AttachmentTray`|
+|带文件|`AttachmentEditor`|
 |给助手或同事发消息|`Composer`|
 |从一列东西里选中几项做事|`SelectableList`；两栏来回挪用 `TransferList`|
 
@@ -297,52 +297,15 @@ const triggers = [
 
 ## 附件
 
-```tsx
-const attachments = useAttachments({
-  accept: ".pdf,image/*",
-  maxSize: 20 * 1024 * 1024,
-  maxCount: 8,
-  upload: async (item, { signal, onProgress }) => {
-    const { id } = await send(item.file, { signal, onProgress });
-    return { remote: id };
-  },
-});
+`AttachmentEditor` 显示一份附件清单：能选、能拖、能粘贴，能改名、写说明、排序、替换、裁图、改文本、暂停、重试。清单由外面拿着，从 `items` 给进来；人做了什么从 `onAdd`、`onRemove`、`onRename`、`onCaption`、`onMove`、`onReplace`、`onRetry`、`onPause` 出去，没给的就没有对应的按钮。上传、排队、中止都不在这里。
 
-<AttachmentEditor attachments={attachments} layout="list" captions />
-```
+`accept`、`maxSize`、`maxFiles` 是收文件的规矩，不合格的不会进 `onAdd`，原因写在旁边。一项的 `state` 是 `queued`、`running`、`paused`、`done`、`failed`，不写就是已经可用；文本类带 `text`，图片带 `url`。
 
-`upload` 不给就不上传，加进来立即可用。`onProgress` 收 0 到 1。抛错时这一项变成失败，说明就是错误的文字，可以重试。暂停和移除会中止 `signal`。`parallel` 是同时传几个。
-
-一项的 `state` 是 `waiting`、`uploading`、`paused`、`ready`、`failed`。文本类附件带 `text`，图片带 `url`。
-
-`AttachmentEditor` 能改名、写说明、排序、替换、裁图、改文本、暂停、重试；移除后八秒内可以撤销。能选、能拖、能粘贴，也收整个文件夹。不合格的会写明原因。`AttachmentTray` 是撰写框里的小样子，`AttachmentPreview` 是看大图和文本的对话框。
-
-`store` 上可以直接调用：`add`、`addText`、`remove`、`restore`、`rename`、`caption`、`move`、`replace`、`setText`、`retry`、`pause`、`take`、`giveBack`、`clear`。
+`AttachmentPreview` 是看大图和文本的对话框，`FileButton` 是打开系统选择框的按钮。
 
 ## 撰写框
 
-```tsx
-<Composer
-  value={draft}
-  onValueChange={setDraft}
-  onSend={async ({ markdown, attachments }) => post(markdown, attachments)}
-  busy={working}
-  onStop={stop}
-  attachments={attachments}
-  triggers={triggers}
-  history={sent}
-  start={<Select look="quiet" size="sm" aria-label="模型" options={models} />}
-/>
-```
-
-- 发送时先清空，再调用 `onSend`。返回 `false` 或抛错，文字和附件都放回来，并在下面写明原因；这期间新写的接在后面。
-- `busy` 时，没写字的按钮是停止，写了字就是照常发送。要不要排队由应用决定，用 `queue`、`onQueueEdit`、`onQueueRemove` 显示。
-- 附件还在上传、超过 `limit`、`disabled` 时发不出去，并说明为什么。
-- 空着按 ↑ 取回 `history` 里的上一条，↓ 往回走。
-- 粘贴超过 `longPaste`（默认 6000）个字时转成文本附件。
-- `sendOn="mod-enter"` 时回车换行，Ctrl/⌘+回车发送。选字时的回车不会发送。
-- `references` 是引用的原文，`start`、`end`、`note` 是三处可以放东西的地方。
-
+写给智能体的话用 `prompt` 组的 `PromptComposer`。
 ## 多选列表
 
 `SelectableList` 的 `behavior`：`replace` 像文件管理器，点一下只选它；`toggle` 像勾选清单，点一下就是加减。`marquee` 能在空白处拖出一个框，`checks` 显示勾选框，`actions` 是选中后顶上的一条。

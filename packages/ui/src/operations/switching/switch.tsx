@@ -1,20 +1,21 @@
 // 半路换人、换型号。对方的窗口有多大、带什么过去、哪些只带摘要，换之前就看得清楚。
-import { CheckInput } from "../../foundation/check.tsx";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { commandKey, isComposing } from "../../foundation/utils.ts";
 import { carried, fitCarry, roomOf, sizeOf, wayOf, type CarryItem, type CarryWay } from "../core/carry.ts";
 import type { LimitLevel } from "../core/limits.ts";
+import { fold } from "../../foundation/search.ts";
 import { useWords } from "../settings.tsx";
 import type { Handled, Participant } from "../types.ts";
 import { useAct } from "../parts/act.ts";
 import { Problem } from "../parts/bits.tsx";
-import { Button, Dialog, DialogClose, Field, Icon, ParticipantMark, Segmented, TextArea, useLatest, type IconName, Badge } from "../parts/shared.ts";
+import { Button, cx, Dialog, DialogClose, Field, Icon, ParticipantMark, RadioGroup, SearchField, Segmented, TextArea, useLatest, type IconName, Badge } from "../parts/shared.ts";
 import "../base.css";
 import "./switch.css";
 
 export interface SwitchTarget {
   who: Participant;
-  /** 对方一次能装多少字元。 */
-  window: number;
+  /** 对方一次能装多少字元。不知道就不写，也就不算装不装得下。 */
+  window?: number;
   /** 给它开工留的余地。默认留两成。 */
   reserve?: number;
   limit?: LimitLevel;
@@ -31,33 +32,33 @@ export interface CarryListProps {
   items: readonly CarryItem[];
   plan: Readonly<Record<string, CarryWay>>;
   onChange: (plan: Record<string, CarryWay>) => void;
-  /** 装得下多少。 */
-  room: number;
+  /** 装得下多少。不知道就不写。 */
+  room?: number | undefined;
   disabled?: boolean;
 }
 
 /** 带什么过去。上面一条按种类分色，超出的部分看得见；每一件可以原样、只带摘要、不带。 */
 export function CarryList({ items, plan, onChange, room, disabled }: CarryListProps) {
-  const words = useWords(), w = words.switching, total = carried(items, plan), over = total > room, scale = Math.max(total, room, 1);
-  const best = useMemo(() => fitCarry(items, room), [items, room]), fits = carried(items, best) <= room;
+  const words = useWords(), w = words.switching, total = carried(items, plan), over = room !== undefined && total > room, scale = Math.max(total, room ?? 0, 1);
+  const best = useMemo(() => room === undefined ? undefined : fitCarry(items, room), [items, room]), fits = !!best && carried(items, best) <= room!;
   return (
     <div className="du-operations du-operations-carry">
       <div className="du-operations-carry-head">
         <h4>{w.carries}</h4>
-        <span data-over={over || undefined} role="status">{over ? w.over(words.size(total - room)) : w.fits(words.size(total), words.size(room))}</span>
-        {over && fits && <Button size="xs" variant="soft" tone="accent" disabled={disabled} onClick={() => onChange(best)}>{w.makeFit}</Button>}
+        {room !== undefined && <span data-over={over || undefined} role="status">{over ? w.over(words.size(total - room)) : w.fits(words.size(total), words.size(room))}</span>}
+        {over && fits && <Button size="xs" variant="soft" tone="accent" disabled={disabled} onClick={() => onChange(best!)}>{w.makeFit}</Button>}
       </div>
-      <div className="du-operations-carry-bar" role="img" aria-label={w.fits(words.size(total), words.size(room))}>
+      {room !== undefined && <div className="du-operations-carry-bar" role="img" aria-label={w.fits(words.size(total), words.size(room))}>
         {items.map((item, at) => { const size = sizeOf(item, plan); return size > 0 && <i key={item.id} data-hue={at % 8 + 1} data-brief={wayOf(item, plan) === "brief" || undefined} style={{ inlineSize: `${(size / scale) * 100}%` }} title={`${item.label} · ${words.size(size)}`} />; })}
         <b style={{ insetInlineStart: `${(room / scale) * 100}%` }} />
-      </div>
+      </div>}
       <ul>
         {items.map((item, at) => {
           const way = wayOf(item, plan);
           return (
             <li key={item.id} data-way={way}>
               <span className="du-operations-carry-mark" data-hue={at % 8 + 1}><Icon name={itemIcon[item.kind]} size="sm" /></span>
-              <span className="du-operations-carry-words"><span>{item.label}</span><small>{words.size(sizeOf(item, plan))}{item.detail && ` · ${item.detail}`}</small></span>
+              <span className="du-operations-carry-words"><span>{item.label}</span><small>{[item.size !== undefined && words.size(sizeOf(item, plan)), item.detail].filter(Boolean).join(" · ")}</small></span>
               {item.fixed ? <Badge icon="lock">{w.always}</Badge> : (
                 <Segmented<CarryWay> size="sm" aria-label={w.wayOf(item.label)} value={way} disabled={disabled} onChange={(next: CarryWay) => onChange({ ...plan, [item.id]: next })}
                   options={(["whole", "brief", "leave"] as const).filter((one) => one !== "brief" || item.brief !== undefined).map((one) => ({ value: one, label: w.ways[one] }))} />
@@ -76,58 +77,86 @@ export interface SwitchRequest {
   note: string;
 }
 
-export interface SwitchDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+export interface SwitchFormProps {
+  /** 现在由谁做。 */
   from: Participant;
   targets: readonly SwitchTarget[];
-  items: readonly CarryItem[];
+  items?: readonly CarryItem[];
   /** 选了一个人。宿主可以据此重新量一遍大小。 */
   onTarget?: (who: string) => void;
   onSwitch: (request: SwitchRequest) => Handled;
 }
 
-export function SwitchDialog({ open, onOpenChange, from, targets, items, onTarget, onSwitch }: SwitchDialogProps) {
-  const words = useWords(), w = words.switching, act = useAct(), name = useId(), clear = act.clear, tell = useLatest(onTarget);
+const nothing: readonly CarryItem[] = [], seekable = 6;
+
+/** 挑谁来接、带什么过去、留一句话。放在哪里、按钮怎么摆由外面定。 */
+function useSwitch({ targets, items = nothing, onTarget, onSwitch }: SwitchFormProps, open = true) {
+  const words = useWords(), w = words.switching, act = useAct(), clear = act.clear, tell = useLatest(onTarget), [query, setQuery] = useState("");
   const [to, setTo] = useState<string>(), [plan, setPlan] = useState<Record<string, CarryWay>>({}), [note, setNote] = useState("");
-  const target = targets.find((one) => one.who.id === to), room = target ? roomOf(target) : 0;
+  const target = targets.find((one) => one.who.id === to), room = target && roomOf(target);
   const take = (id: string) => {
-    const next = targets.find((one) => one.who.id === id);
+    const next = targets.find((one) => one.who.id === id), fits = next && roomOf(next);
     if (!next) return;
     setTo(id);
     // 换一个窗口大小不同的人，带法要重新配。
-    setPlan(fitCarry(items, roomOf(next)));
+    setPlan(fits === undefined ? {} : fitCarry(items, fits));
     tell(id);
   };
   useEffect(() => {
     if (!open) return;
-    clear(); setNote("");
+    clear(); setNote(""); setQuery("");
     const first = targets.find((one) => one.recommended && !one.blocked) ?? targets.find((one) => !one.blocked && one.limit !== "spent");
     if (first) take(first.who.id); else setTo(undefined);
     // 只在打开时重选：开着的时候名单变了，不改动人已经选好的。
   }, [open]);
-  const over = carried(items, plan) > room, why = !target ? w.needTarget : over ? w.tooMuch : undefined;
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange} width="lg" title={w.title} description={w.detail(from.name)} busy={!!act.busy}
-      footer={<><DialogClose><Button disabled={!!act.busy}>{words.cancel}</Button></DialogClose><Button variant="solid" busy={!!act.busy} busyLabel={w.going} disabledReason={why} onClick={() => to && act.run("switch", () => onSwitch({ to, plan: Object.fromEntries(items.map((item) => [item.id, wayOf(item, plan)])), note: note.trim() }), () => onOpenChange(false))}>{target ? w.go(target.who.name) : w.goAny}</Button></>}>
+  const shown = targets.filter(({ who }) => !query.trim() || fold([who.name, who.role, who.maker, who.model].join(" ")).includes(fold(query.trim())));
+  const over = room !== undefined && carried(items, plan) > room, why = !target ? w.needTarget : over ? w.tooMuch : undefined;
+  const go = () => { if (to && !why) act.run("switch", () => onSwitch({ to, plan: Object.fromEntries(items.map((item) => [item.id, wayOf(item, plan)])), note: note.trim() })); };
+  return {
+    busy: !!act.busy, go,
+    confirm: <Button variant="solid" busy={!!act.busy} busyLabel={w.going} disabledReason={why} onClick={go}>{target ? w.go(target.who.name) : w.goAny}</Button>,
+    body: (
       <div className="du-operations du-operations-stack">
-        <div className="du-operations-options du-operations-targets" role="radiogroup" aria-label={w.to}>
-          {targets.map((one) => (
-            <label key={one.who.id} className="du-operations-option">
-              <CheckInput type="radio" name={name} checked={one.who.id === to} disabled={!!one.blocked || !!act.busy} onChange={() => take(one.who.id)} />
-              <ParticipantMark who={one.who} size="sm" />
-              <span className="du-operations-option-words">
-                <span>{one.who.name}{one.recommended && <Badge tone="accent">{words.recommended}</Badge>}{one.limit === "close" && <Badge tone="warning">{words.limits.close}</Badge>}{one.limit === "spent" && <Badge tone="danger">{words.limits.spent}</Badge>}</span>
-                <span>{one.blocked ?? [one.who.maker, one.who.model].filter(Boolean).join(" ")}</span>
-                <span>{[words.size(one.window), one.detail].filter(Boolean).join(" · ")}</span>
-              </span>
-            </label>
-          ))}
-        </div>
-        {target && <CarryList items={items} plan={plan} room={room} disabled={!!act.busy} onChange={setPlan} />}
+        {targets.length > seekable && <SearchField size="sm" label={w.find} value={query} onChange={setQuery} />}
+        <RadioGroup layout="cards" size="sm" aria-label={w.to} value={to ?? null} disabled={!!act.busy} onChange={take} options={shown.map((one) => ({
+          value: one.who.id, disabledReason: one.blocked, icon: <ParticipantMark who={one.who} size="sm" />, note: one.recommended ? words.recommended : undefined,
+          label: <>{one.who.name}{one.limit === "close" && <Badge size="sm" tone="warning">{words.limits.close}</Badge>}{one.limit === "spent" && <Badge size="sm" tone="danger">{words.limits.spent}</Badge>}</>,
+          description: [one.who.role, [one.who.maker, one.who.model].filter(Boolean).join(" "), one.window !== undefined && words.size(one.window), one.detail].filter(Boolean).join(" · "),
+        }))} />
+        {!shown.length && <p className="du-operations-quiet">{words.noMatch(query.trim())}</p>}
+        {target && items.length > 0 && <CarryList items={items} plan={plan} room={room} disabled={!!act.busy} onChange={setPlan} />}
         <Field label={w.note} optional><TextArea value={note} onChange={setNote} minRows={2} maxRows={6} placeholder={w.noteHint} /></Field>
         <Problem>{act.problem}</Problem>
       </div>
-    </Dialog>
+    ),
+  };
+}
+
+/** 直接放在页面或旁边栏里的一份。Ctrl 加回车交出去，Esc 不交了。 */
+export function SwitchForm({ onCancel, className, ...props }: SwitchFormProps & { onCancel?: () => void; className?: string }) {
+  const words = useWords(), { body, confirm, busy, go } = useSwitch(props);
+  return (
+    <section aria-label={words.switching.title} className={cx("du-operations du-operations-stack", className)} onKeyDown={(event) => {
+      if (event.defaultPrevented || isComposing(event)) return;
+      if (event.key === "Enter" && commandKey(event)) { event.preventDefault(); go(); }
+      else if (event.key === "Escape" && onCancel && !busy) { event.preventDefault(); event.stopPropagation(); onCancel(); }
+    }}>
+      {body}
+      <div className="du-operations-acts">{confirm}{onCancel && <Button variant="ghost" disabled={busy} onClick={onCancel}>{words.cancel}</Button>}</div>
+    </section>
+  );
+}
+
+export interface SwitchDialogProps extends SwitchFormProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+/** 同一份，放在对话框里。 */
+export function SwitchDialog({ open, onOpenChange, ...props }: SwitchDialogProps) {
+  const words = useWords(), w = words.switching, { body, confirm, busy } = useSwitch(props, open);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange} width="lg" title={w.title} description={w.detail(props.from.name)} busy={busy}
+      footer={<><DialogClose><Button disabled={busy}>{words.cancel}</Button></DialogClose>{confirm}</>}>{body}</Dialog>
   );
 }

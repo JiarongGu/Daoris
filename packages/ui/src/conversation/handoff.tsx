@@ -1,12 +1,9 @@
 // Work that goes from one agent to another: its line in the flow, the form that sends it, and everyone who has had it.
-import { Area } from "../foundation/input.tsx";
-import { CheckInput } from "../foundation/check.tsx";
-import { SearchField } from "../forms/inputs/Text.tsx";
-import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useId, useRef, useState } from "react";
 import { previewText } from "@daoris/documents";
 import { type IconName, Icon } from "../foundation/icon.tsx";
 import { Button, IconButton } from "../foundation/button.tsx";
-import { composing, stride, useAction, useSize } from "./core/hooks";
+import { useAction, useSize } from "./core/hooks";
 import { useFoldable } from "./core/seek";
 import { longFold, rowsOf } from "./core/text";
 import { Problem } from "./parts/bar";
@@ -18,7 +15,7 @@ import { Prose } from "./prose";
 import { useReadingWords } from "./reading-words";
 import { WorkLine } from "./tool-card";
 import { useWords } from "./provider";
-import type { ConversationHandlers, ConversationSize, HandoffAct, HandoffCandidate, HandoffData, HandoffDraft, HandoffItem, HandoffStop, Handled, RunState } from "./types";
+import type { ConversationHandlers, ConversationSize, HandoffAct, HandoffData, HandoffItem, HandoffStop, Handled, RunState } from "./types";
 import "./base.css";
 import "./handoff.css";
 import "./reading.css";
@@ -97,72 +94,6 @@ export function HandoffCard({ handoff, onAct, acts, onOpenItem, onOpenParticipan
       {rowsOf([note, reason, outcome].filter(Boolean).join("\n")) > longFold && <FoldEnd id={id} onTurn={press} />}
     </div></Fold>
   </section>;
-}
-
-export interface HandoffFormProps {
-  candidates: HandoffCandidate[];
-  /** 可以一起带上的材料，默认全选。 */
-  items?: HandoffItem[];
-  /** 现在由谁负责，候选人里不再出现这一位。 */
-  from?: string;
-  /** 打开时先填好的内容。 */
-  initial?: Partial<HandoffDraft>;
-  onSubmit: (draft: HandoffDraft) => Handled;
-  onCancel?: () => void;
-  size?: ConversationSize;
-}
-
-const seekable = 6;
-
-export function HandoffForm({ candidates, items = [], from, initial, onSubmit, onCancel, size }: HandoffFormProps) {
-  const words = useWords(), scale = useSize(size), say = words.handoff, submit = useAction(onSubmit), [to, setTo] = useState(initial?.to), [note, setNote] = useState(initial?.note ?? ""), [need, setNeed] = useState(false), [query, setQuery] = useState("");
-  const [taken, setTaken] = useState<ReadonlySet<string>>(() => new Set(initial?.items ?? items.map(({ id }) => id))), list = useRef<HTMLDivElement>(null), ids = useId();
-  const people = useMemo(() => {
-    const asked = query.trim().toLowerCase();
-    return candidates.filter(({ participant }) => participant.id !== from && (!asked || [participant.name, participant.role, participant.maker, participant.model].some(value => value?.toLowerCase().includes(asked))));
-  }, [candidates, from, query]);
-  const can = (candidate: HandoffCandidate) => candidate.availability !== "off" && candidate.availability !== "full", able = people.filter(can);
-  const stop = able.some(({ participant }) => participant.id === to) ? to : able[0]?.participant.id;
-  const choose = (id: string) => { setTo(id); setNeed(false); submit.clear(); };
-  const send = async () => {
-    if (!to) { setNeed(true); list.current?.querySelector<HTMLElement>("[role=radio][tabindex='0']")?.focus(); return; }
-    await submit.run({ to, note: note.trim(), items: items.filter(({ id }) => taken.has(id)).map(({ id }) => id) });
-  };
-  const move = (event: KeyboardEvent) => {
-    const at = able.findIndex(({ participant }) => participant.id === (document.activeElement as HTMLElement | null)?.dataset.who), next = stride(event.key, at, able.length, "both", true);
-    const chosen = next === undefined ? undefined : able[next];
-    if (!chosen) return;
-    event.preventDefault();
-    choose(chosen.participant.id);
-    list.current?.querySelector<HTMLElement>(`[data-who="${CSS.escape(chosen.participant.id)}"]`)?.focus();
-  };
-  const keyed = (event: KeyboardEvent) => {
-    if (composing(event)) return;
-    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); void send(); }
-    else if (event.key === "Escape" && onCancel && !submit.busy) { event.preventDefault(); event.stopPropagation(); onCancel(); }
-  };
-  return <form className="du-conversation du-conversation-handoff-form" data-size={scale} onSubmit={event => { event.preventDefault(); void send(); }} onKeyDown={keyed}>
-    <fieldset disabled={submit.busy}>
-      <legend id={`${ids}-to`}>{say.title}</legend>
-      {candidates.length > seekable && <SearchField size="sm" label={say.search} value={query} onChange={setQuery} />}
-      <div ref={list} role="radiogroup" aria-labelledby={`${ids}-to`} aria-invalid={need || undefined} className="du-conversation-candidates" onKeyDown={move}>
-        {people.map(candidate => {
-          const { participant, availability = "free", detail, suits } = candidate, able = can(candidate), on = participant.id === to;
-          return <button key={participant.id} type="button" role="radio" aria-checked={on} aria-disabled={!able || undefined} data-who={participant.id} tabIndex={participant.id === stop ? 0 : -1} onClick={() => able && choose(participant.id)}>
-            <ParticipantMark who={participant} size="md" /><span><ParticipantName who={participant} />{suits && <small>{suits}</small>}</span>
-            <span className="du-conversation-candidate-state" data-availability={availability}><span><i />{say.availability[availability]}</span>{detail && <small>{detail}</small>}</span>
-          </button>;
-        })}
-        {!people.length && <p className="du-conversation-handoff-none">{say.none}</p>}
-      </div>
-    </fieldset>
-    {items.length > 0 && <fieldset disabled={submit.busy}><legend>{say.chooseItems}<button type="button" onClick={() => setTaken(taken.size === items.length ? new Set() : new Set(items.map(({ id }) => id)))}>{taken.size === items.length ? say.nothing : say.all}</button></legend>
-      <div className="du-conversation-handoff-picks">{items.map(item => <label key={item.id}><CheckInput checked={taken.has(item.id)} onChange={on => { const next = new Set(taken); if (on) next.add(item.id); else next.delete(item.id); setTaken(next); }} />
-        <Icon name={itemIcons[item.kind]} /><span>{item.label}{item.detail && <small>{item.detail}</small>}</span></label>)}</div></fieldset>}
-    <fieldset disabled={submit.busy}><legend><label htmlFor={`${ids}-note`}>{say.noteLabel}</label><small>{words.optional}</small></legend><Area size="sm" id={`${ids}-note`} minRows={3} value={note} placeholder={say.noteHint} onChange={setNote} /></fieldset>
-    {need && <Problem>{say.needOne}</Problem>}<Problem>{submit.problem}</Problem>
-    <div className="du-conversation-acts"><Button size="sm" variant="solid" busy={submit.busy} onClick={() => void send()}>{say.submit}</Button>{onCancel && <Button size="sm" variant="ghost" disabled={submit.busy} onClick={onCancel}>{words.cancel}</Button>}</div>
-  </form>;
 }
 
 export interface HandoffTrailProps { stops: HandoffStop[]; current?: string; onOpen?: (stop: HandoffStop) => void; size?: ConversationSize }

@@ -4,7 +4,7 @@
   box-sizing: border-box;
 }
 
-:where(.du-forms-field, .du-forms-group, .du-forms-form, .du-forms-bar, .du-forms-issues, .du-forms-frame, .du-forms-popup, .du-forms-choices, .du-forms-chips, .du-forms-option-line, .du-forms-slider, .du-forms-pin, .du-forms-multi, .du-forms-select, .du-forms-combo, .du-forms-rich, .du-forms-prose, .du-forms-attach, .du-forms-tray, .du-forms-rows, .du-forms-conditions, .du-forms-composer-box, .du-forms-selectable, .du-forms-transfer, .du-forms-tree, .du-forms-inline) {
+:where(.du-forms-field, .du-forms-group, .du-forms-form, .du-forms-bar, .du-forms-issues, .du-forms-frame, .du-forms-popup, .du-forms-choices, .du-forms-chips, .du-forms-option-line, .du-forms-slider, .du-forms-pin, .du-forms-multi, .du-forms-select, .du-forms-combo, .du-forms-rich, .du-forms-prose, .du-forms-attach, .du-forms-rows, .du-forms-conditions, .du-forms-selectable, .du-forms-transfer, .du-forms-tree, .du-forms-inline) {
   color: var(--du-ink);
   font-family: var(--du-font);
   font-size: var(--du-text-md);
@@ -37,7 +37,7 @@
   color: var(--du-subtle);
 }
 
-:is(.du-forms-grip, .du-forms-inline, .du-forms-tile-open, .du-forms-tile-drop, .du-forms-attach-open, .du-forms-selection-all, .du-forms-language):focus-visible {
+:is(.du-forms-grip, .du-forms-inline, .du-forms-attach-open, .du-forms-selection-all, .du-forms-language):focus-visible {
   outline: 2px solid var(--du-accent);
 }
 

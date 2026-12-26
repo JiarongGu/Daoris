@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "../../foundation/button.tsx";
 import { ContextBudget, type BudgetPlan } from "../window/budget.tsx";
 import { CompactionMark, CompactionPanel, type CompactionItem, type CompactionPhase } from "../window/compaction.tsx";
-import { ContextFlow, HandoverPreview } from "../window/handover.tsx";
+import { ContextFlow } from "../window/handover.tsx";
 import { ContextInventory } from "../window/inventory.tsx";
-import { usedTokens, type ContextUsage } from "../window/types.ts";
+import { type ContextUsage } from "../window/types.ts";
 import { ContextMap } from "../window/usage.tsx";
-import { builder, checker, contextParts, entries, usage, writer } from "./data.ts";
+import { contextParts, entries, usage, writer } from "./data.ts";
 import { GaugeDemo } from "./gauge.tsx";
 import { Segments } from "../../foundation/segments.tsx";
 import { Piece, useStand } from "./kit.tsx";
@@ -67,13 +67,6 @@ export function WindowDemo() {
       <Piece name="CompactionPanel" note="开始之后可以停，要点可以改，完成后可以恢复">
         <CompactionPanel limit={200_000} items={stage === "empty" ? [] : items} phase={phase} auto={auto} onAutoChange={setAuto} onFateChange={(item, fate) => setItems((old) => old.map((each) => (each.id === item.id ? { ...each, fate } : each)))} onStart={run}
           onStop={() => { clearInterval(timer.current); setPhase({ kind: "idle" }); say("onStop()"); }} onApply={async () => { await act("onApply()"); setPhase({ kind: "done", before: 104_600, after: 26_400, at: Date.now() }); }} onUndo={async () => { await act("onUndo()"); setPhase({ kind: "idle" }); }} />
-      </Piece>
-      <Piece name="HandoverPreview" note="换一种交法，看接手的少了什么">
-        <HandoverPreview targets={stage === "empty" ? [] : [{ ...builder, id: "b2", name: "苍耳", role: "文案，空闲" }, { ...checker, blocked: "正在独立校对这一章，不能看到写作过程" }]} defaultNote="第二章写到第五页。翠鸟那段放最后，别再试时间线的写法。" onCancel={() => say("onCancel()")} onHandOver={(next) => act(`onHandOver(${next.way}, ${next.target})`)}
-          ways={[
-            { id: "here", label: "在这个对话里接着做", description: "看得到之前所有的来回", icon: "chat", tokens: usedTokens(levels.normal), parts: [{ id: "1", label: "任务和后来的修改", state: "same" }, { id: "2", label: "对话全文", state: "same" }, { id: "3", label: "开始时的指令和记忆", state: "same", detail: "之后改过的不会更新" }, { id: "4", label: "留给它的话", state: "new" }, { id: "5", label: "昨天改正的票价", state: "lost" }] },
-            { id: "fresh", label: "重新开始这件任务", description: "干净的上下文，用最新的指令", icon: "refresh", tokens: 9800, parts: [{ id: "1", label: "任务和后来的修改", state: "same" }, { id: "2", label: "指令和记忆", state: "latest" }, { id: "3", label: "已经写好的稿子", state: "same" }, { id: "4", label: "留给它的话", state: "new" }, { id: "5", label: "这次对话的来回", state: "lost", detail: "需要的话写进留言" }] },
-          ]} />
       </Piece>
       <Piece name="ContextFlow" note="停在曲线上，或聚焦后按方向键">
         <ContextFlow limit={200_000} compactAt={160_000} onSelect={(point) => say(`onSelect(${point.id})`)}

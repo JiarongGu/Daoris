@@ -25,9 +25,7 @@
 .du-artifacts-composer[data-disabled] { background-color: var(--du-muted); box-shadow: none; }
 .du-artifacts-composer textarea { width: 100%; max-height: 160px; padding: 0; border: 0; outline: none; background: none; color: var(--du-ink); field-sizing: content; font: inherit; line-height: var(--du-leading); resize: none; }
 .du-artifacts-composer textarea::placeholder { color: var(--du-faint); }
-.du-artifacts-composer-targets { display: flex; flex-wrap: wrap; gap: var(--du-space-1); margin-inline-start: calc(var(--du-space-1) * -1); }
 .du-artifacts-composer-foot { display: flex; align-items: center; gap: var(--du-space-1h); min-height: var(--du-control-sm); margin-inline-start: calc(var(--du-space-1h) * -1); }
-.du-artifacts-composer-ideas { display: flex; flex: 1; gap: var(--du-space-1h); min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .du-artifacts-composer-end { margin-inline-start: auto; }
 
 /* ---- 修改请求 ---- */

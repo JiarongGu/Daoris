@@ -14,11 +14,6 @@
 .du-forms-demo-source { margin: 0; padding: var(--du-space-3) var(--du-space-3h); overflow: auto; border-radius: var(--du-radius); background: var(--du-code-bg); color: var(--du-code-ink); font-family: var(--du-font-mono); font-size: var(--du-text-sm); white-space: pre-wrap; }
 .du-forms-demo-matrix { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--du-space-6) var(--du-space-4); align-items: start; }
 .du-forms-demo-matrix > div { display: flex; flex-direction: column; gap: var(--du-space-2h); min-width: 0; }
-.du-forms-demo-compose { display: flex; flex-direction: column; gap: var(--du-space-4); width: 100%; max-width: 760px; margin: 0 auto; }
-.du-forms-demo-thread { display: flex; flex-direction: column; align-items: flex-end; gap: var(--du-space-2h); min-height: 150px; }
-.du-forms-demo-thread > article { max-width: 82%; padding: var(--du-space-2h) var(--du-space-4); border-radius: var(--du-radius-lg); background: var(--du-muted); }
-.du-forms-demo-thread > article > small { color: var(--du-subtle); }
-.du-forms-demo-thread > p { margin: auto; max-width: 44ch; color: var(--du-faint); text-align: center; }
 .du-forms-demo-tall { height: 360px; }
 .du-forms-demo-name { flex: 1 1 auto; }
 .du-forms-selectable-item > small { color: var(--du-subtle); font-size: var(--du-text-xs); }

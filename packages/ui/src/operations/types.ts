@@ -1,5 +1,5 @@
 // 运行与调度中心收什么、交出什么。全是普通数据和回调：不认识任何厂家、账号或宿主。
-import type { ReactNode } from "react";
+import type { IconSource } from "../foundation/icon.tsx";
 import type { HandoffData, Moment, Participant } from "../conversation/types.ts";
 
 export type { HandoffData, Moment, Participant } from "../conversation/types.ts";
@@ -302,7 +302,7 @@ export interface RecoveryOption {
   title: string;
   /** 选它会发生什么，会丢什么。 */
   detail?: string;
-  icon?: ReactNode;
+  icon?: IconSource;
   recommended?: boolean;
   danger?: boolean;
   disabled?: string;

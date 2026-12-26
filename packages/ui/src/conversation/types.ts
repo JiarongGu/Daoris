@@ -244,21 +244,6 @@ export interface HandoffData {
 
 export type HandoffAct = "accept" | "decline" | "recall" | "reassign" | "retry" | "open";
 
-export interface HandoffCandidate {
-  participant: Participant;
-  availability?: "free" | "busy" | "full" | "off";
-  /** 什么时候有空，或者为什么接不了。 */
-  detail?: string;
-  /** 为什么适合这件事。 */
-  suits?: string;
-}
-
-export interface HandoffDraft {
-  to: string;
-  note: string;
-  items: string[];
-}
-
 export interface HandoffStop {
   id: string;
   who: Participant;

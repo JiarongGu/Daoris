@@ -1,8 +1,13 @@
-import { NativeSelect } from "../foundation/input.tsx";
+import { useId, useState, type ReactNode } from "react";
 import { Checkbox } from "../forms/choice/Choice.tsx";
 import { SearchField } from "../forms/inputs/Text.tsx";
-import { Button } from "../foundation/button.tsx";
-import { useId, useState, type ReactNode } from "react";
+import { Button, TextButton } from "../foundation/button.tsx";
+import { Empty } from "../foundation/empty.tsx";
+import { InlineMessage } from "../foundation/feedback.tsx";
+import { NativeSelect } from "../foundation/input.tsx";
+import { fold } from "../foundation/search.ts";
+import { SettingsOrigins, SettingsPart, SettingsRow, SettingsRows } from "./rows.tsx";
+import { usePreferenceWords } from "./words.ts";
 import "./preferences.css";
 
 export interface Scope {
@@ -28,37 +33,19 @@ export interface PreferenceProps<T> {
   onChange: (next: T | undefined) => void;
   format: (value: T) => ReactNode;
   error?: ReactNode;
-  labels?: Partial<{ inherit: string; source: string; restore: string; here: string }>;
 }
 
-/** 一条受控设置。恢复继承时把 undefined 交回调用方，随后显示上级的实时值。 */
-export function Preference<T>({ title, description, inherited, override, children, onChange, format, error, labels }: PreferenceProps<T>) {
-  const id = useId();
-  const active = inherited[inherited.length - 1]!;
-  const local = override !== undefined;
-  const effective = local ? override : active.value;
-  return <div className="du-preferences-row" data-local={local || undefined}>
-    <div className="du-preferences-name">
-      <label htmlFor={id}>{title}</label>
-      <div id={id + "-help"}>
-        {description && <div className="du-preferences-sub">{description}</div>}
-        {error && <div role="alert" className="du-preferences-error">{error}</div>}
-      </div>
-      <div className="du-preferences-commands">
-        <details>
-          <summary>{local ? labels?.here ?? "此处已修改" : (labels?.inherit ?? "沿用") + " · " + active.name}</summary>
-          <ol aria-label={labels?.source ?? "配置来源"}>{inherited.map(source =>
-            <li key={source.id}><span title={source.hint}>{source.name}</span><b>{format(source.value)}</b></li>)}
-            {local && <li><span>{labels?.here ?? "此处已修改"}</span><b>{format(override)}</b></li>}
-          </ol>
-        </details>
-        {local && <Button size="sm" variant="ghost" onClick={() => onChange(undefined)}>
-          {labels?.restore ?? "恢复继承"}
-        </Button>}
-      </div>
-    </div>
-    <div className="du-preferences-control">{children({ id, "aria-describedby": id + "-help", value: effective, onChange })}</div>
-  </div>;
+/** 一条受控设置，写明值从哪里来。恢复继承时把 undefined 交回调用方，随后显示上级的实时值。 */
+export function Preference<T>({ title, description, inherited, override, children, onChange, format, error }: PreferenceProps<T>) {
+  const id = useId(), words = usePreferenceWords(), [open, show] = useState(false);
+  const local = override !== undefined, active = inherited[inherited.length - 1]!;
+  const layers = [...inherited.map(({ name, value }) => ({ origin: name, value: format(value) })), ...local ? [{ origin: words.here, value: format(override) }] : []];
+  return <SettingsRow title={<label htmlFor={id}>{title}</label>} data-local={local || undefined}
+    from={<TextButton tone={local ? "accent" : "neutral"} trailing={open ? "chevronUp" : "chevronDown"} aria-expanded={open} onClick={() => show(!open)}>{local ? words.here : words.inherit(active.name)}</TextButton>}
+    description={<span id={id + "-help"}>{description}{error && <InlineMessage tone="danger">{error}</InlineMessage>}</span>}
+    control={<>{local && <Button size="sm" variant="ghost" onClick={() => onChange(undefined)}>{words.restore}</Button>}{children({ id, "aria-describedby": id + "-help", value: local ? override : active.value, onChange })}</>}>
+    {open && <SettingsOrigins label={words.source} items={layers.map((layer, at) => ({ ...layer, relation: at === layers.length - 1 ? words.inEffect : words.covered }))} />}
+  </SettingsRow>;
 }
 
 export interface SettingsGroup {
@@ -73,43 +60,31 @@ export interface SettingsDirectoryProps {
   scopes?: readonly Scope[];
   scope?: string;
   onScopeChange?: (id: string) => void;
-  labels?: Partial<{ scope: string; search: string; changed: string; empty: string; reset: string }>;
 }
 
-function matches(query: string, values: (string | undefined)[]) {
-  const text = values.join(" ").normalize("NFKC").toLocaleLowerCase();
-  return query.trim().normalize("NFKC").toLocaleLowerCase().split(/\s+/).every(part => text.includes(part));
+export function matchesPreference(query: string, values: readonly (string | undefined)[]) {
+  const text = fold(values.join(" "));
+  return fold(query).trim().split(/\s+/).every(part => text.includes(part));
 }
 
-/** 设置目录保留过滤前的控件状态。切换作用域时由父组件提供相应的值。 */
-export function SettingsDirectory({ groups, scopes, scope, onScopeChange, labels }: SettingsDirectoryProps) {
-  const [query, search] = useState("");
-  const [changed, only] = useState(false);
-  const visible = groups.map(group => {
-    const items = group.items.map(item => (!changed || item.modified) && matches(query, [group.title, group.description, item.title, item.terms]));
-    return { group, items };
-  });
-  const empty = visible.every(({ items }) => !items.some(Boolean));
-  const name = labels?.search ?? "搜索设置";
+/** 能查找、能只看改过的一组组设置。过滤只是藏起来，控件的状态还在。切换作用域时由父组件提供相应的值。 */
+export function SettingsDirectory({ groups, scopes, scope, onScopeChange }: SettingsDirectoryProps) {
+  const words = usePreferenceWords(), [query, search] = useState(""), [changed, only] = useState(false);
+  const visible = groups.map(group => ({
+    group, items: group.items.map(item => (!changed || item.modified) && matchesPreference(query, [group.title, group.description, item.title, item.terms])),
+  }));
   return <div className="du-preferences">
     <div className="du-preferences-bar">
-      {scopes && <NativeSelect size="sm" aria-label={labels?.scope ?? "设置范围"} value={scope} onChange={onScopeChange}>
+      {scopes && <NativeSelect size="sm" aria-label={words.scope} value={scope} onChange={onScopeChange}>
         {scopes.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
       </NativeSelect>}
-      <SearchField label={name} value={query} onChange={search} />
-      <Checkbox checked={changed} onChange={on => only(on)} label={labels?.changed ?? "仅看已修改"} />
+      <SearchField label={words.search} value={query} onChange={search} />
+      <Checkbox checked={changed} onChange={on => only(on)} label={words.changed} />
     </div>
-    {empty && <div className="du-preferences-blank" role="status">
-      {labels?.empty ?? "没有符合条件的设置"}
-      <Button size="sm" variant="ghost" onClick={() => { search(""); only(false); }}>{labels?.reset ?? "清除筛选"}</Button>
-    </div>}
-    {visible.map(({ group, items }) => <section key={group.id} hidden={!items.some(Boolean)}>
-      <h3>{group.title}</h3>
-      {group.description && <p className="du-preferences-sub">{group.description}</p>}
-      <div className="du-preferences-list">
-        {group.items.map((item, i) => <div key={item.id} hidden={!items[i]}>{item.content}</div>)}
-      </div>
-    </section>)}
+    {visible.every(({ items }) => !items.some(Boolean)) && <Empty icon="search" title={words.empty} actions={<Button size="sm" onClick={() => { search(""); only(false); }}>{words.reset}</Button>} />}
+    {visible.map(({ group, items }) => <SettingsPart key={group.id} title={group.title} description={group.description} hidden={!items.some(Boolean)}>
+      <SettingsRows>{group.items.map((item, i) => <div key={item.id} hidden={!items[i]}>{item.content}</div>)}</SettingsRows>
+    </SettingsPart>)}
   </div>;
 }
 
@@ -119,17 +94,14 @@ export interface ChangeBarProps {
   busy?: boolean;
   onSave: () => void;
   onUndo: () => void;
-  labels?: Partial<{ save: string; saving: string; discard: string }>;
 }
 
-export function ChangeBar({ children, busy, onSave, onUndo, labels }: ChangeBarProps) {
-  return <div className="du-preferences-save" aria-busy={busy}>
-    <div role="status">{children}</div>
-    <Button size="sm" variant="ghost" disabled={busy} onClick={onUndo}>{labels?.discard ?? "撤销修改"}</Button>
-    <Button size="sm" variant="solid" busy={busy} onClick={onSave}>
-      {busy ? labels?.saving ?? "保存中…" : labels?.save ?? "应用"}
-    </Button>
+/** 改了几项、还没应用时，停在底部的一条。 */
+export function ChangeBar({ children, busy, onSave, onUndo }: ChangeBarProps) {
+  const words = usePreferenceWords();
+  return <div className="du-preferences-draft-foot du-preferences-changes" aria-busy={busy}>
+    <span role="status" className="du-preferences-draft-why">{children}</span>
+    <Button size="sm" variant="ghost" disabled={busy} onClick={onUndo}>{words.undo}</Button>
+    <Button size="sm" variant="solid" busy={busy} onClick={onSave}>{busy ? words.saving : words.apply}</Button>
   </div>;
 }
-
-export { matches as matchesPreference };

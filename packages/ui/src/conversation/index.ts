@@ -19,7 +19,7 @@ export { ToolCard, ToolGroup, ToolInput, ToolOutputView, workSummary, type ToolC
 export { PermissionCard, type PermissionCardProps } from "./permission";
 export { QuestionCard, type QuestionCardProps } from "./question";
 
-export { HandoffCard, HandoffForm, HandoffTrail, type HandoffCardProps, type HandoffFormProps, type HandoffTrailProps } from "./handoff";
+export { HandoffCard, HandoffTrail, type HandoffCardProps, type HandoffTrailProps } from "./handoff";
 export { ActivityBar, ActivityTimeline, PlanList, StepLine, TurnSummary, type ActivityBarProps, type TurnSummaryProps } from "./activity";
 export { CompareAnswers, ExchangeCard, PresenceLine, ReviewCard, TeamPanel, type CompareAnswersProps, type ExchangeCardProps, type PresenceLineProps, type ReviewCardProps, type TeamPanelProps } from "./team";
 

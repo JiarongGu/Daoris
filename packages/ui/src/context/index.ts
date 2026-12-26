@@ -33,7 +33,7 @@ export { ContextMap, type ContextMapProps } from "./window/usage.tsx";
 export { ContextInventory, type ContextInventoryProps } from "./window/inventory.tsx";
 export { allocateBudget, ContextBudget, type BudgetPlan, type BudgetShare, type ContextBudgetProps } from "./window/budget.tsx";
 export { CompactionMark, CompactionPanel, type CompactionFate, type CompactionItem, type CompactionMarkProps, type CompactionPanelProps, type CompactionPhase } from "./window/compaction.tsx";
-export { ContextFlow, HandoverPreview, type ContextFlowProps, type FlowEvent, type FlowPoint, type HandoverPreviewProps, type HandoverState, type HandoverWay } from "./window/handover.tsx";
+export { ContextFlow, type ContextFlowProps, type FlowEvent, type FlowPoint } from "./window/handover.tsx";
 
 export { isLive, type Memory, type MemoryKind, type MemoryStatus, type MemoryTrust } from "./memory/types.ts";
 export { MemoryCard, MemoryLibrary, type MemoryActions, type MemoryCardProps, type MemoryLibraryProps } from "./memory/library.tsx";

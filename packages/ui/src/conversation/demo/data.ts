@@ -1,5 +1,6 @@
 // 示例里的人、材料和话都是为展示写的。没有智能体运行，也没有连接任何服务。
-import type { ConversationEntry, ConversationSummary, HandoffCandidate, HandoffData, HandoffItem, Participant, PermissionData, QuestionData, ReviewData, TeamMember, ToolCallData } from "../types";
+import type { CarryItem, SwitchTarget } from "../../operations/index.ts";
+import type { ConversationEntry, ConversationSummary, HandoffData, HandoffItem, Participant, PermissionData, QuestionData, ReviewData, TeamMember, ToolCallData } from "../types";
 
 export const me: Participant = { id: "me", name: "你", kind: "person" };
 export const lead: Participant = { id: "lead", name: "青禾", role: "统筹", maker: "Orchard", model: "Spring", tone: 1 };
@@ -46,11 +47,13 @@ export const handoff: HandoffData = {
   id: "h1", from: lead, to: money, title: "把摊位安排算成一份预算", reason: "他算得细，去年的账也是他理的。", note: "只算这一天的花费。押金单独列，**不要**算进合计。", items: handoffItems, state: "returned", at: ago(1482), endedAt: ago(1466),
   outcome: "合计 **1,940 元**，另付押金 800 元。摊位都在室内，不用租雨棚，比去年少花 1,520 元。",
 };
-export const candidates: HandoffCandidate[] = [
-  { participant: money, availability: "free", suits: "上次的预算是他做的" }, { participant: critic, availability: "free", suits: "没有参与过，适合复核" }, { participant: site, availability: "busy", detail: "约 6 分钟后有空" },
-  { participant: writer, availability: "free" }, { participant: { id: "far", name: "远山", role: "资料", maker: "Meadow", model: "Mist", tone: 4 }, availability: "full", detail: "14:00 恢复" }, { participant: { id: "echo", name: "回声", role: "语音", maker: "Brook", model: "Reed" }, availability: "off" },
-  { participant: lead, availability: "busy" }, { participant: { id: "snow", name: "初雪", role: "翻译", maker: "Grove", model: "Frost", tone: 6 }, availability: "free" },
+export const targets: SwitchTarget[] = [
+  { who: money, detail: "上次的预算是他做的", recommended: true }, { who: critic, detail: "没有参与过，适合复核" }, { who: site, detail: "约 6 分钟后有空" }, { who: writer },
+  { who: { id: "far", name: "远山", role: "资料", maker: "Meadow", model: "Mist", tone: 4 }, blocked: "额度用完了，14:00 恢复" }, { who: { id: "echo", name: "回声", role: "语音", maker: "Brook", model: "Spring", tone: 5 }, blocked: "这台电脑上没有装" },
+  { who: { id: "snow", name: "初雪", role: "翻译", maker: "Grove", model: "Frost", tone: 6 } },
 ];
+const carryKinds = { file: "file", context: "talk", decision: "decision", open: "rule", branch: "file" } as const;
+export const carry: CarryItem[] = handoffItems.map(({ kind, ...item }) => ({ ...item, kind: carryKinds[kind] }));
 export const review: ReviewData = {
   id: "r1", from: critic, subject: "给摊主的通知", state: "changes", at: ago(38), covered: ["六个摊位的位置和用电", "预算合计与押金", "进场和清场时间", "发给摊主的称呼"],
   summary: "内容齐全，有一处时间和场地约定对不上。",

@@ -213,7 +213,7 @@ const flow = useRef<ConversationFlowHandle>(null), finding = useConversationFind
 | `CodeBlock` `DiffView` `TerminalView` | 代码、改动和终端输出 |
 | `ToolCard` `ToolGroup` | 一次工具调用；几次合成一行。`bare` 只列出每一次，用在外面已经有一行说过的地方。`files` 在收起时列出改过的文件，`going` 表示后面还没有别的内容，展开和收起由 `onFold` 通知 |
 | `PermissionCard` `QuestionCard` | 许可和提问，回答后收成一行 |
-| `HandoffCard` `HandoffForm` `HandoffTrail` | 交接的状态；选人、留话和材料；依次经过谁 |
+| `HandoffCard` `HandoffTrail` | 交接的状态；依次经过谁。选人交接用运行中心的 `SwitchForm` |
 | `ActivityBar` `ActivityTimeline` `PlanList` `TurnSummary` | 正在做什么、过程、计划和一轮的结果。`TurnSummary` 的 `again` 表示和上一轮用的是同一个模型，不再写出来；`wanted` 是当时选的强度，只在实际用的和它不同时给，写在实际用的后面 |
 | `TeamPanel` `ExchangeCard` `ReviewCard` `CompareAnswers` `PresenceLine` | 成员、往来、审阅、比较和标题栏里的成员概况 |
 

@@ -1,5 +1,3 @@
-.du-operations-targets { grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
-
 .du-operations-carry { display: grid; gap: var(--du-space-2h); }
 .du-operations-carry-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-1) var(--du-space-3); min-height: var(--du-control-xs); }
 .du-operations-carry-head > h4 { flex: 1; }

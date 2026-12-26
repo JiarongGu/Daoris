@@ -1,4 +1,9 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Area as TextBox } from "../../foundation/input.tsx";
+import { Composer, ComposerBar, ComposerBox, ComposerEditor, ComposerFoot, ComposerShelf } from "../../prompt/composer/Composer.tsx";
+import { SendControl } from "../../prompt/composer/SendControl.tsx";
+import { draftOf, draftText } from "../../prompt/core/draft.ts";
+import type { Handled } from "../../prompt/types.ts";
 import { useAct } from "../core/act.ts";
 import { Button, cx, Icon, IconButton, isComposing, useControlled, type IconSource } from "../core/foundation.ts";
 import { Floating } from "../core/overlay.tsx";
@@ -65,7 +70,7 @@ export function SelectionAsk({ target, rect, actions = [], onAsk, onAnnotate, on
       {asking ? (
         <>
           <TargetChip target={target} />
-          <textarea data-autofocus rows={2} value={text} aria-label={t.ask.placeholder} placeholder={t.ask.placeholder} readOnly={act.busy} onChange={(event) => { setText(event.target.value); act.clear(); }}
+          <TextBox bare data-autofocus minRows={2} value={text} aria-label={t.ask.placeholder} placeholder={t.ask.placeholder} readOnly={act.busy} onChange={(next) => { setText(next); act.clear(); }}
             onKeyDown={(event) => {
               if (event.key !== "Enter" || event.shiftKey || isComposing(event)) return;
               event.preventDefault();
@@ -118,41 +123,29 @@ export interface RevisionComposerProps {
 
 /** 工作台底部的修改请求：写一句话，附上选中的几处。 */
 export function RevisionComposer({ targets = [], onRemoveTarget, onRevealTarget, value, onChange, onSubmit, working, onStop, picking, onPickingChange, suggestions = [], placeholder, tools, disabledReason, className }: RevisionComposerProps) {
-  const t = useArtifactWords();
-  const [text, setText] = useControlled(value, "", onChange);
-  const act = useAct(onSubmit);
-  const ready = Boolean(text.trim()) && !disabledReason;
-  const send = async () => {
-    if (!ready) return;
-    const sent = text;
-    if (await act.run({ text: sent.trim(), targets: [...targets] })) setText("");
-  };
+  const t = useArtifactWords(), [text, setText] = useControlled(value, "", onChange), draft = useMemo(() => draftOf(text), [text]), still = Boolean(disabledReason);
   return (
-    <div className={cx("du-artifacts-composer", className)} data-disabled={Boolean(disabledReason) || undefined}>
-      {targets.length > 0 && (
-        <div className="du-artifacts-composer-targets" role="group" aria-label={t.ask.targets(targets.length)}>
-          {targets.map((target) => <TargetChip key={target.id} target={target} onRemove={onRemoveTarget && (() => onRemoveTarget(target.id))} onReveal={onRevealTarget && (() => onRevealTarget(target))} />)}
-        </div>
-      )}
-      <textarea rows={Math.min(6, text.split("\n").length)} value={text} disabled={Boolean(disabledReason)} aria-label={placeholder ?? t.ask.whole} placeholder={disabledReason ?? placeholder ?? (targets.length > 0 ? t.ask.placeholder : t.ask.whole)}
-        onChange={(event) => { setText(event.target.value); act.clear(); }}
-        onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !isComposing(event)) { event.preventDefault(); void send(); } }} />
-      {act.problem && <p role="alert">{act.problem}</p>}
-      <div className="du-artifacts-composer-foot">
-        {onPickingChange && <IconButton icon="target" label={picking ? t.ask.pickingStop : t.ask.pick} pressed={picking} tone={picking ? "accent" : "neutral"} size="sm" disabled={Boolean(disabledReason)} onClick={() => onPickingChange(!picking)} />}
-        {tools}
-        {!text && !working && suggestions.length > 0 && !disabledReason && (
-          <div className="du-artifacts-composer-ideas">{suggestions.map((idea) => <Button key={idea} size="xs" variant="soft" onClick={() => setText(idea)}>{idea}</Button>)}</div>
+    <Composer variant="inline" className={className} label={t.ask.whole} draft={draft} onDraftChange={(next) => setText(draftText(next))} activity={working ? "running" : "idle"} onStop={onStop && (() => { void onStop(); })} disabled={still}
+      onSubmit={({ text: said }) => onSubmit({ text: said, targets: [...targets] }) as Handled}>
+      <ComposerBox>
+        {targets.length > 0 && (
+          <ComposerShelf role="group" aria-label={t.ask.targets(targets.length)}>
+            {targets.map((target) => <TargetChip key={target.id} target={target} onRemove={onRemoveTarget && (() => onRemoveTarget(target.id))} onReveal={onRevealTarget && (() => onRevealTarget(target))} />)}
+          </ComposerShelf>
         )}
-        <span className="du-artifacts-composer-end">
-          {working && onStop && !text.trim()
-            ? <IconButton icon="stop" label={t.ask.stop} variant="solid" tone="neutral" size="sm" round onClick={() => void onStop()} />
-            : <IconButton icon="arrowUp" label={working ? t.ask.queue : t.ask.send} shortcut="enter" variant="solid" size="sm" round busy={act.busy} disabled={!ready} onClick={() => void send()} />}
-        </span>
-      </div>
-    </div>
+        <ComposerEditor placeholder={disabledReason ?? placeholder ?? (targets.length > 0 ? t.ask.placeholder : t.ask.whole)} />
+        <ComposerBar end={<SendControl ways={queueOnly} />} start={<>
+          {onPickingChange && <IconButton icon="target" label={picking ? t.ask.pickingStop : t.ask.pick} pressed={picking} tone={picking ? "accent" : "neutral"} size="sm" disabled={still} onClick={() => onPickingChange(!picking)} />}
+          {tools}
+          {!text && !working && !still && suggestions.map((idea) => <Button key={idea} size="xs" variant="soft" onClick={() => setText(idea)}>{idea}</Button>)}
+        </>} />
+      </ComposerBox>
+      <ComposerFoot />
+    </Composer>
   );
 }
+
+const queueOnly = ["queue"] as const;
 
 export interface RevisionListProps {
   revisions: readonly Revision[];

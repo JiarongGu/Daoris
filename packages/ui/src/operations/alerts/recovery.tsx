@@ -1,5 +1,5 @@
 // 出错之后。先说还剩下什么，再说自己在做什么，最后给人几条路；原始报错收在最下面。
-import { CheckInput } from "../../foundation/check.tsx";
+import { RadioGroup } from "../../forms/choice/Choice.tsx";
 import { useId, useState } from "react";
 import { useWords } from "../settings.tsx";
 import type { FailureData, Handled } from "../types.ts";
@@ -60,15 +60,9 @@ export function RecoveryPanel({ failure, onRecover, onRetryNow, onHold, onDue }:
         </div>
       )}
       {options.length > 0 && onRecover && (
-        <div className="du-operations-options" role="radiogroup" aria-label={w.ways}>
-          {options.map((one) => (
-            <label key={one.id} className="du-operations-option">
-              <CheckInput type="radio" name={name} checked={one.id === picked} disabled={!!one.disabled || !!act.busy} onChange={() => setPicked(one.id)} />
-              {one.icon && <span className="du-operations-option-icon">{one.icon}</span>}
-              <span className="du-operations-option-words"><span>{one.title}{one.recommended && <Badge tone="accent">{words.recommended}</Badge>}{one.danger && <Badge tone="danger">{w.loses}</Badge>}</span>{(one.disabled ?? one.detail) && <span>{one.disabled ?? one.detail}</span>}</span>
-            </label>
-          ))}
-        </div>
+        <RadioGroup layout="cards" size="sm" columns={1} aria-label={w.ways} value={picked ?? null} disabled={!!act.busy} onChange={setPicked} options={options.map((one) => ({
+          value: one.id, icon: one.icon, disabledReason: one.disabled, description: one.detail, note: one.recommended ? words.recommended : undefined, label: one.danger ? <>{one.title}<Badge size="sm" tone="danger">{w.loses}</Badge></> : one.title,
+        }))} />
       )}
       <Problem onClose={act.clear}>{act.problem}</Problem>
       {(raw || options.length > 0 && onRecover) && <div>

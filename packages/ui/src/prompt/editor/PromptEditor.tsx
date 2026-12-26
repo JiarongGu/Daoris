@@ -3,6 +3,7 @@
   浏览器负责打字本身，删除、换行、粘贴、撤销由这里算，结果每次都一样。
   系统辅助功能替人填字时直接换掉页面上的内容，不发输入事件，所以还要看着内容本身有没有变。
 */
+import { continueList } from "./marks.ts";
 import {
   useEffect, useId, useImperativeHandle, useLayoutEffect, useReducer, useRef, useState,
   type CSSProperties, type ClipboardEvent, type DragEvent, type KeyboardEvent, type Ref, type RefObject,
@@ -137,6 +138,13 @@ export function PromptEditor({
   const splice = (from: number, to: number, content: string | PromptDraft, reason: DraftReason, join = "") => {
     const piece = draftOf(content);
     commit(replaceDraft(now.current, from, to, piece), from + draftLength(piece), reason, join);
+  };
+
+  /** 加粗、斜体写成 Markdown 的记号，再按一次去掉。 */
+  const mark = (sign: string) => {
+    const { start, end } = at.current, flat = flatText(now.current), size = sign.length, inner = sliceDraft(now.current, start, end);
+    if (flat.slice(Math.max(0, start - size), start) === sign && flat.slice(end, end + size) === sign) commit(replaceDraft(now.current, start - size, end + size, inner), start - size, "type", "", end - size);
+    else commit(replaceDraft(now.current, start, end, [sign, ...inner, sign]), start + size, "type", "", end + size);
   };
 
   /** 浏览器已经改好的，读回来。filled 是没有经过输入事件、从外面填进来的：自成一步，光标跟着原来的字走。 */
@@ -285,6 +293,7 @@ export function PromptEditor({
     if (event.defaultPrevented) return;
     if (main && !event.altKey && event.key.toLowerCase() === "z") { event.preventDefault(); step(event.shiftKey ? "forward" : "back"); return; }
     if (main && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "y") { event.preventDefault(); step("forward"); return; }
+    if (main && !event.altKey && !event.shiftKey && !code && !readOnly && /^[bi]$/i.test(event.key)) { event.preventDefault(); mark(event.key.toLowerCase() === "b" ? "**" : "_"); return; }
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (offered && (event.key === "Tab" || (event.key === "ArrowRight" && end > 0))) {
       event.preventDefault();
@@ -306,7 +315,12 @@ export function PromptEditor({
     // 选区变了的消息会晚到，落笔前先对准。
     const range = at.current = readSelection(node) ?? at.current;
     if (kind === "historyUndo" || kind === "historyRedo") { event.preventDefault(); step(kind === "historyUndo" ? "back" : "forward"); return; }
-    if (kind === "insertParagraph" || kind === "insertLineBreak") { event.preventDefault(); splice(range.start, range.end, "\n", "type"); return; }
+    if (kind === "insertParagraph" || kind === "insertLineBreak") {
+      event.preventDefault();
+      const item = code || range.start !== range.end ? undefined : continueList(flatText(now.current), range.start);
+      splice(item?.from ?? range.start, range.end, item?.insert ?? "\n", "type");
+      return;
+    }
     if (kind.startsWith("format") || kind === "insertFromPaste" || kind === "insertFromDrop" || kind === "deleteByDrag" || kind === "deleteByCut") { event.preventDefault(); return; }
     if (kind === "insertText" && range.start !== range.end && event.data !== null) { event.preventDefault(); splice(range.start, range.end, event.data, "type", "type"); return; }
     if (!kind.startsWith("delete")) return;

@@ -67,7 +67,7 @@ const folds = useReadingPlace(flow, id, { skip: !!entry });
 
 `work` 和运行中心的 `BackgroundItem` 是同一份数据。出错的留在最上面，做完的收成一行。
 
-自己的内容写成 `DetailCard` 放进 `children`。哪几张收起了由 `folded` 记，换对话时不变。
+自己的内容写成旁边栏的 `RailSection` 放进 `children`。哪几组收起了由 `folded` 记，换对话时不变。
 
 `ConversationDetailsButton` 放在标题栏。详情收起时，它说出最要紧的一件：连接断了、后台出错、几件在做，或者改了多少。
 

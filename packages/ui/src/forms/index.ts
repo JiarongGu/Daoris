@@ -56,15 +56,10 @@ export { fromHtml, fromMarkdown, fromText, toHtml, toMarkdown, toText } from "./
 export { emptyDoc, isEmptyDoc, makeBlock } from "./rich/model.ts";
 export type { Block, BlockType, Doc, MarkName, Mention, MentionPiece, Piece, TextPiece } from "./rich/model.ts";
 
-export { AttachmentEditor, AttachmentPreview, AttachmentTray, FilePicker } from "./attach/Attachments.tsx";
-export type { AttachmentEditorProps, AttachmentPreviewProps, AttachmentTrayProps, FilePickerProps } from "./attach/Attachments.tsx";
-export { AttachmentStore, useAttachments } from "./attach/store.ts";
-export type { Attachment, AttachmentOptions, AttachmentRules, AttachmentState, Upload } from "./attach/store.ts";
+export { AttachmentEditor, AttachmentPreview, FileButton } from "./attach/Attachments.tsx";
+export type { Attachment, AttachmentEditorProps, AttachmentPreviewProps, FileButtonProps } from "./attach/Attachments.tsx";
 export { ImageEditor } from "./attach/ImageEditor.tsx";
 export type { ImageEditorProps } from "./attach/ImageEditor.tsx";
-
-export { Composer } from "./compose/Composer.tsx";
-export type { ComposerHandle, ComposerMessage, ComposerProps, ComposerReference, QueuedMessage } from "./compose/Composer.tsx";
 
 export { SelectableList, SelectionBar, TransferList } from "./selection/Lists.tsx";
 export type { SelectableListProps, SelectionBarProps, TransferListProps } from "./selection/Lists.tsx";

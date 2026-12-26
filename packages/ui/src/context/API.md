@@ -131,7 +131,6 @@ const { MemoryLibrary } = Context;
 |`ContextInventory`|智能体现在看得到什么、为什么在、是否过期|
 |`ContextBudget`|空间怎么分；没指定的自动让位|
 |`CompactionPanel` `CompactionMark`|整理：先选去留，再核对要点，之后可以恢复；对话里的分界|
-|`HandoverPreview`|交给另一个智能体之前，看它会少看到什么|
 |`ContextFlow`|每一轮的用量，以及整理和交接发生在哪里|
 
 - 数字是估算时把 `measured` 设为 `estimate`，界面会照实写。估算只数了会话记录时再给 `partial`，界面写明没算上程序自带的部分。不知道上限就不给 `limit`，不会显示假的百分比。只知道上限时给 `limit` 和空的 `shares`，界面写出上限，不把已用写成零。

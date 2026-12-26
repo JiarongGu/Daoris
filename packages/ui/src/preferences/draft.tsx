@@ -4,6 +4,7 @@ import { Callout } from "../foundation/feedback.tsx";
 import { useRoving } from "../foundation/hooks.ts";
 import { Icon } from "../foundation/icon.tsx";
 import { cx, isComposing } from "../foundation/utils.ts";
+import { usePreferenceWords } from "./words.ts";
 import "./draft.css";
 import "./rows.css";
 
@@ -26,12 +27,11 @@ export interface SettingsDraftProps extends Omit<ComponentPropsWithRef<"div">, "
   /** 已经动过。没动过时按 Esc 直接收起，动过就不让一个键丢掉内容。 */
   dirty?: boolean;
   conflict?: SettingsConflict;
-  labels?: Partial<{ save: string; saving: string; discard: string; keep: string; now: string }>;
 }
 
 /** 正在写的一条设置。打开时焦点进来，收起后焦点回到它所在的那一行。Ctrl 或 ⌘ 加回车保存。 */
-export function SettingsDraft({ children, onSave, onDiscard, busy, blocked, dirty, conflict, labels, className, onKeyDown, ...rest }: SettingsDraftProps) {
-  const box = useRef<HTMLDivElement>(null);
+export function SettingsDraft({ children, onSave, onDiscard, busy, blocked, dirty, conflict, className, onKeyDown, ...rest }: SettingsDraftProps) {
+  const box = useRef<HTMLDivElement>(null), words = usePreferenceWords();
   useLayoutEffect(() => {
     const own = box.current!, origin = own.parentElement?.closest<HTMLElement>("[tabindex='-1']");
     // 用方向键走页签的人还没有说要进来。
@@ -55,14 +55,14 @@ export function SettingsDraft({ children, onSave, onDiscard, busy, blocked, dirt
   };
   return <div {...rest} ref={box} aria-busy={busy || undefined} className={cx("du-preferences-draft", className)} onKeyDown={press}>
     {children}
-    {conflict && <Callout live tone="warning" title={conflict.title} actions={conflict.onKeep && <Button size="sm" onClick={conflict.onKeep}>{labels?.keep ?? "保留我的修改"}</Button>}>
-      <span className="du-preferences-draft-label">{labels?.now ?? "当前值"}</span>
+    {conflict && <Callout live tone="warning" title={conflict.title} actions={conflict.onKeep && <Button size="sm" onClick={conflict.onKeep}>{words.keep}</Button>}>
+      <span className="du-preferences-draft-label">{words.now}</span>
       <div className="du-preferences-draft-now">{conflict.now}</div>
     </Callout>}
     <div className="du-preferences-draft-foot">
       <span role="status" className="du-preferences-draft-why">{!busy && blocked && <><Icon name="info" size="sm" /> {blocked}</>}</span>
-      <Button size="sm" variant="ghost" disabled={busy} onClick={onDiscard}>{labels?.discard ?? "放弃"}</Button>
-      <Button size="sm" variant="solid" busy={busy} disabledReason={busy ? undefined : blocked} onClick={onSave}>{busy ? labels?.saving ?? "保存中…" : labels?.save ?? "保存"}</Button>
+      <Button size="sm" variant="ghost" disabled={busy} onClick={onDiscard}>{words.discard}</Button>
+      <Button size="sm" variant="solid" busy={busy} disabledReason={busy ? undefined : blocked} onClick={onSave}>{busy ? words.saving : words.save}</Button>
     </div>
   </div>;
 }

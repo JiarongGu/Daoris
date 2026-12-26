@@ -3,6 +3,8 @@ import { useId, type ReactNode } from "react";
 import { Button } from "../foundation/button.tsx";
 import { ExtensionCard, type ExtensionItem, type ExtensionCardProps } from "./extensions.tsx";
 import { Preference, type SettingSource } from "./settings.tsx";
+import { SettingsRows } from "./rows.tsx";
+import { usePreferenceWords } from "./words.ts";
 import "./preferences.css";
 
 export interface ExtensionVersionsProps {
@@ -11,14 +13,14 @@ export interface ExtensionVersionsProps {
   next: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
-  labels?: Partial<{ current: string; next: string }>;
 }
 
-export function ExtensionVersions({ current, next, description, actions, labels }: ExtensionVersionsProps) {
+export function ExtensionVersions({ current, next, description, actions }: ExtensionVersionsProps) {
+  const words = usePreferenceWords();
   return <div className="du-preferences-versions">
     <dl>
-      <div><dt>{labels?.current ?? "正在运行"}</dt><dd>{current}</dd></div>
-      <div><dt>{labels?.next ?? "下次启动"}</dt><dd>{next}</dd></div>
+      <div><dt>{words.running}</dt><dd>{current}</dd></div>
+      <div><dt>{words.next}</dt><dd>{next}</dd></div>
     </dl>
     {description != null && <div role="status" className="du-preferences-sub">{description}</div>}
     {actions && <div className="du-preferences-actions">{actions}</div>}
@@ -36,21 +38,20 @@ export interface ExtensionReviewProps {
   /** 候选之外能做的事，例如换一个来源，或按另一种方式安装。 */
   actions?: ReactNode;
   onClose?: () => void;
-  labels?: ExtensionCardProps["labels"] & Partial<{ close: string; programs: string; title: string }>;
 }
 
 /** 文件夹、目录、连接器等来源都可共用一张预览。卡片的动作和结果来自宿主。 */
-export function ExtensionReview({ source, summary, programs, candidates, onAction, details, actions, onClose, labels }: ExtensionReviewProps) {
-  const id = useId();
+export function ExtensionReview({ source, summary, programs, candidates, onAction, details, actions, onClose }: ExtensionReviewProps) {
+  const id = useId(), words = usePreferenceWords();
   return <section className="du-preferences du-preferences-review" aria-labelledby={id}>
     <div className="du-preferences-bar">
-      <strong className="du-preferences-title" id={id}>{labels?.title ?? "检查扩展"}</strong>
-      {onClose && <Button variant="ghost" size="sm" onClick={onClose}>{labels?.close ?? "关闭预览"}</Button>}
+      <strong className="du-preferences-title" id={id}>{words.review}</strong>
+      {onClose && <Button variant="ghost" size="sm" onClick={onClose}>{words.closeReview}</Button>}
     </div>
     <div className="du-preferences-sub">{source}</div>
     {summary != null && <div role="status">{summary}</div>}
     {!!programs?.length && <div className="du-preferences-programs">
-      <strong>{labels?.programs ?? "将启动的程序"}</strong>
+      <strong>{words.programs}</strong>
       <ul>{programs.map(program => <li key={program.id}>
         <code>{program.name}</code> {program.detail}
       </li>)}</ul>
@@ -58,7 +59,7 @@ export function ExtensionReview({ source, summary, programs, candidates, onActio
     {actions && <div className="du-preferences-actions">{actions}</div>}
     {candidates.length > 0 && <div className="du-preferences-shelf">
       {candidates.map(item => <ExtensionCard key={item.id} item={item} initialOpen
-        onAction={onAction} details={details?.(item)} labels={labels} />)}
+        onAction={onAction} details={details?.(item)} />)}
     </div>}
   </section>;
 }
@@ -78,16 +79,15 @@ export interface CapabilityRulesProps<T extends string> {
   rules: readonly CapabilityRule<T>[];
   /** undefined 撤回本层的选择。生效值由调用者重新提供。 */
   onChange: (id: string, value: T | undefined) => void;
-  labels?: Partial<{ inherit: string; source: string; restore: string; here: string }>;
 }
 
-export function CapabilityRules<T extends string>({ rules, onChange, labels }: CapabilityRulesProps<T>) {
-  return <div className="du-preferences du-preferences-list">
+export function CapabilityRules<T extends string>({ rules, onChange }: CapabilityRulesProps<T>) {
+  return <SettingsRows className="du-preferences">
     {rules.map(rule => {
       const format = (value: T) => rule.options.find(choice => choice.value === value)?.label ?? value;
       return <div key={rule.id}>
         <Preference title={rule.title} description={rule.description} inherited={rule.inherited}
-          override={rule.override} format={format} error={rule.error} labels={labels}
+          override={rule.override} format={format} error={rule.error}
           onChange={value => onChange(rule.id, value)}>
           {({ id, value, onChange: set, "aria-describedby": hint }) =>
             <NativeSelect size="sm" id={id} value={value} aria-describedby={hint} disabled={!!rule.locked} title={rule.locked} onChange={next => set(next as T)}>
@@ -97,5 +97,5 @@ export function CapabilityRules<T extends string>({ rules, onChange, labels }: C
         </Preference>
       </div>;
     })}
-  </div>;
+  </SettingsRows>;
 }

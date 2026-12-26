@@ -99,7 +99,7 @@ export const zh = {
     list: "等你决定", turn: "按 Alt 加上下键换一件",
   },
   editing: { title: "修改这条消息", save: "保存并重新回答", hint: "会从这里重新开始，原来的版本留着" },
-  shortcuts: { title: "快捷键", send: "发送", newline: "换行", mention: "引用文件、成员与对话", command: "使用命令", recall: "翻出说过的话", history: "搜索说过的话", mode: "切换权限", stop: "停下", alternate: "中途告诉", undo: "撤销" },
+  shortcuts: { title: "快捷键", send: "发送", newline: "换行，在列表里接着写下一项", bold: "加粗", italic: "斜体", mention: "引用文件、成员与对话", command: "使用命令", recall: "翻出说过的话", history: "搜索说过的话", mode: "切换权限", stop: "停下", alternate: "中途告诉", undo: "撤销" },
 };
 
 export type PromptWords = { [K in keyof typeof zh]: Loose<(typeof zh)[K]> };
@@ -188,7 +188,7 @@ export const en: PromptWords = {
     list: "Waiting for you", turn: "Alt with an arrow moves between them",
   },
   editing: { title: "Edit this message", save: "Save and answer again", hint: "Starts again from here. The earlier version is kept" },
-  shortcuts: { title: "Shortcuts", send: "Send", newline: "New line", mention: "Add files, people and conversations", command: "Use a command", recall: "Recall what you said", history: "Search what you said", mode: "Switch permissions", stop: "Stop", alternate: "Steer", undo: "Undo" },
+  shortcuts: { title: "Shortcuts", send: "Send", newline: "New line, or the next item of a list", bold: "Bold", italic: "Italic", mention: "Add files, people and conversations", command: "Use a command", recall: "Recall what you said", history: "Search what you said", mode: "Switch permissions", stop: "Stop", alternate: "Steer", undo: "Undo" },
 };
 
 export const promptWords = defineWords<PromptWords>("prompt", zh, en);

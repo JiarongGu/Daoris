@@ -36,35 +36,6 @@
 .du-conversation-handoff-items > li > button:hover > span > span { text-decoration: underline; text-underline-offset: 3px; }
 .du-conversation-handoff-outcome > h5 { font-size: var(--du-conversation-small); font-weight: var(--du-weight-medium); color: var(--du-subtle); margin-bottom: var(--du-space-half); }
 
-.du-conversation-handoff-form { display: grid; gap: calc(var(--du-conversation-pad) * 1.33); min-width: 0; container: du-conversation-form / inline-size; }
-.du-conversation-handoff-form > fieldset { display: grid; gap: var(--du-space-1h); border: 0; margin: 0; padding: 0; min-width: 0; }
-.du-conversation-handoff-form legend { display: flex; align-items: baseline; gap: var(--du-space-2); width: 100%; padding: 0; margin-bottom: var(--du-space-1h); font-weight: var(--du-weight-strong); }
-.du-conversation-handoff-form legend > :is(small, button) { font-weight: var(--du-weight-normal); font-size: var(--du-conversation-small); color: var(--du-subtle); }
-.du-conversation-handoff-form legend > button { margin-left: auto; border-radius: var(--du-radius-xs); }
-.du-conversation-handoff-form legend > button:hover { color: var(--du-ink); text-decoration: underline; text-underline-offset: 3px; }
-.du-conversation-candidates { display: grid; gap: var(--du-space-half); max-height: 238px; overflow: auto; margin: calc(var(--du-space-half) * -1); padding: var(--du-space-half); }
-.du-conversation-candidates > button { display: flex; align-items: center; gap: var(--du-space-2); padding: var(--du-space-1h) var(--du-space-2); border-radius: var(--du-radius); min-width: 0; transition: background var(--du-fast); }
-.du-conversation-candidates > button:hover:not([aria-disabled]) { background: var(--du-hover); }
-.du-conversation-candidates > button[aria-checked="true"] { background: var(--du-accent-soft); box-shadow: inset 0 0 0 1.5px var(--du-accent); }
-.du-conversation-candidates > button[aria-disabled] { cursor: default; }
-.du-conversation-candidates > button[aria-disabled] > :not(.du-conversation-candidate-state) { opacity: .5; }
-.du-conversation-candidates > button > span:nth-child(2) { flex: 1; display: grid; min-width: 0; }
-.du-conversation-candidates small { font-size: var(--du-conversation-small); color: var(--du-subtle); }
-.du-conversation-candidate-state { flex: none; display: grid; justify-items: end; font-size: var(--du-conversation-small); color: var(--du-subtle); text-align: right; }
-.du-conversation-candidate-state > span { display: inline-flex; align-items: center; gap: var(--du-space-1h); }
-.du-conversation-candidate-state i { width: 6.13px; height: 6.13px; border-radius: 50%; background: var(--du-success-ink); }
-.du-conversation-candidate-state[data-availability="busy"] i { background: var(--du-warning-ink); }
-.du-conversation-candidate-state:is([data-availability="full"], [data-availability="off"]) i { background: none; box-shadow: inset 0 0 0 1.5px var(--du-subtle); }
-.du-conversation-handoff-none { padding: var(--du-space-2h) var(--du-space-2); color: var(--du-subtle); }
-.du-conversation-handoff-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 1px var(--du-space-2h); }
-.du-conversation-handoff-picks > label { display: flex; align-items: flex-start; gap: var(--du-space-2); padding: var(--du-space-1); border-radius: var(--du-radius-sm); cursor: pointer; }
-.du-conversation-handoff-picks > label:hover { background: var(--du-hover); }
-.du-conversation-handoff-picks input { flex: none; margin: var(--du-space-half) 0 0; accent-color: var(--du-accent); }
-.du-conversation-handoff-picks svg { margin-top: var(--du-space-half); color: var(--du-subtle); }
-.du-conversation-handoff-picks > label > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
-.du-conversation-handoff-picks small { color: var(--du-subtle); font-size: var(--du-conversation-small); }
-@container du-conversation-form (max-width: 340px) { .du-conversation-candidate-state > small { display: none; } }
-
 .du-conversation-trail-room { container: du-conversation-trail / inline-size; }
 .du-conversation-trail { display: flex; min-width: 0; overflow-x: auto; padding: var(--du-space-1); margin: calc(var(--du-space-1) * -1); }
 .du-conversation-trail > li { flex: 1 1 0; min-width: 119px; position: relative; --du-behind: var(--du-bg); }

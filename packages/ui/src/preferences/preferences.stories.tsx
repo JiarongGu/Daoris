@@ -1,3 +1,4 @@
+import { Switch } from "../forms/choice/Choice.tsx";
 import { NativeSelect, RangeInput } from "../foundation/input.tsx";
 import type { Meta } from "@storybook/react-vite";
 import { useState, type ReactNode } from "react";
@@ -40,7 +41,7 @@ function ExtensionsExample() {
     const connector = item.kinds.includes("连接器");
     return {
       ...item, installed, enabled, error,
-      status: { tone: enabled ? "success" : "normal", label: !installed ? "可安装" : enabled ? "已启用" : "已停用" },
+      status: { tone: enabled ? "success" : "neutral", label: !installed ? "可安装" : enabled ? "已启用" : "已停用" },
       progress: next ? { label: next === "install" ? "安装中" : "更新中", fraction: .62 } : undefined,
       contributions: entries.map(entry => ({
         id: entry, title: entry, enabled: !disabled.includes(entry),
@@ -133,13 +134,13 @@ function SettingsExample() {
     <SettingsDirectory scopes={scopes} scope={scopes[active].id} onScopeChange={id => select(scopes.findIndex(s => s.id === id))}
       groups={[{ id: "reading", title: "阅读偏好", items: [
         setting("font", "正文字号", "预览当前范围使用的文字大小。", 15, (value, change, id, hint) =>
-          <label><RangeInput id={id} aria-describedby={hint} min={12} max={24} value={value} onChange={change} /> {value} px</label>),
+          <><RangeInput id={id} aria-describedby={hint} min={12} max={24} value={value} onChange={change} /> {value} px</>),
         setting("tone", "配色", "切换项目使用的外观偏好。", "跟随系统", (value, change, id, hint) =>
           <NativeSelect size="sm" id={id} aria-describedby={hint} value={value} onChange={change}>
             {["跟随系统", "暖纸", "月白", "墨色"].map(name => <option key={name}>{name}</option>)}
           </NativeSelect>),
         setting("files", "打开新成果", "完成后在阅读栏展示最新文件。", true, (value, change, id, hint) =>
-          <input type="checkbox" role="switch" id={id} aria-describedby={hint} checked={value} onChange={e => change(e.target.checked)} />),
+          <Switch id={id} aria-describedby={hint} checked={value} onChange={change} />),
       ] }]} />
     <figure style={{ background, color, borderRadius: "var(--du-radius)", padding: "1em 1.5em", margin: "1em 0" }}>
       <figcaption>{scopes[active].name} · 阅读预览 · {reading.tone} · {reading.font} px</figcaption>

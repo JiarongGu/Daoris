@@ -1,6 +1,6 @@
 // 在哪里干活：这台电脑的文件夹、单独的一份副本、容器、别的机器、云端。
-import { CheckInput } from "../../foundation/check.tsx";
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { RadioGroup } from "../../forms/choice/Choice.tsx";
+import { useMemo, useState, type ReactNode } from "react";
 import { useWords } from "../settings.tsx";
 import type { PlaceData, SetupStep, Tone } from "../types.ts";
 import { Card, Elapsed, Problem } from "../parts/bits.tsx";
@@ -34,26 +34,18 @@ export interface PlaceListProps {
 
 /** 逐个列出来选。选不了的也留在原处，写明为什么。 */
 export function PlaceList({ places, value, onChange, label, disabled }: PlaceListProps) {
-  const words = useWords(), name = useId(), [query, setQuery] = useState("");
+  const words = useWords(), [query, setQuery] = useState("");
   const terms = query.trim().toLowerCase();
   const shown = useMemo(() => places.filter((place) => !terms || [place.name, place.detail, words.place.kinds[place.kind], ...(place.facts ?? [])].join(" ").toLowerCase().includes(terms)), [places, terms, words]);
   return (
     <div className="du-operations du-operations-stack" style={{ gap: "var(--du-space-2)" }}>
       {places.length > 6 && <SearchField size="sm" label={words.place.find} value={query} onChange={setQuery} />}
-      <div className="du-operations-options" role="radiogroup" aria-label={label ?? words.place.choose}>
-        {shown.map((place) => (
-          <label key={place.id} className="du-operations-option">
-            <CheckInput type="radio" name={name} value={place.id} checked={place.id === value} disabled={disabled || !!place.blocked} onChange={() => onChange(place.id)} />
-            <Icon name={placeIcon[place.kind]} size="md" />
-            <span className="du-operations-option-words">
-              <span>{place.name}{place.recommended && <Badge tone="accent">{words.recommended}</Badge>}{place.state && place.state !== "ready" && <Badge tone={placeTone[place.state]}>{words.place.states[place.state]}</Badge>}</span>
-              <span>{place.blocked ?? place.problem ?? place.detail ?? words.place.about[place.kind]}</span>
-              {!!place.facts?.length && !place.blocked && <span>{place.facts.join(" · ")}</span>}
-            </span>
-          </label>
-        ))}
-        {!shown.length && <p className="du-operations-quiet">{words.noMatch(query.trim())}</p>}
-      </div>
+      <RadioGroup layout="cards" size="sm" columns={1} aria-label={label ?? words.place.choose} value={value ?? null} disabled={disabled} onChange={onChange} options={shown.map((place) => ({
+        value: place.id, icon: placeIcon[place.kind], disabledReason: place.blocked, note: place.recommended ? words.recommended : undefined,
+        label: <>{place.name}{place.state && place.state !== "ready" && <Badge size="sm" tone={placeTone[place.state]}>{words.place.states[place.state]}</Badge>}</>,
+        description: <>{place.problem ?? place.detail ?? words.place.about[place.kind]}{!!place.facts?.length && <><br />{place.facts.join(" · ")}</>}</>,
+      }))} />
+      {!shown.length && <p className="du-operations-quiet">{words.noMatch(query.trim())}</p>}
     </div>
   );
 }

@@ -1,5 +1,4 @@
 // 做得好不好、有没有在原地打转。复核的结论、一轮轮的修补、绕圈时怎么拉回来。
-import { CheckInput } from "../../foundation/check.tsx";
 import { useId, useState, type ReactNode } from "react";
 import { Disclosure } from "../../foundation/disclosure.tsx";
 import { RadioGroup } from "../../forms/choice/Choice.tsx";
@@ -180,15 +179,9 @@ export function LoopNotice({ finding, attempts, choices, onChoose, onDismiss, pa
           </li>
         ))}
       </ol>
-      <div className="du-operations-options" role="radiogroup" aria-label={w.ways}>
-        {choices.map((one) => (
-          <label key={one.id} className="du-operations-option">
-            <CheckInput type="radio" name={name} checked={one.id === picked} disabled={!!one.disabled || !!act.busy} onChange={() => setPicked(one.id)} />
-            {one.icon && <Icon name={one.icon} size="md" />}
-            <span className="du-operations-option-words"><span>{one.title}{one.recommended && <Badge tone="accent">{words.recommended}</Badge>}</span>{(one.disabled ?? one.detail) && <span>{one.disabled ?? one.detail}</span>}</span>
-          </label>
-        ))}
-      </div>
+      <RadioGroup layout="cards" size="sm" columns={1} aria-label={w.ways} value={picked ?? null} disabled={!!act.busy} onChange={setPicked} options={choices.map((one) => ({
+        value: one.id, icon: one.icon, label: one.title, disabledReason: one.disabled, description: one.detail, note: one.recommended ? words.recommended : undefined,
+      }))} />
       {choice?.asks && <TextArea aria-label={choice.asks} placeholder={choice.asks} value={text} onChange={setText} minRows={2} maxRows={6} disabled={!!act.busy} />}
       <Problem onClose={act.clear}>{act.problem}</Problem>
       <footer>

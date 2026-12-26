@@ -44,7 +44,7 @@ export interface SettingsRowProps extends Omit<ComponentPropsWithRef<"article">,
   /** 刚才那次改动的结果，紧跟着标题。 */
   state?: ReactNode;
   /** 标题下面的一句说明。 */
-  note?: ReactNode;
+  description?: ReactNode;
   /** 右侧的控件和动作，窄了移到下面。 */
   control?: ReactNode;
   /** 此刻不能改的原因，停在控件上能看到。 */
@@ -52,13 +52,13 @@ export interface SettingsRowProps extends Omit<ComponentPropsWithRef<"article">,
 }
 
 /** 一条设置。改起来只要一步的，控件放 control；要写字的，把 SettingsDraft 放在里面。 */
-export function SettingsRow({ title, from, state, note, control, locked, className, children, ...rest }: SettingsRowProps) {
+export function SettingsRow({ title, from, state, description, control, locked, className, children, ...rest }: SettingsRowProps) {
   const id = useId();
   return <article tabIndex={-1} aria-labelledby={id} {...rest} className={cx("du-preferences-item", className)}>
     <div className="du-preferences-item-line">
       <div className="du-preferences-item-words">
         <div className="du-preferences-item-name"><span id={id} className="du-preferences-item-title">{title}</span>{state}{from && <span className="du-preferences-item-from">{from}</span>}</div>
-        {note && <div className="du-preferences-item-note">{note}</div>}
+        {description && <div className="du-preferences-item-note">{description}</div>}
       </div>
       {control && <div className="du-preferences-acts" title={locked}>{control}</div>}
     </div>

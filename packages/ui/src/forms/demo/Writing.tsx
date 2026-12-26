@@ -1,11 +1,11 @@
+import { RichText } from "../rich/RichText.tsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, TextButton } from "../../foundation/button.tsx";
-import {
-  AttachmentEditor, blockCommands, commandTrigger, Composer, emptyDoc, Field, mentionTrigger, RichEditor, RichText, Segmented, SelectableList, Select, Switch, toMarkdown,
-  useAttachments, formsWords,
-} from "../index.ts";
-import type { ComposerMessage, ComposerReference, Doc, QueuedMessage, Trigger, Upload } from "../index.ts";
-import { files, makePicture, models, pause, people, sample } from "./data.ts";
+import { AttachmentEditor, blockCommands, commandTrigger, emptyDoc, Field, formsWords, mentionTrigger, RichEditor, Segmented, SelectableList, toMarkdown } from "../index.ts";
+import type { Attachment, Doc, Trigger } from "../index.ts";
+import { inferKind } from "../../files/format.ts";
+import { moveItem, newId } from "../core/base.ts";
+import { files, makePicture, pause, people, sample } from "./data.ts";
 import { Block, useSay } from "./parts.tsx";
 
 function useTriggers(): Trigger[] {
@@ -67,130 +67,42 @@ export function RichDemo() {
   );
 }
 
-/** 假装上传：有快有慢，名字里带“失败”的第一次传不上去 */
-function useFakeUpload(): Upload {
-  const failed = useRef(new Set<string>());
-  return async (item, { signal, onProgress }) => {
-    for (let part = 0; part < 1; part += 0.07) {
-      await pause(90 + Math.min(260, item.size / 40000), signal);
-      onProgress(part);
-      if (part > 0.4 && item.name.includes("失败") && !failed.current.has(item.id)) {
-        failed.current.add(item.id);
-        throw new Error("网络断开了，已传的部分会接着用");
-      }
-    }
-    return { remote: `file/${item.id}` };
+const sorts = /\.(md|txt|csv)$/i;
+
+/** 附件的清单由宿主拿着。这里只放在内存里，送过去的进展是装出来的。 */
+function useAttached(initial: () => Promise<File[]>, running = false) {
+  const [items, setItems] = useState<Attachment[]>([]), seeded = useRef(false);
+  const turn = async (file: File, id = newId("a")): Promise<Attachment> => ({
+    id, name: file.name, size: file.size, type: file.type, kind: inferKind(file.name, file.type), file, ...(file.type.startsWith("image/") ? { url: URL.createObjectURL(file) } : {}), ...(sorts.test(file.name) ? { text: await file.text() } : {}),
+  });
+  const change = (id: string, next: Partial<Attachment>) => setItems((last) => last.map((one) => (one.id === id ? { ...one, ...next } : one)));
+  const add = async (files: File[]) => { const made = await Promise.all(files.map((file) => turn(file))); setItems((last) => [...last, ...made]); };
+  useEffect(() => {
+    if (seeded.current) return;
+    seeded.current = true;
+    void initial().then(add).then(() => { if (running) setItems((last) => last.map((one, at) => (at === 1 ? { ...one, state: "running", progress: 0.4 } : at === 3 ? { ...one, state: "failed", error: "网络断开了，已传的部分会接着用" } : one))); });
+  });
+  return {
+    items, onAdd: (files: File[]) => void add(files), onRemove: (id: string) => setItems((last) => last.filter((one) => one.id !== id)), onRename: (id: string, name: string) => change(id, { name }), onCaption: (id: string, caption: string) => change(id, { caption }),
+    onMove: (from: number, to: number) => setItems((last) => moveItem(last, from, to)), onReplace: (id: string, file: File) => void turn(file, id).then((next) => change(id, next)),
+    onRetry: (id: string) => change(id, { state: "running", progress: 0.4, error: undefined }), onPause: (id: string) => change(id, { state: "paused" }),
   };
 }
 
 export function AttachDemo() {
-  const say = useSay();
-  const upload = useFakeUpload();
   const [layout, setLayout] = useState<"list" | "grid">("list");
-  const attachments = useAttachments({
-    upload, maxSize: 20 * 1024 * 1024, maxCount: 8, onChange: (items) => say("附件", items.map((item) => `${item.name}（${item.state}）`)),
-  });
-  const plain = useAttachments({ accept: ".md,.txt,image/*", maxSize: 512 * 1024, maxCount: 3 });
-  const seeded = useRef(false);
-  const seed = async () => {
-    attachments.add([
-      await makePicture("窗外.png"), await makePicture("傍晚.png", 262),
-      new File(["# 会议记录\n\n- 先做表单\n- 周五之前给第一版\n"], "会议记录.md", { type: "text/markdown" }),
-      new File([new Uint8Array(900_000)], "失败一次的录音.m4a", { type: "audio/mp4" }),
-    ]);
-  };
-  useEffect(() => {
-    if (seeded.current) return;
-    seeded.current = true;
-    void seed();
-  });
+  const { onCaption, ...first } = useAttached(async () => [
+    await makePicture("窗外.png"), await makePicture("傍晚.png", 262), new File(["# 会议记录\n\n- 先做表单\n- 周五之前给第一版\n"], "会议记录.md", { type: "text/markdown" }), new File([new Uint8Array(900_000)], "周会录音.m4a", { type: "audio/mp4" }),
+  ], true);
+  const { onCaption: _, ...plain } = useAttached(async () => []);
   return (
     <div className="du-forms-demo-grid">
-      <Block title="附件编辑" about="改名、写说明、排序、裁图、改文本、暂停与重试。移除之后八秒内可以撤销。" wide>
-        <div className="du-forms-demo-line">
-          <Segmented aria-label="排列" size="sm" value={layout} onChange={setLayout} options={[{ value: "list", label: "列表" }, { value: "grid", label: "网格" }]} />
-          <Button size="sm" onClick={() => attachments.add([new File([new Uint8Array(0)], "空的.txt"), new File([new Uint8Array(21 * 1024 * 1024)], "太大的.zip")])}>放进两个不合格的</Button>
-        </div>
-        <AttachmentEditor attachments={attachments} layout={layout} captions={layout === "list"} aria-label="项目附件" />
+      <Block title="附件编辑" about="改名、写说明、排序、裁图、改文本、暂停与重试。清单由宿主拿着。" wide>
+        <div className="du-forms-demo-line"><Segmented aria-label="排列" size="sm" value={layout} onChange={setLayout} options={[{ value: "list", label: "列表" }, { value: "grid", label: "网格" }]} /></div>
+        <AttachmentEditor {...first} layout={layout} onCaption={layout === "list" ? onCaption : undefined} maxSize={20 * 1024 * 1024} maxFiles={8} aria-label="项目附件" />
       </Block>
-      <Block title="有限制，不上传">
-        <Field label="封面与说明" group><AttachmentEditor attachments={plain} /></Field>
-      </Block>
-      <Block title="停用"><Field label="附件" group disabled><AttachmentEditor attachments={plain} /></Field></Block>
-    </div>
-  );
-}
-
-export function ComposeDemo() {
-  const say = useSay();
-  const triggers = useTriggers();
-  const upload = useFakeUpload();
-  const attachments = useAttachments({ upload, maxCount: 10 });
-  const [busy, setBusy] = useState(false);
-  const [fail, setFail] = useState(false);
-  const [byEnter, setByEnter] = useState(true);
-  const [sent, setSent] = useState<ComposerMessage[]>([]);
-  const [queue, setQueue] = useState<QueuedMessage[]>([]);
-  const [doc, setDoc] = useState<Doc>(emptyDoc);
-  const waiting = useRef(new Map<string, ComposerMessage>());
-  const [references, setReferences] = useState<ComposerReference[]>([{ id: "q", label: "林知夏 的消息", excerpt: "校验时机这一段我觉得可以再短一点，另外“先放过，再及时”这句很好，放到最前面。" }]);
-
-  const send = async (message: ComposerMessage) => {
-    await pause(300);
-    if (fail) throw new Error("没有连上，内容已经放回来了");
-    setReferences([]);
-    if (busy) {
-      const id = String(Date.now());
-      waiting.current.set(id, message);
-      setQueue((last) => [...last, { id, text: message.text }]);
-      return;
-    }
-    say("发送", message.markdown);
-    setSent((last) => [...last, message]);
-    setBusy(true);
-  };
-  return (
-    <div className="du-forms-demo-compose">
-      <div className="du-forms-demo-line">
-        <Switch size="sm" checked={busy} onChange={setBusy} label="对方正在工作" />
-        <Switch size="sm" checked={fail} onChange={setFail} label="这次发不出去" />
-        <Switch size="sm" checked={byEnter} onChange={setByEnter} label="回车发送" />
-      </div>
-      <div className="du-forms-demo-thread" role="log" aria-label="已发送">
-        {sent.length ? sent.map((message, at) => (
-          <article key={at}>
-            {message.attachments.length ? <small>{message.attachments.map((item) => item.name).join("、")}</small> : null}
-            <RichText value={message.doc} />
-          </article>
-        )) : <p>发出的消息会出现在这里。试试粘贴图片、拖进文件、粘贴一大段文字，或空着按上键取回上一条。</p>}
-      </div>
-      <Composer
-        value={doc}
-        onChange={setDoc}
-        onSend={send}
-        busy={busy}
-        onStop={() => {
-          setBusy(false);
-          say("停止", "");
-        }}
-        attachments={attachments}
-        references={references}
-        onRemoveReference={(id) => setReferences((last) => last.filter((one) => one.id !== id))}
-        queue={queue}
-        onQueueRemove={(id) => setQueue((last) => last.filter((one) => one.id !== id))}
-        onQueueEdit={(id) => {
-          const message = waiting.current.get(id);
-          setQueue((last) => last.filter((one) => one.id !== id));
-          if (message) setDoc(message.doc);
-        }}
-        history={sent.map((message) => message.doc)}
-        triggers={triggers}
-        sendOn={byEnter ? "enter" : "mod-enter"}
-        limit={4000}
-        longPaste={1200}
-        start={<><Select look="quiet" size="sm" aria-label="模型" searchable={false} listWidth={300} placement="top-start" options={models} defaultValue="deep" /><Select look="quiet" size="sm" aria-label="权限" searchable={false} placement="top-start" options={[{ value: "ask", label: "每次都问" }, { value: "edit", label: "可以改文件" }]} defaultValue="ask" /></>}
-      />
-      <Composer onSend={() => undefined} disabled disabledReason="正在重新连接…" />
+      <Block title="有限制"><Field label="封面与说明" group><AttachmentEditor {...plain} accept=".md,.txt,image/*" maxSize={512 * 1024} maxFiles={3} /></Field></Block>
+      <Block title="停用"><Field label="附件" group disabled><AttachmentEditor {...plain} /></Field></Block>
     </div>
   );
 }

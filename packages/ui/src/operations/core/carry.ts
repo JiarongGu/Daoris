@@ -6,8 +6,8 @@ export interface CarryItem {
   kind: "talk" | "file" | "decision" | "output" | "memory" | "rule";
   label: string;
   detail?: string;
-  /** 原样带过去占多少字元。 */
-  size: number;
+  /** 原样带过去占多少字元。量不出就不写。 */
+  size?: number;
   /** 压成摘要后占多少。不写就不能压。 */
   brief?: number;
   /** 必须原样带上，不能选。 */
@@ -25,13 +25,13 @@ export const wayOf = (item: CarryItem, plan: CarryPlan): CarryWay => {
 
 export const sizeOf = (item: CarryItem, plan: CarryPlan): number => {
   const way = wayOf(item, plan);
-  return way === "leave" ? 0 : way === "brief" ? item.brief! : item.size;
+  return way === "leave" ? 0 : way === "brief" ? item.brief! : item.size ?? 0;
 };
 
 export const carried = (items: readonly CarryItem[], plan: CarryPlan): number => items.reduce((sum, item) => sum + sizeOf(item, plan), 0);
 
 /** 对方装得下多少：窗口减去它开工要留的余地。 */
-export const roomOf = (target: { window: number; reserve?: number }): number => Math.max(0, target.window - (target.reserve ?? Math.round(target.window * 0.2)));
+export const roomOf = (target: { window?: number; reserve?: number }): number | undefined => target.window === undefined ? undefined : Math.max(0, target.window - (target.reserve ?? Math.round(target.window * 0.2)));
 
 /**
  * 给一个装得下的带法。先都原样带，再从最不要紧、最占地方的开始压，最后才留下。
@@ -39,13 +39,13 @@ export const roomOf = (target: { window: number; reserve?: number }): number => 
  */
 export function fitCarry(items: readonly CarryItem[], room: number): Record<string, CarryWay> {
   const plan: Record<string, CarryWay> = Object.fromEntries(items.map((item) => [item.id, "whole" as const]));
-  const order = items.filter((item) => !item.fixed).sort((a, b) => (a.weight ?? 1) - (b.weight ?? 1) || b.size - a.size);
+  const order = items.filter((item) => !item.fixed).sort((a, b) => (a.weight ?? 1) - (b.weight ?? 1) || (b.size ?? 0) - (a.size ?? 0));
   let total = carried(items, plan);
   for (const item of order) {
     if (total <= room) return plan;
-    if (item.brief === undefined || item.brief >= item.size) continue;
+    if (item.brief === undefined || item.brief >= (item.size ?? 0)) continue;
     plan[item.id] = "brief";
-    total -= item.size - item.brief;
+    total -= item.size! - item.brief;
   }
   for (const item of order) {
     if (total <= room) return plan;

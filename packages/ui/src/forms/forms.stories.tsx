@@ -4,7 +4,7 @@ import { ChoicesDemo, CombinedDemo, InputsDemo } from "./demo/Controls.tsx";
 import { LogProvider } from "./demo/parts.tsx";
 import { ProjectDemo } from "./demo/Project.tsx";
 import { StatesDemo } from "./demo/States.tsx";
-import { AttachDemo, ComposeDemo, RichDemo, SelectionDemo } from "./demo/Writing.tsx";
+import { AttachDemo, RichDemo, SelectionDemo } from "./demo/Writing.tsx";
 import "./demo/demo.css";
 
 export default {
@@ -18,6 +18,5 @@ export const Choices = { name: "选择", render: () => <ChoicesDemo /> };
 export const Combined = { name: "组合", render: () => <CombinedDemo /> };
 export const Rich = { name: "富文本", render: () => <RichDemo /> };
 export const Attach = { name: "附件", render: () => <AttachDemo /> };
-export const Compose = { name: "撰写", render: () => <ComposeDemo /> };
 export const Selection = { name: "多选", render: () => <SelectionDemo /> };
 export const States = { name: "状态边界", render: () => <StatesDemo /> };

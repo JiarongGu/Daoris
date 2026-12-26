@@ -136,7 +136,7 @@ import "@daoris/ui/style.css";
 
 ## 换人做与带过去什么
 
-`SwitchDialog` 先选人，再决定每样东西是原样带、只带摘要，还是留下，并实时画出对方装得下多少。`CarryList` 是其中的清单，可以单独用。
+`SwitchForm` 和 `SwitchDialog` 是同一份，前者直接放在页面里。先选人，再决定每样东西是原样带、只带摘要，还是留下，并实时画出对方装得下多少。`CarryList` 是其中的清单，可以单独用。
 
 `fitCarry(items, room)` 给出一个装得下的带法：先都原样带；装不下时，从 `weight` 最小、最占地方的开始压成摘要；还不够才留下。`fixed` 的一定原样带，连它们都放不下时结果仍然超出，界面会说明这个去处不合适。
 
@@ -165,7 +165,7 @@ import "@daoris/ui/style.css";
 
 `checkCrew(roles, agents)` 逐个职责看：必需的没人担也没人顶、担任的人用不了又没人顶、和 `apartFrom` 里的职责出自同一厂家（自己审自己）。`acting` `standIn` 说这一刻真正是谁在做。
 
-会话组的 `HandoffTrail` 说的是“经过了谁”；`BatonTrack` 还要说出“退回来了”“还没轮到谁”和每一棒的职责，所以分开。单次交接的内容直接用会话组的 `HandoffCard`，选人交接用 `HandoffForm`。
+会话组的 `HandoffTrail` 说的是“经过了谁”；`BatonTrack` 还要说出“退回来了”“还没轮到谁”和每一棒的职责，所以分开。单次交接的内容直接用会话组的 `HandoffCard`，选人交接用 `SwitchForm`。
 
 ## 质量与绕圈
 

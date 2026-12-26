@@ -2,25 +2,12 @@
 .du-preferences-demo { width: min(100%, 1040px); margin: 0 auto; }
 .du-preferences-demo h2 { font-size: var(--du-text-2xl); letter-spacing: -.015em; margin: var(--du-space-8) 0 var(--du-space-1); }
 .du-preferences-demo > p { margin: 0 0 var(--du-space-5); color: var(--du-subtle); }
-.du-preferences h3 { margin: var(--du-space-6) 0 var(--du-space-2h); font-size: var(--du-text-lg); }
-.du-preferences-list, .du-preferences-extension, .du-preferences-save { border: 1px solid var(--du-line); background: var(--du-surface); border-radius: var(--du-radius-lg); }
-.du-preferences-list > div:not([hidden]) ~ div:not([hidden]) { border-block-start: 1px solid var(--du-line); }
-.du-preferences-row, .du-preferences-bar, .du-preferences-commands, .du-preferences-actions, .du-preferences-save, .du-preferences-tags, .du-preferences-blank { display: flex; align-items: center; gap: var(--du-space-2h); flex-wrap: wrap; }
-.du-preferences-row { padding: var(--du-space-4) var(--du-space-5); justify-content: space-between; }
-.du-preferences-name { flex: 1 1 248px; min-width: 0; overflow-wrap: anywhere; }
-.du-preferences-name > label { font-weight: var(--du-weight-strong); }
-.du-preferences-control { max-width: 100%; }
+.du-preferences > .du-preferences-block { margin-top: var(--du-space-6); }
+.du-preferences-demo > h3 { margin: var(--du-space-6) 0 var(--du-space-2h); }
+.du-preferences-extension { border: 1px solid var(--du-line); background: var(--du-surface); border-radius: var(--du-radius-lg); }
+.du-preferences-bar, .du-preferences-actions, .du-preferences-tags { display: flex; align-items: center; gap: var(--du-space-2h); flex-wrap: wrap; }
 .du-preferences :is(label, input[type=checkbox]) { cursor: pointer; }
-.du-preferences input { vertical-align: middle; accent-color: var(--du-accent); }
 .du-preferences-sub { display: block; font-size: var(--du-text-sm); color: var(--du-subtle); margin-block: var(--du-space-1); }
-.du-preferences-commands { align-items: baseline; color: var(--du-subtle); font-size: var(--du-text-xs); }
-.du-preferences-commands summary { cursor: pointer; display: list-item; }
-.du-preferences-commands ol { margin: var(--du-space-2) 0 0; background: var(--du-muted); border-radius: var(--du-radius); padding: var(--du-space-2) var(--du-space-3); }
-.du-preferences-commands li { display: flex; justify-content: space-between; gap: var(--du-space-5); }
-.du-preferences-commands li:last-child, .du-preferences-row[data-local] summary { color: var(--du-accent); }
-.du-preferences-save { position: sticky; bottom: 10px; margin-block: var(--du-space-3); padding: var(--du-space-2h) var(--du-space-3h); box-shadow: var(--du-shadow-2); z-index: 1; }
-.du-preferences-save > div { flex: 1 1 auto; }
-.du-preferences-blank { justify-content: center; padding: var(--du-space-8); color: var(--du-subtle); }
 .du-preferences-shelf, .du-preferences-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
@@ -33,15 +20,10 @@
 .du-preferences-shelf > .du-preferences-extension:not([data-open]) { min-height: 192px; }
 .du-preferences-extension { overflow-wrap: anywhere; padding: var(--du-space-4); display: flex; flex-direction: column; gap: var(--du-space-2); min-width: 0; }
 .du-preferences-extension p { margin: 0; }
-.du-preferences-extension header, .du-preferences-part label { display: flex; align-items: center; gap: var(--du-space-3); justify-content: space-between; }
+.du-preferences-extension header, .du-preferences-part-line { display: flex; align-items: center; gap: var(--du-space-3); justify-content: space-between; }
 .du-preferences-title { flex: 1 1 auto; min-width: 0; }
 .du-preferences-emblem { display: grid; place-items: center; border-radius: var(--du-radius); width: 40px; height: 40px; flex: none; color: var(--du-accent); background: var(--du-accent-soft); font-size: var(--du-text-xl); font-weight: var(--du-weight-strong); }
 .du-preferences-tags { gap: var(--du-space-1h); }
-.du-preferences-tags span { font-size: var(--du-text-xs); background: var(--du-muted); color: var(--du-subtle); border-radius: var(--du-radius-sm); padding: var(--du-space-half) var(--du-space-2); }
-.du-preferences-state { color: var(--du-subtle); font-size: var(--du-text-xs); }
-.du-preferences-state[data-tone=success] { color: var(--du-success); }
-.du-preferences-state[data-tone=warning] { color: var(--du-warning); }
-.du-preferences-error, .du-preferences-state[data-tone=danger] { color: var(--du-danger); font-size: var(--du-text-sm); }
 .du-preferences-part { border-block-start: 1px solid var(--du-line); padding-block: var(--du-space-2h); }
 .du-preferences-actions { font-size: var(--du-text-sm); justify-content: flex-end; gap: var(--du-space-1); }
 .du-preferences-foot { margin-block-start: auto; display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: var(--du-space-1h) var(--du-space-3); }
@@ -49,7 +31,6 @@
 .du-preferences-foot > .du-preferences-actions { margin-inline-start: auto; }
 .du-preferences-asking { flex: 1 1 260px; display: grid; gap: var(--du-space-2); padding: var(--du-space-2h) var(--du-space-3); border-radius: var(--du-radius); background: var(--du-danger-soft); font-size: var(--du-text-sm); }
 .du-preferences-asking p { margin: 0; }
-.du-preferences-progress { display: grid; font-size: var(--du-text-sm); gap: var(--du-space-1); }
 .du-preferences-review { margin-block: var(--du-space-4); border: 1px solid var(--du-line); border-radius: var(--du-radius); background: var(--du-bg); padding: var(--du-space-4); overflow-wrap: anywhere; }
 .du-preferences-review .du-preferences-bar { margin-block: 0; }
 .du-preferences-review .du-preferences-sub { margin: var(--du-space-1) 0 var(--du-space-2h); }
@@ -60,4 +41,3 @@
 .du-preferences-versions dt { font-size: var(--du-text-xs); color: var(--du-subtle); }
 .du-preferences-versions dd { margin: 0; font-weight: var(--du-weight-strong); overflow-wrap: anywhere; }
 .du-preferences-versions .du-preferences-actions { justify-content: flex-start; }
-.du-preferences-progress progress { width: 100%; accent-color: var(--du-accent); }

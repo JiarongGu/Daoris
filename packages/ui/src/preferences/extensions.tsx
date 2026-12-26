@@ -1,3 +1,9 @@
+import { Empty } from "../foundation/empty.tsx";
+import { InlineMessage } from "../foundation/feedback.tsx";
+import { ProgressBar } from "../foundation/loading.tsx";
+import { Badge } from "../foundation/status.tsx";
+import { Avatar } from "../foundation/avatar.tsx";
+import type { Tone } from "../foundation/utils.ts";
 import { Checkbox } from "../forms/choice/Choice.tsx";
 import { SearchField } from "../forms/inputs/Text.tsx";
 import { Field, Select, Switch } from "../forms/index.ts";
@@ -6,6 +12,7 @@ import { useControlled } from "../foundation/hooks.ts";
 import { useWords } from "../foundation/words.tsx";
 import { useEffect, useId, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import { matchesPreference } from "./settings.tsx";
+import { usePreferenceWords } from "./words.ts";
 import "./preferences.css";
 import "./services/services.css";
 
@@ -50,7 +57,7 @@ export interface ExtensionItem {
   emblem?: ReactNode;
   /** 标签由宿主给出，允许任意种类和多种贡献并存。 */
   kinds: readonly string[];
-  status?: { label: string; tone?: "normal" | "success" | "warning" | "danger" };
+  status?: { label: string; tone?: Tone };
   contributions?: readonly Contribution[];
   actions: readonly ExtensionAction[];
   progress?: { label: string; fraction?: number };
@@ -108,45 +115,42 @@ export interface ExtensionCardProps {
   onOpenChange?: (open: boolean) => void;
   /** 放在卡片本身上的属性，例如让宿主的导航认得它。 */
   attributes?: ExtensionAttributes;
-  labels?: Partial<{ expand: string; collapse: string }>;
 }
 export type ExtensionAttributes = HTMLAttributes<HTMLElement> & { [name: `data-${string}`]: string | undefined };
 
 /** 一项贡献可以出现在多个地方。由宿主声明实际可用操作、身份和进度。 */
-export function ExtensionCard({ item, onAction, details, initialOpen, open: given, onOpenChange, attributes, labels }: ExtensionCardProps) {
+export function ExtensionCard({ item, onAction, details, initialOpen, open: given, onOpenChange, attributes }: ExtensionCardProps) {
+  const words = usePreferenceWords();
   const [open, show] = useControlled(given, !!initialOpen, onOpenChange);
   const id = useId(), { toggle } = item;
   const hasMore = !!item.contributions?.length || details != null;
   return <article {...attributes} data-open={open || undefined} className="du-preferences-extension" aria-labelledby={id}>
     <header>
-      <div className="du-preferences-emblem" aria-hidden="true">{item.emblem ?? Array.from(item.title)[0]}</div>
+      {item.emblem ? <span className="du-preferences-emblem" aria-hidden="true">{item.emblem}</span> : <Avatar name={item.title} shape="square" size="lg" decorative />}
       <div className="du-preferences-title">
         <strong id={id}>{item.title}</strong>
         <div className="du-preferences-sub">{[item.author, item.version].filter(Boolean).join(" · ")}</div>
       </div>
-      {item.status && <span className="du-preferences-state" data-tone={item.status.tone} role="status">{item.status.label}</span>}
+      {item.status && <Badge size="sm" tone={item.status.tone} role="status">{item.status.label}</Badge>}
       {toggle && <span title={toggle.hint}><Switch aria-label={toggle.label} checked={toggle.on} disabled={toggle.disabled} onChange={toggle.onChange} /></span>}
     </header>
     {item.description && <p>{item.description}</p>}
-    {item.kinds.length > 0 && <div className="du-preferences-tags">{item.kinds.map(kind => <span key={kind}>{kind}</span>)}</div>}
-    {item.progress && <label className="du-preferences-progress">{item.progress.label}
-      <progress max={1} value={item.progress.fraction} />
-    </label>}
-    {item.error && <div role="alert" className="du-preferences-error">{item.error}</div>}
+    {item.kinds.length > 0 && <div className="du-preferences-tags">{item.kinds.map(kind => <Badge key={kind} size="sm">{kind}</Badge>)}</div>}
+    {item.progress && <ProgressBar size="sm" showLabel max={1} label={item.progress.label} value={item.progress.fraction} />}
+    {item.error && <InlineMessage tone="danger">{item.error}</InlineMessage>}
     {item.notice}
     {(hasMore || item.actions.length > 0) && <div className="du-preferences-foot">
       {hasMore && <Button size="sm" variant="ghost" aria-expanded={open} aria-controls={id + "-detail"} onClick={() => show(!open)}>
-        {open ? labels?.collapse ?? "收起" : labels?.expand ?? "查看详情"}
+        {open ? words.collapse : words.expand}
       </Button>}
       {item.actions.length > 0 && <ExtensionActions title={item.title} actions={item.actions} onAction={action => onAction(item.id, action)} />}
     </div>}
     {hasMore && <div className="du-preferences-extension-more" id={id + "-detail"} hidden={!open}>
       {item.contributions?.map(entry => <div className="du-preferences-part" key={entry.id}>
-        <label>
+        <div className="du-preferences-part-line">
           <span>{entry.title}{entry.hint && <span className="du-preferences-sub">{entry.hint}</span>}</span>
-          {entry.enabled !== undefined && <input type="checkbox" role="switch" checked={entry.enabled}
-            disabled={!entry.onChange} onChange={e => entry.onChange?.(e.target.checked)} />}
-        </label>
+          {entry.enabled !== undefined && <Switch aria-label={entry.title} checked={entry.enabled} disabled={!entry.onChange} onChange={entry.onChange} />}
+        </div>
         {entry.detail}
       </div>)}
       {details}
@@ -165,12 +169,10 @@ export interface ExtensionCatalogProps {
   open?: string | null;
   onOpenChange?: (id: string | null) => void;
   attributes?: (item: ExtensionItem) => ExtensionAttributes;
-  labels?: ExtensionCardProps["labels"] & Partial<{
-    kind: string; all: string; installed: string; search: string; empty: string; reset: string;
-  }>;
 }
 
-export function ExtensionCatalog({ items, onAction, details, filters, query: asked, open, onOpenChange, attributes, labels }: ExtensionCatalogProps) {
+export function ExtensionCatalog({ items, onAction, details, filters, query: asked, open, onOpenChange, attributes }: ExtensionCatalogProps) {
+  const words = usePreferenceWords();
   const [typed, search] = useState("");
   const query = asked ?? typed, mixed = items.some(item => !item.installed);
   const [selected, select] = useState("");
@@ -180,23 +182,20 @@ export function ExtensionCatalog({ items, onAction, details, filters, query: ask
   const shown = items.filter(item => (!installed || !mixed || item.installed) && (!kind || item.kinds.includes(kind)) &&
     matchesPreference(query, [item.title, item.id, item.author, item.description, ...item.kinds, ...item.terms ?? [],
       ...item.contributions?.map(entry => entry.title) ?? []]));
-  const name = labels?.search ?? "搜索插件、技能或连接器";
-  const type = <Field label={labels?.kind ?? "类型"}>
-    <Select value={kind} onChange={value => select(value ?? "")} options={[{ value: "", label: labels?.all ?? "全部类型" },
+  const type = <Field label={words.kind}>
+    <Select value={kind} onChange={value => select(value ?? "")} options={[{ value: "", label: words.allKinds },
       ...kinds.map(value => ({ value, label: value }))]} />
   </Field>;
   return <div className="du-preferences">
     {filters?.(type)}
     {(asked === undefined || !filters || mixed) && <div className="du-preferences-bar">
-      {asked === undefined && <SearchField label={name} value={query} onChange={search} />}
+      {asked === undefined && <SearchField label={words.searchExtensions} value={query} onChange={search} />}
       {!filters && <div className="du-preferences-kind">{type}</div>}
-      {mixed && <Checkbox checked={installed} onChange={on => only(on)} label={labels?.installed ?? "已安装"} />}
+      {mixed && <Checkbox checked={installed} onChange={on => only(on)} label={words.installed} />}
     </div>}
-    {!shown.length && <p role="status" className="du-preferences-blank">{labels?.empty ?? "没有符合条件的扩展"}
-      {(typed || kind || installed) && <Button size="sm" variant="ghost" onClick={() => { search(""); select(""); only(false); }}>{labels?.reset ?? "清除筛选"}</Button>}
-    </p>}
+    {!shown.length && <Empty icon="search" title={words.noExtensions} actions={(typed || kind || installed) && <Button size="sm" onClick={() => { search(""); select(""); only(false); }}>{words.reset}</Button>} />}
     <div className="du-preferences-shelf">{shown.map(item =>
-      <ExtensionCard key={item.id} item={item} onAction={onAction} details={details?.(item)} labels={labels} attributes={attributes?.(item)}
+      <ExtensionCard key={item.id} item={item} onAction={onAction} details={details?.(item)} attributes={attributes?.(item)}
         open={open === undefined ? undefined : open === item.id} onOpenChange={onOpenChange && (on => onOpenChange(on ? item.id : null))} />)}
     </div>
   </div>;

@@ -1,9 +1,10 @@
 // 完整的一页：左边是会话列表，中间是会动的对话，旁边可以打开成员或者交接。
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Button, IconButton } from "../../foundation/button.tsx";
-import { ActivityBar, Conversation, ConversationEmpty, ConversationFind, ConversationFlow, ConversationHeader, ConversationList, ConversationOutline, HandoffForm, HandoffTrail, PresenceLine, QuotedPassage, TeamPanel, useConversationFind, type ConversationFlowHandle, type ConversationSummary, type HandoffDraft, type Quote } from "../index";
+import { ActivityBar, Conversation, ConversationEmpty, ConversationFind, ConversationFlow, ConversationHeader, ConversationList, ConversationOutline, HandoffTrail, PresenceLine, QuotedPassage, TeamPanel, useConversationFind, type ConversationFlowHandle, type ConversationSummary, type Quote } from "../index";
 import { composing } from "../core/hooks";
-import { ago, candidates, conversations, critic, handoffItems, lead, money, site, team, unread, writer } from "./data";
+import { SwitchForm } from "../../operations/index.ts";
+import { ago, carry, conversations, critic, handoffItems, lead, money, site, targets, team, unread, writer } from "./data";
 import { useStory } from "./simulate";
 
 /** 示例自用的一行输入。正式的编写框在 prompt 目录里。 */
@@ -37,10 +38,10 @@ export function LiveDemo({ onSay }: { onSay: (words: string) => void }) {
         <PresenceLine people={people} onOpen={() => setSide(side === "team" ? undefined : "team")} /><IconButton size="sm" icon="search" label="在对话里找" shortcut="Ctrl+F" pressed={finding.open} disabled={!here} onClick={() => { if (finding.open) finding.hide(); else finding.show(); }} /><IconButton size="sm" icon="swap" label="交给别人" pressed={side === "handoff"} onClick={() => setSide(side === "handoff" ? undefined : "handoff")} /></ConversationHeader>}
       dock={<>{story.activity && here && <ActivityBar activity={story.activity} onStop={story.stop} />}<Reply quote={quote} busy={!!story.activity} onDrop={() => setQuote(undefined)} onSend={text => { if (!here) setCurrent("market"); story.send(text, quote); setQuote(undefined); }} /></>}
       asideLabel={side === "handoff" ? "交给别人" : "谁在做"} asideOpen={!!side} onAsideClose={() => setSide(undefined)}
-      aside={side === "handoff" ? <HandoffForm candidates={candidates} items={handoffItems} from="lead" onCancel={() => setSide(undefined)} onSubmit={async (draft: HandoffDraft) => {
+      aside={side === "handoff" ? <SwitchForm from={lead} targets={targets} items={carry} onCancel={() => setSide(undefined)} onSwitch={async request => {
         await pause(700);
-        const to = candidates.find(({ participant }) => participant.id === draft.to)!.participant, id = `handoff-${Date.now()}`;
-        story.add({ id, kind: "handoff", at: Date.now(), handoff: { id, from: lead, to, title: "接着把冬集的事办完", note: draft.note, items: handoffItems.filter(({ id }) => draft.items.includes(id)), state: "offered", at: Date.now() } });
+        const to = targets.find(({ who }) => who.id === request.to)!.who, id = `handoff-${Date.now()}`;
+        story.add({ id, kind: "handoff", at: Date.now(), handoff: { id, from: lead, to, title: "接着把冬集的事办完", note: request.note, items: handoffItems.filter(({ id }) => request.plan[id] !== "leave"), state: "offered", at: Date.now() } });
         setSide(undefined);
       }} /> : <div className="du-conversation-demo-stack"><TeamPanel members={team} heading={false} current="lead" onOpen={({ who }) => onSay(`打开${who.name}的对话`)} onSay={async (_, text) => { await pause(500); if (/失败/.test(text)) throw new Error("没送到，再试一次"); onSay(`已送到：${text}`); }} onStop={async id => { await pause(500); onSay(`停下 ${team.find(one => one.id === id)?.who.name}`); }} />
         <HandoffTrail current="lead" stops={[{ id: "1", who: lead, title: "排摊位", state: "done", startedAt: ago(1510), endedAt: ago(1482) }, { id: "2", who: money, title: "算预算", state: "done", startedAt: ago(1482), endedAt: ago(1466) }, { id: "3", who: writer, title: "写通知", state: "running", startedAt: ago(12) }]} /></div>}>

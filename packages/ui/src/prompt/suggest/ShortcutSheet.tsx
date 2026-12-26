@@ -15,7 +15,7 @@ export function ShortcutSheet({ sendKey = "enter", has }: ShortcutSheetProps) {
   const s = words.shortcuts;
   const enter = sendKey === "enter";
   const rows: readonly (readonly [string, string, boolean])[] = [
-    [s.send, enter ? "enter" : "mod+enter", true], [s.newline, enter ? "shift+enter" : "enter", true], [s.alternate, enter ? "mod+enter" : "mod+shift+enter", has?.stop ?? true], [s.stop, "esc", has?.stop ?? true],
+    [s.send, enter ? "enter" : "mod+enter", true], [s.newline, enter ? "shift+enter" : "enter", true], [s.bold, "mod+b", true], [s.italic, "mod+i", true], [s.alternate, enter ? "mod+enter" : "mod+shift+enter", has?.stop ?? true], [s.stop, "esc", has?.stop ?? true],
     [s.mention, "@", has?.sources?.includes("@") ?? !has], [s.command, "/", has?.sources?.includes("/") ?? !has],
     [s.recall, "up", has?.history ?? true], [s.history, "mod+r", has?.history ?? true], [s.mode, "shift+tab", has?.permission ?? true], [s.undo, "mod+z", true], [s.title, "mod+/", true],
   ];
