@@ -13,8 +13,8 @@ export type Stop =
   | { to: "room"; room: number; /** The line to stand at. */ entry?: string }
   | { to: "settings"; section?: string; /** The one of its kind that is open there. */ id?: number };
 
-/** Whom a new conversation is with. A companion comes in a role; a role can come by itself. */
-export interface Chosen { companion?: number | undefined; role: number }
+/** Whom a new conversation is with. A companion comes in a role, unless there is none yet; a role can come by itself. */
+export interface Chosen { companion?: number | undefined; role?: number | undefined }
 /** What new work begins with, beside its words. */
 export interface Start { people: readonly Chosen[]; project?: number; folder?: string; name?: string }
 
@@ -83,8 +83,10 @@ async function teamOf(say: Say): Promise<Partial<Chosen>[]> {
     return [{ role: lead.id }, cast!.roles.some(({ id }) => id === askFirst) ? { role: askFirst } : { companion: askFirst, role: second?.id ?? lead.id }];
   }
   const signedIn = accounts.filter(({ accounts }) => accounts.some(({ needsSignIn }) => !needsSignIn)).map(({ agent }) => agent), does = signedIn[0] ?? "claude";
+  // In this order: the first role is the one who leads the next time too.
+  const { id: write } = await call("role.add", { name: say.team.lead, work: say.team.leadWork, maker: does });
   const { id: check } = await call("role.add", { name: say.team.check, work: say.team.checkWork, maker: signedIn[1] ?? does });
-  const { id: write } = await call("role.add", { name: say.team.lead, work: say.team.leadWork, maker: does, askFirst: check });
+  await call("role.change", { id: write, askFirst: check });
   return [{ role: write }, { role: check }];
 }
 
@@ -93,9 +95,11 @@ export async function begin(text: string, { people, project, folder, name }: Sta
   const { cast } = now();
   if (folder) project = cast!.projects.find(one => one.folder === folder)?.id ?? (await call("project.add", { name: baseName(folder), folder })).id;
   else if (name) project = (await call("project.add", { name })).id;
-  const usual = cast!.projects.find(({ id }) => id === project)?.companions?.length;
-  const { id: room, seats } = await call("room.open", { project, ...people.length ? { seats: [...people] } : usual ? {} : { seats: await teamOf(say) } });
-  await call("room.say", { room, text, ...people.length ? {} : { to: [seats[0]!.id] } });
+  const usual = cast!.projects.find(({ id }) => id === project)?.companions?.length, whole = people.every(({ role }) => role !== undefined);
+  // A companion for whom there is no role yet comes in the first one.
+  const team = people.length ? whole ? [] : await teamOf(say) : usual ? [] : await teamOf(say), asked = people.map(one => ({ ...one, role: one.role ?? team[0]!.role })), wanted = [...asked, ...asked.length ? team.slice(1) : team];
+  const { id: room, seats } = await call("room.open", { project, ...wanted.length ? { seats: wanted } : {} });
+  await call("room.say", { room, text, ...asked.length && whole ? {} : { to: seats.slice(0, asked.length || 1).map(({ id }) => id) } });
   await readCast();
   return room;
 }

@@ -82,8 +82,14 @@ ipcMain.on("window.paint", ({ sender }: IpcMainEvent, { ground, ink }: { ground:
   if (process.platform !== "darwin") own?.setTitleBarOverlay({ color: "#00000000", symbolColor: ink, height: CAPTION });
 });
 ipcMain.handle("folder.choose", async () => (await dialog.showOpenDialog(window!, { properties: ["openDirectory", "createDirectory"] })).filePaths[0]);
-ipcMain.handle("path.open", async (_, path: string) => { const why = await shell.openPath(path); if (why) throw new Error(why); });
-ipcMain.on("path.reveal", (_, path: string) => shell.showItemInFolder(path));
+/** What the system would run instead of showing it. Agents write such files too, so one is only pointed out in its folder. */
+const RUNS = /\.(com|exe|scr|pif|cpl|msi|bat|cmd|ps1|vbs|vbe|jse?|wsf|wsh|hta|msc|reg|jar|lnk|url|appref-ms)[. ]*$/i;
+ipcMain.handle("path.open", async (_, path: string) => {
+  if (RUNS.test(path)) return shell.showItemInFolder(resolve(path));
+  const why = await shell.openPath(resolve(path));
+  if (why) throw new Error(why);
+});
+ipcMain.on("path.reveal", (_, path: string) => shell.showItemInFolder(resolve(path)));
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {

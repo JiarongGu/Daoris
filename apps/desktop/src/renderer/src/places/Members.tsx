@@ -21,7 +21,7 @@ export function Members() {
   const add = (section: string, label: string) => <Button size="sm" icon="plus" onClick={() => go({ to: "settings", section, id: 0 })}>{label}</Button>;
   return <Stack gap={8}>
     <Section title={say.members.companions} actions={add("companions", say.people.addCompanion)}>
-      {cast.companions.length ? <div>{cast.companions.map(one => line(people.companion(one), { companion: one.id, role: cast.roles[0]?.id ?? 0 }, "companions", one.id, one.nature, seat => seat.companion === one.id))}</div> : <Text tone="subtle">{say.members.none}</Text>}
+      {cast.companions.length ? <div>{cast.companions.map(one => line(people.companion(one), { companion: one.id, role: cast.roles[0]?.id }, "companions", one.id, one.nature, seat => seat.companion === one.id))}</div> : <Text tone="subtle">{say.members.none}</Text>}
     </Section>
     <Section title={say.members.roles} actions={add("roles", say.people.addRole)}>
       <div>{cast.roles.map(one => line(people.role(one), { role: one.id }, "roles", one.id, one.work.split("\n")[0], seat => seat.role === one.id && seat.companion === undefined))}</div>

@@ -18,9 +18,10 @@
 npm ci
 npm run dev -w @daoris/desktop        # 开发，改了页面立即刷新
 npm run package -w @daoris/desktop    # 打出 apps/desktop/dist/win-unpacked/Daoris.exe
+npm test -w @daoris/desktop           # 一间房怎么拼成一段对话
 ```
 
-两条都先打包后台，第一次要编两个原生模块，见后台的说明。Electron 第一次用时会下载一份，默认放在 `%LOCALAPPDATA%\electron`。想放到别的盘，先设环境变量 `electron_config_cache`。npm 的缓存用 `npm_config_cache`。
+前两条都先打包后台，第一次要编两个原生模块，见后台的说明。Electron 第一次用时会下载一份，默认放在 `%LOCALAPPDATA%\electron`。想放到别的盘，先设环境变量 `electron_config_cache`。npm 的缓存用 `npm_config_cache`。
 
 ## 数据放在哪
 
@@ -41,9 +42,9 @@ npm run package -w @daoris/desktop    # 打出 apps/desktop/dist/win-unpacked/Da
 
 后台有两份记录：房间里说过的话，和每一位自己的会话里做过的事。页面以房间的为主，把会话里的步骤插到对应的那一轮：人的话、谁问了谁、答复了什么来自房间，中间运行了什么、改了哪些文件来自会话。会话只留最近的一段，更早的就只有房间里的话。
 
-agent 写出来的文件从它的步骤里认出来，列在“产物与文件”。打开时读的是文件现在的样子：Markdown、Word、Excel、PDF、图片和文字直接在窗口里看，别的用它自己的程序打开。
+agent 写出来的文件从它的步骤里认出来，列在“产物与文件”。打开时读的是文件现在的样子：Markdown、Word、Excel、PDF、图片和文字直接在窗口里看，Word、Excel、PDF 只取文字和表格，版式不还原。别的用它自己的程序打开。会被系统直接运行的，例如 `.exe`、`.bat`、`.ps1`，只在文件夹里指给人看。
 
-没有指定交给谁，也还没有建过角色时，第一次说话会建两个：主笔做，审阅检查，有两家账号就各用一家。它们和自己建的角色一样，在设置里改。
+没有指定交给谁时，由第一个角色来做，它“要许可时先问”的那位也在座。还没有建过角色，第一次说话会建两个：主笔做，审阅检查，有两家账号就各用一家。它们和自己建的角色一样，在设置里改。
 
 ## 做法取自谁
 

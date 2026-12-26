@@ -40,9 +40,9 @@ export function Directory({ open, onClose }: { open: boolean; onClose: () => voi
   const chosen = start.people.flatMap(({ companion, role }) => (companion === undefined ? roles.find(one => one.role === role) : companions.find(one => one.companion === companion))?.who.id ?? []);
   const choose = (ids: string[]) => setStart({ ...start, people: ids.flatMap((id): Chosen[] => {
     const mate = companions.find(({ who }) => who.id === id), part = roles.find(({ who }) => who.id === id), role = mate && (start.people.find(one => one.companion === mate.companion)?.role ?? usual(mate.companion));
-    return part ? [{ role: part.role }] : mate && role !== undefined ? [{ companion: mate.companion, role }] : [];
+    return part ? [{ role: part.role }] : mate ? [{ companion: mate.companion, role }] : [];
   }) });
-  const come = start.people.flatMap(({ companion, role }) => { const mate = companions.find(one => one.companion === companion); return mate ? [{ who: mate.who, part: cast.roles.find(({ id }) => id === role)?.name ?? "" }] : []; });
+  const come = start.people.flatMap(({ companion, role }) => { const mate = companions.find(one => one.companion === companion); return mate && role !== undefined ? [{ who: mate.who, part: cast.roles.find(({ id }) => id === role)?.name ?? "" }] : []; });
   const keyed = (event: KeyboardEvent) => { if (event.key === "Enter" && !event.nativeEvent.isComposing && shown[0]) { event.preventDefault(); if (chosen.length) onClose(); else choose([shown[0].who.id]); } };
   const manage = () => { onClose(); go({ to: "settings", section: group === "companions" ? "companions" : "roles" }); };
   return <Dialog open={open} width="lg" title={say.people.title} onOpenChange={onClose} footerStart={<TextButton tone="neutral" onClick={() => { setStart({ ...start, people: [] }); onClose(); }}>{say.people.team}</TextButton>}
