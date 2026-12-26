@@ -10,7 +10,8 @@ const env = (at: (...path: string[]) => string) => ({
   STAND_IN_LOG: at('log.jsonl'),
   STAND_IN_BROKEN: at('broken'),
   STAND_IN_PERSON: at('person.txt'),
-  STAND_IN_LIMITS: at('limits.json')
+  STAND_IN_LIMITS: at('limits.json'),
+  STAND_IN_GO: at('go')
 })
 
 /** Wren and Kai, a role for each maker, and a dinner: a project with no folder. */
@@ -240,6 +241,25 @@ describe('leave to write a file', { concurrency: true, timeout: 60_000 }, () => 
 })
 
 describe('in the middle of a turn', { concurrency: true, timeout: 60_000 }, () => {
+  test('the person is heard at once, and what an agent asks a colleague and remembers is not cut off by it', async (t) => {
+    const { at, host, wren, kai, role, dinner, log } = await house(t, 'own-tools')
+    const own = await role('claude')
+    const { id: room, seats } = await host.call('room.open', { project: dinner, seats: [{ companion: wren, role: own }, { companion: kai, role: own }] })
+    const say = (text: string) => host.call('room.say', { room, text, to: [seatOf(seats, 'Wren')] })
+    const heard = (what: RegExp) => log().filter((one) => what.test(one.heard?.split('\n\n').at(-1)))
+    await say('Ask Kai when we eat, and remember where.')
+    await until('Kai to be asked', () => heard(/^Wren asks you/).length)
+    await say('Everybody brings a dish.')
+    await until('Wren to hear it', () => heard(/brings a dish/).length)
+    const { both: [asked, kept] } = log().find((one) => one.both)
+    assert.match(asked, /^Kai is still working on it\. Ask again in the same words/)
+    assert.equal(kept, 'Kept as 1.')
+    writeFileSync(at('go'), '')
+    await said(host, room, /^At six\. Everybody brings a dish\.$/)
+    assert.equal(heard(/^Wren asks you/).length, 1)
+    await host.close()
+  })
+
   // What an agent cannot take yet waits in Orca's queue. It reaches the agent once, whatever comes first.
   for (const [agent, fate] of [['codex', 'answered'], ['grok', 'killed'], ['claude', 'stopped'], ['codex', 'failed'], ['grok', 'failed'], ['claude', 'cancelled']] as const) test(`words said while ${agent} waits for leave, and is then ${fate}`, async (t) => {
     const { open, host: first, wren, kai, role, log } = await house(t, `waits-${fate}-${agent}`)

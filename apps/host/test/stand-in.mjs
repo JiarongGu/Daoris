@@ -368,6 +368,29 @@ function claudeStandIn() {
   }
   const mayUse = (name, input, description, id = begin(name, input)) =>
     ask(id, { type: 'control_request', request_id: id, request: { subtype: 'can_use_tool', tool_name: name, display_name: name.split('__').at(-1), input, description, tool_use_id: id } })
+  // It carries out one tool after another. Words that are to be heard now cut off the one it is at, and the rest is not begun.
+  let line = Promise.resolve()
+  const underWay = new Set()
+  function cutOff() {
+    line = Promise.resolve()
+    for (const [at, end] of [...underWay].entries()) {
+      end(at ? "The user doesn't want to take this action right now. STOP what you are doing and wait for the user to tell you how to proceed." : 'The tool call was interrupted before a result was received. It may or may not have completed on the server — verify before assuming it succeeded, and retry if needed.', true)
+    }
+  }
+  const use = ({ server, name, input }, call) =>
+    new Promise((resolve) => {
+      const whole = `mcp__${server}__${name}`
+      const id = begin(whole, input)
+      const end = (text, is_error = false) => {
+        if (!underWay.delete(end)) return
+        say({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: text, is_error }] } })
+        resolve(text)
+      }
+      underWay.add(end)
+      line = line.then(async () => {
+        if (underWay.has(end)) end((await mayUse(whole, input, undefined, id)).behavior === 'allow' ? await call() : 'refused')
+      })
+    })
   return {
     handle(frame) {
       if (frame.type === 'control_response') return waiting.get(frame.response.request_id)?.(frame.response.response)
@@ -381,6 +404,7 @@ function claudeStandIn() {
         return
       }
       if (frame.type !== 'user') return
+      if (frame.priority === 'now') cutOff()
       remember(frame)
       send({ ...frame, session_id: session })
       const event = (value) => say({ type: 'stream_event', event: value })
@@ -401,7 +425,7 @@ function claudeStandIn() {
           say(whole)
           remember(whole)
         },
-        use: async ({ server, name, input }, call) => ((await mayUse(`mcp__${server}__${name}`, input)).behavior === 'allow' ? call() : 'refused'),
+        use,
         askToWrite: async (file, text) => (await mayUse('Write', { file_path: file, content: text }, 'notice.txt')).behavior,
         ask: async ({ command, reads }) => (await (reads ? mayUse('Read', { file_path: reads }) : mayUse('Bash', { command }))).behavior,
         async choose() {

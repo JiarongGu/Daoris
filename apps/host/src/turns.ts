@@ -24,10 +24,12 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Conversations } from './conversations.ts'
 import { callAskedAbout, type Asking } from './questions.ts'
-import { isAboutOwnTool, type openTools } from './tools.ts'
+import { isAboutOwnTool, isOwnCall, type openTools } from './tools.ts'
 
 /** An agent told to stop gets this long to say that it has. */
 const STOPPING = 10_000
+/** The room's own tools get this long to come to an end before the person's words go in. */
+const YIELDING = 5_000
 /** A colleague who decides is given texts of up to this many characters whole. */
 const READABLE = 20_000
 
@@ -80,6 +82,10 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
     /** While a message is being handed to Orca, or taken back from it, nothing can be said of where the turn stands. */
     let busy = 0
     let ended = false
+    /** Settles when the person speaks. Once their words are on the way there is a new one. */
+    let speaks = Promise.withResolvers<void>()
+    /** Lets in what the person said, if nothing keeps it any more. */
+    let letIn: ((late?: boolean) => void) | undefined
     const { promise: shown, resolve: show } = Promise.withResolvers<void>()
     const { promise: over, resolve, reject } = Promise.withResolvers<Reply>()
     // It may be over before anything waits for it.
@@ -94,7 +100,7 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
       about = asking
       take(event)
     })
-    const release = tools.lend(sessionId, { turn, hands })
+    const release = tools.lend(sessionId, { turn, hands, spokenTo: () => speaks.promise })
     const onAbort = () => {
       if (!(turn.signal.reason instanceof Stopped)) return end(turn.signal.reason)
       conversations
@@ -117,6 +123,7 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
       ended = true
       turn.signal.removeEventListener('abort', onAbort)
       for (const question of asking.values()) question.abort()
+      letIn?.()
       for (const one of told) if (!one.here) one.missed(new Error('the turn was over before the agent had this'))
       limited?.leave()
       unsubscribe()
@@ -125,7 +132,7 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
 
     function reached(): void {
       hands.session(sessionId)
-      hands.listen((lines) => new Promise((reached, missed) => tell(spoken(lines), reached, missed)))
+      hands.listen((lines) => new Promise((reached, missed) => speakInto(spoken(lines), reached, missed)))
     }
 
     function missed(error: Error): void {
@@ -189,6 +196,31 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
         .filter(({ clientMessageId }) => words.has(agentJournalSubmissionKey(clientMessageId)))
         .map(({ clientMessageId, payloadFingerprint }): Told => ({ clientMessageId, fingerprint: payloadFingerprint, here: true, reached() {}, missed() {} }))
         .find((one) => turnOf(placed(one)) || ['refused', 'none'].includes(placed(one).kind))
+    }
+
+    /** An agent may drop whatever it is doing to hear the person, and then takes that for refused. So it no longer waits for a
+     *  colleague, and once the room's own tools have come to an end the words go in. */
+    function speakInto(text: string, reached: () => void, missed: (error: Error) => void): void {
+      let forLeave = false
+      const timer = setTimeout(() => letIn?.(true), YIELDING)
+      letIn = (late = false) => {
+        const rows = [...items.values()].map(({ body }) => body)
+        const atWork = !ended && rows.some((body) => body.kind === 'tool-call' && body.state === 'running' && isOwnCall(body.name, body.input))
+        if (atWork) {
+          // Orca lets nothing in while the agent waits for leave, so that time does not count.
+          const waited = forLeave
+          forLeave = rows.some((body) => (body.kind === 'approval' || body.kind === 'question') && body.resolution.state === 'pending')
+          if (waited || forLeave) timer.refresh()
+          if (forLeave || !late) return
+        }
+        clearTimeout(timer)
+        letIn = undefined
+        speaks = Promise.withResolvers()
+        const cut = 'If this cuts off a question to a colleague or something you were remembering, nobody has refused it. Do it again.'
+        tell(atWork ? `${cut}\n\n${text}` : text, reached, missed)
+      }
+      speaks.resolve()
+      letIn()
     }
 
     /** The agent is done with all it had. What has not reached it is taken back and gets a turn of its own, unless Orca has let
@@ -274,6 +306,7 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
       }
       // Somebody took the conversation back to before it, or it is only too long ago to be among the rows.
       if (limited && !items.has(limited.itemId)) limited.judge()
+      letIn?.()
       settle()
     }
 

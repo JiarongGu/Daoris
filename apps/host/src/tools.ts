@@ -21,7 +21,7 @@ const TOOLS = [
   {
     name: 'ask_colleague',
     description:
-      'Ask somebody in the room for their view, or for help with something you cannot do. They work with another model and other experience than yours. Comes back with their answer.',
+      'Ask somebody in the room for their view, or for help with something you cannot do. They work with another model and other experience than yours. Comes back with their answer. Asked again in the same words it goes on waiting for it, also when it was cut off, and does not ask them twice.',
     inputSchema: {
       type: 'object' as const,
       properties: {
@@ -62,7 +62,7 @@ const record = (value: unknown) => (typeof value === 'object' && value !== null 
 
 /** Whether a call is of one of these. A maker writes the server and the tool as one name, each in its own way, and Grok calls
  *  every server's tools through one of its own. Some let the agent put a title for the name, so the input has to fit as well. */
-function isOwnCall(name: string, input: unknown): boolean {
+export function isOwnCall(name: string, input: unknown): boolean {
   const through = name === 'use_tool' ? record(input) : undefined
   const given = Object.keys(record(through ? through.arguments : input))
   return TOOLS.some(({ name: tool, inputSchema: { properties, required } }) => {
@@ -84,7 +84,8 @@ export function isAboutOwnTool({ turnScope, body }: Item & { body: Approval }, i
   return shown.length > 0 && shown.every(({ name, input }) => isOwnCall(name, input))
 }
 
-type Lent = { turn: Turn; hands: Hands }
+/** `spokenTo` settles when the person has something to say to the agent, which then no longer waits for a colleague. */
+type Lent = { turn: Turn; hands: Hands; spokenTo(): Promise<void> }
 
 export function openTools(folder: string) {
   const tokens = new Map<string, string>()
@@ -141,7 +142,7 @@ export function openTools(folder: string) {
   }
 }
 
-async function use(tool: string, input: Record<string, unknown>, { turn, hands }: Lent): Promise<string> {
+async function use(tool: string, input: Record<string, unknown>, { turn, hands, spokenTo }: Lent): Promise<string> {
   if (tool === 'ask_colleague') {
     const wanted = String(input.colleague).trim()
     const named = turn.colleagues.filter(({ id, name }) => name === wanted || String(id) === wanted)
@@ -150,7 +151,10 @@ async function use(tool: string, input: Record<string, unknown>, { turn, hands }
     }
     const { text, choice } = await Promise.race([
       hands.ask(named[0]!.id, String(input.question)),
-      delay(PATIENCE, { text: `${named[0]!.name} is still working on it. Ask again in the same words to go on waiting.`, choice: undefined }, { ref: false })
+      Promise.race([delay(PATIENCE, undefined, { ref: false }), spokenTo()]).then(() => ({
+        text: `${named[0]!.name} is still working on it. Ask again in the same words to go on waiting.`,
+        choice: undefined
+      }))
     ])
     return text ?? choice ?? ''
   }

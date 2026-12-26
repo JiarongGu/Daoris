@@ -1,10 +1,12 @@
 // What a stand-in does in ./rooms.test.ts, whichever maker's it is: writes a notice for a dinner and puts it up, checks one, or
 // takes note of how dates are written. It goes by what it has been told, and writes down each thing it hears and does.
-import { appendFileSync } from 'node:fs'
+import { appendFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
 const did = (what) => appendFileSync(process.env.STAND_IN_LOG, `${JSON.stringify(what)}\n`)
+
+const WHEN = { colleague: 'Kai', question: 'When do we eat?' }
 
 export default async function atWork(words) {
   const { agent, heard, model, tools, usedUp, write, mayRun, tool } = words
@@ -28,6 +30,18 @@ export default async function atWork(words) {
 
   const [, lines] = /Write (\d+) lines/.exec(last) ?? []
   if (lines) return write((await words.mayWrite(join(process.cwd(), 'notice.txt'), 'Dinner for everybody.\n'.repeat(lines))) ? 'Written.' : 'Not written.')
+
+  // Two tools of its own at once, the first of which waits for Kai. Then it thinks, so that words find it at neither.
+  if (/Ask Kai when/.test(last)) {
+    const both = [tool('ask_colleague', WHEN), tool('remember', { text: 'We eat at home.', whose: 'project' })]
+    did({ both: await Promise.all(both) })
+    return delay(60_000, undefined, { ref: false })
+  }
+  if (/asks you: When do we eat/.test(heard)) {
+    while (!existsSync(process.env.STAND_IN_GO)) await delay(10)
+    return write('At six.')
+  }
+  if (/brings a dish/.test(last)) return write(`${await tool('ask_colleague', WHEN)} Everybody brings a dish.`)
 
   // Another server's tool, called as one of ours is and given the same.
   if (/Look it up/.test(last)) return write(await tool('remember', { text: 'dinner', whose: 'mine' }, 'notes_daoris'))
