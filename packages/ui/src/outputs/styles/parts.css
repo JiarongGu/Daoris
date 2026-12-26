@@ -4,7 +4,7 @@
 */
 /* 只管自己的元素。面板旁边放的是别人的对话，里面的段落和按钮一概不碰。 */
 :where([class^="du-outputs-"]) { box-sizing: border-box; }
-:where(.du-outputs-files, .du-outputs-made > ul, .du-outputs-tasks > ul, .du-outputs-section ul, .du-outputs-rows ul), .du-outputs-only,
+:where(.du-outputs-files, .du-outputs-made > ul, .du-outputs-tasks > ul, .du-outputs-section ul, .du-outputs-rows ul),
 :where(.du-outputs-desk-head) > h2, :where(.du-outputs-reader-words) > :is(h3, p) { margin: 0; padding: 0; list-style: none; }
 
 .du-outputs-mark { flex: none; }

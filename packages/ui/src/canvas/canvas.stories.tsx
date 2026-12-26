@@ -318,7 +318,7 @@ function EdgeScene({ width }: { width: Width }) {
 }
 
 export default {
-  title: "画布与关系图", id: "canvas",
+  title: "组织/画布与关系图", id: "canvas",
   decorators: [(Story) => <section className="du-canvas-demo"><Story /></section>],
 } satisfies Meta;
 

@@ -29,7 +29,7 @@ function Frame({ children }: { children: ReactNode }) {
 }
 
 export default {
-  title: "日期与排期", id: "calendar",
+  title: "组织/日期与排期", id: "calendar",
   decorators: [(Story) => <Frame><Story /></Frame>],
 } satisfies Meta;
 

@@ -99,7 +99,8 @@
 .du-forms-counter.is-near { color: var(--du-warning-ink); }
 .du-forms-counter.is-over { color: var(--du-danger); font-weight: var(--du-weight-medium); }
 
-.du-forms-frame.is-multiline { flex-direction: column; align-items: stretch; gap: 0; padding: 0; }
+.du-forms-frame.is-multiline { position: relative; flex-direction: column; align-items: stretch; gap: 0; padding: 0; }
+.du-forms-frame.is-multiline > .du-forms-busy { position: absolute; inset-block-start: var(--du-space-2h); inset-inline-end: var(--_pad); }
 .du-forms-frame.is-multiline > textarea { display: block; flex: none; padding: var(--du-space-2) var(--_pad); line-height: var(--du-leading); resize: none; }
 .du-forms-frame.is-code :is(input, textarea),
 .du-forms-frame.is-code { font-family: var(--du-font-mono); font-size: var(--du-text-sm); tab-size: 2; }
@@ -111,6 +112,7 @@
 .du-forms-number > input { font-variant-numeric: tabular-nums; }
 .du-forms-unit { flex: none; max-width: 45%; overflow: hidden; color: var(--du-subtle); white-space: nowrap; text-overflow: ellipsis; }
 .du-forms-step { flex: none; align-self: stretch; display: flex; }
+.du-forms-number > .du-forms-step:not(.is-start) { order: 1; }
 .du-forms-step.is-stacked { flex-direction: column; width: 24px; border-inline-start: 1px solid var(--du-line); }
 .du-forms-step button { flex: 1 1 0; display: grid; place-items: center; min-height: 0; padding: 0; border: 0; background: none; color: var(--du-subtle); cursor: pointer; touch-action: none; }
 .du-forms-step.is-stacked button + button { border-top: 1px solid var(--du-line); }

@@ -44,7 +44,7 @@ export const plan = {
 };
 
 export const progress = {
-  states: { waiting: "还没开始", working: "进行中", done: "完成", skipped: "跳过", failed: "没有完成" } satisfies Record<StepState, string> as Record<StepState, string>,
+  states: { waiting: "还没开始", working: "进行中", done: "已完成", skipped: "跳过", failed: "没有完成" } satisfies Record<StepState, string> as Record<StepState, string>,
   phases: { planning: "正在想怎么查", searching: "正在查资料", reading: "正在读", checking: "正在核对", writing: "正在写报告", paused: "已暂停", interrupted: "中途断了", done: "研究完成", failed: "没有完成" },
   found: (count: number) => `找到 ${count} 个来源`,
   read: (count: number) => `读了 ${count} 个`,

@@ -1,11 +1,9 @@
 /* 版本、操作历史、撤销提示。 */
 
-.du-files-versions,
 .du-files-operations {
   min-width: 0;
 }
 
-.du-files-versions-bar,
 .du-files-operations-bar {
   display: flex;
   align-items: center;

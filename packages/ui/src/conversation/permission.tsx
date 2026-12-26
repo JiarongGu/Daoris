@@ -24,7 +24,7 @@ export function PermissionCard({ permission, onAnswer, size, className, style, r
   if (state === "waiting") {
     const more = !!call && (typeof call.input === "object" || call.output !== undefined);
     return <div className={className} style={style} ref={ref} data-waits>
-      <PermissionRequest permission={permission} onAnswer={onAnswer} overComposer={false} open={open} onOpenChange={turn} details={more && <div className="du-conversation du-conversation-asked" data-size={scale}>
+      <PermissionRequest permission={permission} onAnswer={onAnswer} overComposer={false} open={open} onOpenChange={turn} details={more && <div className="du-conversation du-conversation-asking-more" data-size={scale}>
         {call.input !== undefined && <Part id="call/asked/input"><ToolInput input={call.input} size={scale} /></Part>}
         {listOf(call.output).map((output, n) => <Part id={`call/asked/output/${n}`} key={n}><ToolOutputView output={output} size={scale} /></Part>)}
       </div>} />

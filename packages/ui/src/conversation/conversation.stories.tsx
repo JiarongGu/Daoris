@@ -9,7 +9,7 @@ import "./demo/demo.css";
 
 const say = action("宿主收到");
 export default {
-  title: "对话", id: "conversation",
+  title: "组织/对话", id: "conversation",
   decorators: [(Story, { parameters }) => <ConversationProvider><div className="du-conversation-demo" data-page={parameters.page}><main><Story /></main></div></ConversationProvider>],
 } satisfies Meta;
 

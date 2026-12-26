@@ -101,7 +101,7 @@ export interface ChangeBarProps extends RootProps {
 /** 改了几项、还没应用时，停在底部的一条。 */
 export function ChangeBar({ children, busy, onSave, onUndo, className, style, ref }: ChangeBarProps) {
   const words = usePreferenceWords();
-  return <div style={style} ref={ref} className={cx("du-preferences-draft-foot du-preferences-changes", className)} aria-busy={busy}>
+  return <div style={style} ref={ref} className={cx("du-preferences-draft-foot du-preferences-changebar", className)} aria-busy={busy}>
     <span role="status" className="du-preferences-draft-why">{children}</span>
     <Button size="sm" variant="ghost" disabled={busy} onClick={onUndo}>{words.undo}</Button>
     <Button size="sm" variant="solid" busy={busy} onClick={onSave}>{busy ? words.saving : words.apply}</Button>

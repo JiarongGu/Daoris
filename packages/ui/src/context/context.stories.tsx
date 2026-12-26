@@ -11,7 +11,7 @@ import { WindowDemo } from "./demo/window.tsx";
 import "./demo/demo.css";
 
 export default {
-  title: "项目与记忆", id: "context",
+  title: "组织/项目与记忆", id: "context",
   decorators: [(Story) => <div className="du-context du-context-demo"><DemoStand><div className="du-context-demo-pieces"><Story /></div></DemoStand></div>],
 } satisfies Meta;
 

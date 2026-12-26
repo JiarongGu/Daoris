@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Badge, Tag } from "../foundation/status.tsx";
 import type { Person } from "./types.ts";
-import { cx, hueOf } from "./internal/util.ts";
+import { cx } from "./internal/util.ts";
 import { Avatar as FaceAvatar, AvatarGroup } from "../foundation/avatar.tsx";
 import { Floating } from "./internal/Floating.tsx";
 import "./styles/base.css";
@@ -37,7 +37,7 @@ export function Avatar({ person, size = "md", decorative = false, showPresence =
       src={person.avatarUrl}
       size={size}
       kind={kind === "human" ? "person" : kind}
-      hue={person.hue ?? hueOf(person.id)}
+      hue={person.hue}
       presence={showPresence ? person.presence : undefined}
       decorative={decorative}
       className={cx(kind === "team" && "du-workspace-avatar-team", className)}
@@ -61,8 +61,8 @@ export function PersonLine({ person, size = "md", tag, description, showPresence
   const w = useWorkspaceWords();
   return (
     <NameLine ref={ref} style={style} className={cx("du-workspace-root du-workspace-person", className)} name={person.name} avatar={<Avatar person={person} size={size} decorative showPresence={showPresence} />}
+      details={[person.kind && person.kind !== "human" && w.kinds[person.kind]]}
       tags={<>
-        {person.kind && person.kind !== "human" && <Badge size="sm">{w.kinds[person.kind]}</Badge>}
         {tag && <Badge size="sm" tone="accent">{tag}</Badge>}
         {showPresence && person.presence && <span className="du-foundation-hidden">{w.presence[person.presence]}</span>}
       </>}

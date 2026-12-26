@@ -2,7 +2,7 @@ import type { RootProps } from "../../foundation/utils.ts";
 import { createContext, useContext, useId, useMemo } from "react";
 import type { ReactNode } from "react";
 import { Spinner } from "../../foundation/spinner.tsx";
-import { Icon } from "../../foundation/icon.tsx";
+import { Icon, type IconName } from "../../foundation/icon.tsx";
 import { cx } from "../core/base.ts";
 import type { Size } from "../core/base.ts";
 import { useFormsSettings, useWords } from "../core/words.tsx";
@@ -101,6 +101,19 @@ export function FieldInside({ children }: { children: ReactNode }) {
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
+const noteIcon = { danger: "alert", warning: "warning", success: "success" } as const satisfies Record<Tone, IconName>;
+
+/** 控件下面的那一句：出错、提醒、通过各带记号，没有语气的只是一句提示。 */
+export function FieldNote({ id, tone, busy, lines }: { id?: string; tone?: Tone | undefined; busy?: boolean | undefined; lines: readonly ReactNode[] }) {
+  const words = useWords();
+  return (
+    <div id={id} className="du-forms-note" data-tone={busy ? undefined : tone} aria-live="polite">
+      {busy ? <span className="du-forms-note-line"><Spinner size="sm" />{words.checking}</span>
+        : lines.map((line, at) => (tone ? <span key={at} className="du-forms-note-line"><Icon name={noteIcon[tone]} size="sm" /><span>{line}</span></span> : <span key={at} className="du-forms-hint">{line}</span>))}
+    </div>
+  );
+}
+
 export interface FieldProps extends RootProps {
   label?: ReactNode;
   /** 标签下面的一句说明：填之前要知道的 */
@@ -196,21 +209,7 @@ export function Field({
         <Context.Provider value={state}>
           {typeof children === "function" ? children({ id: controlId, "aria-describedby": describedBy, ...(errors.length ? { "aria-invalid": true } : {}) }) : children}
         </Context.Provider>
-        <div id={noteId} className="du-forms-note" data-tone={busy ? undefined : tone} aria-live="polite">
-          {busy ? (
-            <span className="du-forms-note-line"><Spinner size="sm" />{words.checking}</span>
-          ) : errors.length ? (
-            errors.map((line, at) => (
-              <span key={at} className="du-forms-note-line"><Icon name="alert" size="sm" /><span>{line}</span></span>
-            ))
-          ) : warning ? (
-            <span className="du-forms-note-line"><Icon name="warning" size="sm" /><span>{warning}</span></span>
-          ) : success ? (
-            <span className="du-forms-note-line"><Icon name="success" size="sm" /><span>{success}</span></span>
-          ) : help ? (
-            <span className="du-forms-hint">{help}</span>
-          ) : null}
-        </div>
+        <FieldNote id={noteId} tone={tone} busy={busy} lines={errors.length ? errors : [warning || success || help].filter(Boolean)} />
       </div>
     </div>
   );

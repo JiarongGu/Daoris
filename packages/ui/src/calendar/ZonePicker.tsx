@@ -1,4 +1,6 @@
 /* 选时区。可以搜城市、国家、缩写、偏移，中文英文都行。 */
+import { FieldNote } from "../forms/field/Field.tsx";
+import { cx } from "../foundation/utils.ts";
 import type { RootProps } from "../foundation/utils.ts";
 import { useCalendarWords } from "./words.ts";
 import { useDeferredValue, useId, useMemo, useRef, useState } from "react";
@@ -28,7 +30,7 @@ export type ZonePickerProps = Pick<FieldProps, "label" | "hideLabel" | "help" | 
 export function ZonePicker(props: ZonePickerProps) {
   const w = useCalendarWords();
   const settings = useCalendarSettings();
-  const { label = w.zone, hideLabel, help, error, size = "md", disabled, name, favorites = [settings.timeZone, "UTC"], at, clock = settings.clock, quiet, className = "" } = props;
+  const { label = w.zone, hideLabel, help, error, size = "md", disabled, name, favorites = [settings.timeZone, "UTC"], at, clock = settings.clock, quiet, className } = props;
   const [value, setValue] = useControlled(props.value, props.defaultValue ?? settings.timeZone, props.onChange);
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -36,8 +38,8 @@ export function ZonePicker(props: ZonePickerProps) {
   const now = useNow();
   const instant = at ? toInstant(at, value) : now;
   return (
-    <div style={props.style} ref={props.ref} className={`du-calendar-field ${className}`} data-size={size} data-invalid={error ? "" : undefined}>
-      <span id={ids.label} className={hideLabel ? "du-foundation-hidden" : "du-calendar-label"}>{label}</span>
+    <div style={props.style} ref={props.ref} className={cx("du-calendar-field", className)} data-size={size} data-invalid={error ? "" : undefined}>
+      <span id={ids.label} className={hideLabel ? "du-foundation-hidden" : "du-forms-label"}>{label}</span>
       <button ref={button} type="button" className="du-foundation-field du-calendar-zone-button" data-size={size} data-bare={quiet || undefined} data-quiet={quiet ? "" : undefined} disabled={disabled} aria-haspopup="dialog" aria-expanded={open}
         aria-label={`${label}：${zoneCity(w, value)}，${offsetLabel(offsetAt(instant, value))}`} aria-describedby={ids.note} onClick={() => setOpen(!open)}>
         <Icon name="globe" size={quiet ? "sm" : "md"} />
@@ -48,7 +50,7 @@ export function ZonePicker(props: ZonePickerProps) {
       <Popover open={open} anchor={button} onClose={() => setOpen(false)} label={label} className="du-calendar-zone-pop">
         <ZoneList value={value} favorites={favorites} instant={instant} clock={clock} onSelect={(zone) => { setOpen(false); if (zone !== value) setValue(zone); }} />
       </Popover>
-      {(error ?? help) && <span id={ids.note} className="du-calendar-note" data-tone={error ? "danger" : undefined}>{error ?? help}</span>}
+      <FieldNote id={ids.note} tone={error ? "danger" : undefined} lines={error ?? help ? [error ?? help] : []} />
       {name && <input type="hidden" name={name} value={value} />}
     </div>
   );

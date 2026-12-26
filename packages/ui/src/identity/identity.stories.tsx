@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import "./demo/demo.css";
 
 export default {
-  title: "账户与接入", id: "identity",
+  title: "组织/账户与接入", id: "identity",
   decorators: [(Story) => <AccessProvider><div className="du-identity-demo"><Story /></div></AccessProvider>],
 } satisfies Meta;
 

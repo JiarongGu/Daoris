@@ -5,7 +5,6 @@
 .du-operations-phase[data-tone="danger"] { color: var(--du-danger); }
 .du-operations-phase[data-tone="success"] { color: var(--du-success); }
 .du-operations-phase[data-tone="info"] { color: var(--du-info); }
-.du-operations-phase .du-conversation-mark { color: inherit; }
 :is(.du-operations-phase-recovering, .du-operations-phase-pausing, .du-operations-phase-stopping) > svg { animation: var(--du-motion-breathe); }
 
 .du-operations-notice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-2) var(--du-space-2h); padding: var(--du-space-2) var(--du-space-3); border-radius: var(--du-radius); background-color: var(--_soft); color: var(--_ink); }

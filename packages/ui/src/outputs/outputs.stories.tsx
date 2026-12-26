@@ -5,6 +5,7 @@ import type { ConversationFlowHandle, Quote } from "../conversation/index.ts";
 import { Button } from "../foundation/button.tsx";
 import { StatusDot } from "../foundation/status.tsx";
 import { recordLines, statsLines } from "./demo/data.ts";
+import { Reply as ReplyPage } from "./demo/reply.tsx";
 import { ShelfDemo } from "./demo/shelf.tsx";
 import { States as StatesPage } from "./demo/states.tsx";
 import { sessions, useStory, type Mode, type Session } from "./demo/story.ts";
@@ -72,9 +73,10 @@ function Story({ mode }: { mode: Mode }) {
   );
 }
 
-export default { title: "输出与交付", id: "outputs", decorators: [(Story) => <div className="du-outputs-demo"><Story /></div>] } satisfies Meta;
+export default { title: "组织/输出与交付", id: "outputs", decorators: [(Story) => <div className="du-outputs-demo"><Story /></div>] } satisfies Meta;
 
 export const Working = { name: "工作中", render: () => <Story mode="working" /> };
 export const Wrapped = { name: "收尾", render: () => <Story mode="wrapped" /> };
 export const States = { name: "各种情况", render: () => <main><StatesPage onSay={say} /></main> };
 export const Shelf = { name: "结果与文件", render: () => <main><ShelfDemo onSay={say} /></main> };
+export const Reply = { name: "回答下面", render: () => <ReplyPage /> };

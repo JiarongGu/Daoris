@@ -46,7 +46,7 @@ export function describeShortcut(keys: string, names: Record<string, string> = {
   return keysOf(keys, onApple).map((key) => {
     const known = (onApple ? apple : others)[key] ?? common[key];
     if (known) return { shown: known[0], spoken: names[key] ?? known[1] };
-    const own = key.length === 1 ? key.toUpperCase() : key;
+    const own = key.length === 1 || /^f\d+$/.test(key) ? key.toUpperCase() : key;
     return { shown: own, spoken: own };
   });
 }

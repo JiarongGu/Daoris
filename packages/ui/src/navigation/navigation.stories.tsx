@@ -12,7 +12,7 @@ import "./demo/demo.css";
 
 const say = action("宿主收到");
 export default {
-  title: "导航与浮层", id: "navigation",
+  title: "组织/导航与浮层", id: "navigation",
   decorators: [(Story, { parameters }) => <NavigationProvider><Said value={say}><div className="du-navigation-scope du-navigation-demo" data-page={parameters.page}><main><Story /></main></div></Said></NavigationProvider>],
 } satisfies Meta;
 

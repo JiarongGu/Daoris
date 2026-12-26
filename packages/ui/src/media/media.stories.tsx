@@ -11,7 +11,7 @@ import { Segments } from "../foundation/segments.tsx";
 import "./demo/demo.css";
 
 export default {
-  title: "图像与影音", id: "media",
+  title: "组织/图像与影音", id: "media",
   decorators: [(Story) => <div className="du-media-demo"><div className="du-media-demo-page"><Story /></div></div>],
 } satisfies Meta;
 

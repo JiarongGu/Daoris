@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode, Ref } from "react";
 import { Icon } from "../../foundation/icon.tsx";
@@ -63,7 +64,7 @@ function decimals(value: number): number {
   return exponent ? Number(exponent[1]) : (text.split(".")[1]?.length ?? 0);
 }
 
-export interface NumberFieldProps extends ControlProps {
+export interface NumberFieldProps extends ControlProps, Pick<RootProps, "className" | "style"> {
   value?: number | null;
   defaultValue?: number | null;
   onChange?: ValueChange<number | null>;
@@ -81,7 +82,6 @@ export interface NumberFieldProps extends ControlProps {
   placeholder?: string;
   /** 加减按钮：右侧上下叠放、两侧分开，或不要 */
   steppers?: "stacked" | "split" | "none";
-  className?: string;
   ref?: Ref<HTMLInputElement>;
 }
 
@@ -185,7 +185,7 @@ export function NumberField(props: NumberFieldProps) {
   };
 
   return (
-    <Frame
+    <Frame style={props.style}
       control={control}
       prefix={prefix}
       start={start}

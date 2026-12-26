@@ -1,3 +1,4 @@
+import type { RootProps } from "../../foundation/utils.ts";
 import { useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { clamp, cx, useControlled, useEvent } from "../core/base.ts";
@@ -13,7 +14,7 @@ export interface SliderMark {
   label?: ReactNode;
 }
 
-interface Shared extends ControlProps {
+interface Shared extends ControlProps, RootProps {
   min?: number;
   max?: number;
   step?: number;
@@ -21,7 +22,6 @@ interface Shared extends ControlProps {
   /** 只能停在刻度上，刻度可以不等距 */
   snapToMarks?: boolean;
   format?: (value: number) => string;
-  className?: string;
 }
 
 export interface SliderProps extends Shared {
@@ -75,7 +75,7 @@ interface TrackProps extends Shared {
   onRest: (values: number[]) => void;
 }
 
-function Track({ values, gap = 0, min = 0, max = 100, step = 1, marks, snapToMarks, format = String, onMove, onRest, className, ...rest }: TrackProps) {
+function Track({ values, gap = 0, min = 0, max = 100, step = 1, marks, snapToMarks, format = String, onMove, onRest, className, style, ref, ...rest }: TrackProps) {
   const words = useWords();
   const control = useControl(rest);
   const rail = useRef<HTMLDivElement>(null);
@@ -128,6 +128,8 @@ function Track({ values, gap = 0, min = 0, max = 100, step = 1, marks, snapToMar
   const to = share(values[values.length - 1]!);
   return (
     <div
+      ref={ref}
+      style={style}
       className={cx("du-forms-slider", still && "is-still", held !== null && "is-held", marks?.some((mark) => mark.label) && "has-labels", className)}
       data-size={control.size}
       data-tone={control.tone}

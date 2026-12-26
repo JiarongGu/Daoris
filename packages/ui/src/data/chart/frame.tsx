@@ -76,7 +76,7 @@ export function useChartWidth(): readonly [width: number, ref: RefCallback<HTMLE
   return [width, ref];
 }
 
-export interface ChartFrameProps {
+export interface ChartFrameProps extends Pick<RootProps, "className" | "style"> {
   label: string;
   /** 来自 useChartWidth。宽度为 0 时还没量好，先不画。 */
   plot: readonly [width: number, ref: RefCallback<HTMLElement>];
@@ -98,16 +98,15 @@ export interface ChartFrameProps {
   overlay?: ReactNode;
   /** svg 里的内容。 */
   children: ReactNode;
-  className?: string;
 }
 
 /** 坐标类图表共用的外框：量宽、键盘停靠、朗读、空状态、换成表格。 */
-export function ChartFrame({ label, plot: [width, plotRef], height, blank, legend, table, said, onKeyDown, onPointerMove, onPointerDown, onPress, onLeave, pressable, overlay, children, className }: ChartFrameProps) {
+export function ChartFrame({ label, plot: [width, plotRef], height, blank, legend, table, said, onKeyDown, onPointerMove, onPointerDown, onPress, onLeave, pressable, overlay, children, className, style }: ChartFrameProps) {
   const w = useDataWords();
   const view = use(ChartViewContext);
   const spot = (event: MouseEvent<HTMLDivElement>) => { const box = event.currentTarget.getBoundingClientRect(); return [event.clientX - box.left, event.clientY - box.top] as const; };
-  if (view === "table" && !blank) return <ChartTable label={label} data={table()} height={height} />;
-  return <figure className={cx("du-data-chart", className)}>
+  if (view === "table" && !blank) return <ChartTable label={label} data={table()} height={height} className={className} style={style} />;
+  return <figure className={cx("du-data-chart", className)} style={style}>
     {legend}
     <div ref={plotRef} className="du-data-plot" style={{ height }} role="group" aria-roledescription={w.chart} aria-label={blank ? `${label}，${w.noData}` : `${label}。${w.chartKeys}`} tabIndex={blank ? undefined : 0}
       data-pressable={pressable || undefined}

@@ -42,8 +42,8 @@ export const zh = {
 
   // 运行
   phases: {
-    queued: "排队中", starting: "正在开始", running: "进行中", waiting: "在等", "needs-you": "等你", pausing: "做完这步就停", paused: "已暂停", limited: "等额度", manual: "你在做", moving: "正在搬",
-    recovering: "正在恢复", stopping: "正在停下", done: "完成", failed: "没做成", stopped: "已停下",
+    queued: "排队中", starting: "正在开始", running: "进行中", waiting: "在等", "needs-you": "等你决定", pausing: "做完这步就停", paused: "已暂停", limited: "等额度", manual: "你在做", moving: "正在搬",
+    recovering: "正在恢复", stopping: "正在停下", done: "已完成", failed: "失败", stopped: "已停下",
   } satisfies Record<Phase, string>,
   groups: { attention: "需要你", active: "进行中", held: "等着", finished: "已结束" } satisfies Record<PhaseGroup, string>,
   acts: { start: "现在开始", pause: "暂停", resume: "继续", stop: "停下", "take-over": "我来做", "give-back": "交还", move: "搬到别处", switch: "换人做", retry: "再做一次", archive: "收起来" } satisfies Record<RunAct, string>,

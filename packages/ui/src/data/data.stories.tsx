@@ -8,7 +8,7 @@ import { Tables as TablesChapter } from "./demo/Tables.tsx";
 import "./demo/demo.css";
 
 export default {
-  title: "表格与图表", id: "data",
+  title: "组织/表格与图表", id: "data",
   decorators: [(Story) => <Report value={action("宿主收到")}><div className="du-data-demo"><main><Story /></main></div></Report>],
 } satisfies Meta;
 

@@ -51,7 +51,8 @@
 /* segment */
 .du-navigation-tabs[data-variant="segment"] { width: fit-content; max-width: 100%; }
 .du-navigation-tabs[data-variant="segment"] .du-navigation-tabs-strip { padding: var(--du-space-half); border-radius: var(--du-radius-md); background: color-mix(in srgb, var(--du-ink) 6%, transparent); }
-.du-navigation-tabs[data-variant="segment"] .du-navigation-tabs-tab { height: calc(var(--du-nav-row) - 4px); padding-inline: var(--du-space-3); }
+.du-navigation-tabs[data-variant="segment"] .du-navigation-tabs-tab { height: calc(var(--du-nav-row) - 4px); padding-inline-start: var(--du-space-3); }
+.du-navigation-tabs[data-variant="segment"] .du-navigation-tabs-item:not(:has(> .du-navigation-tabs-close)) > .du-navigation-tabs-tab { padding-inline-end: var(--du-space-3); }
 .du-navigation-tabs[data-variant="segment"] .du-navigation-tabs-item[data-on] .du-navigation-tabs-words > span { font-weight: var(--du-weight-strong); }
 .du-navigation-tabs[data-variant="segment"] .du-navigation-tabs-mark { inset-block: 2px; inset-inline-start: 0; width: var(--long, 0); transform: translateX(var(--at, 0)); border-radius: var(--du-radius-sm); background: var(--du-surface); box-shadow: 0 0 0 1px var(--du-nav-edge), var(--du-shadow-1); }
 

@@ -8,7 +8,7 @@ import { AttachDemo, RichDemo, SelectionDemo } from "./demo/Writing.tsx";
 import "./demo/demo.css";
 
 export default {
-  title: "表单与输入", id: "forms",
+  title: "分子/表单与输入", id: "forms",
   decorators: [(Story) => <LogProvider value={action("宿主收到")}><div className="du-forms-demo"><Story /></div></LogProvider>],
 } satisfies Meta;
 

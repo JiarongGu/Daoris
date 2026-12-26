@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ComponentPropsWithRef, type CSSProperties, type ElementType, type HTMLAttributes, type ReactNode } from "react";
 import type { As } from "./as.ts";
 import { Hint } from "./hint.tsx";
-import { useControlled } from "./hooks.ts";
+import { useControlled, useMergedRef } from "./hooks.ts";
 import { Icon } from "./icon.tsx";
 import { cx, type Tone, type RootProps } from "./utils.ts";
 import { useWords } from "./words.tsx";
@@ -86,7 +86,7 @@ export function SkipLink({ className, ...rest }: ComponentPropsWithRef<"a"> & { 
   return <a {...rest} className={cx("du-foundation-skip", className)} />;
 }
 
-export interface TruncateProps extends Omit<HTMLAttributes<HTMLSpanElement>, "children"> {
+export interface TruncateProps extends Omit<HTMLAttributes<HTMLSpanElement>, "children">, Pick<RootProps<HTMLSpanElement>, "ref"> {
   children: string;
   /** 在哪里省略。middle 保住结尾，路径和文件名用它。 */
   at?: "end" | "middle";
@@ -95,15 +95,15 @@ export interface TruncateProps extends Omit<HTMLAttributes<HTMLSpanElement>, "ch
 }
 
 /** 只占一行，放不下才省略；确实省略了，悬停才给全文。 */
-export function Truncate({ children, at = "end", keep, className, ...rest }: TruncateProps) {
-  const ref = useRef<HTMLSpanElement>(null);
+export function Truncate({ children, at = "end", keep, className, ref, ...rest }: TruncateProps) {
+  const own = useRef<HTMLSpanElement>(null), outer = useMergedRef(own, ref);
   const [cut, setCut] = useState(false);
   const measure = useCallback(() => {
-    const head = ref.current?.firstElementChild ?? ref.current;
+    const head = own.current?.firstElementChild ?? own.current;
     if (head) setCut(head.scrollWidth > head.clientWidth + 1);
   }, []);
   useLayoutEffect(() => {
-    const node = ref.current;
+    const node = own.current;
     if (!node) return;
     measure();
     const observer = new ResizeObserver(measure);
@@ -119,7 +119,7 @@ export function Truncate({ children, at = "end", keep, className, ...rest }: Tru
   const apart = split > 0;
   return (
     <Hint content={children} disabled={!cut} delay={400}>
-      <span {...rest} ref={ref} className={cx("du-foundation-truncate", apart && "du-foundation-truncate-middle", className)}>
+      <span {...rest} ref={outer} className={cx("du-foundation-truncate", apart && "du-foundation-truncate-middle", className)}>
         {apart ? <><span>{children.slice(0, split)}</span><span>{children.slice(split)}</span></> : children}
       </span>
     </Hint>

@@ -20,10 +20,11 @@
   .du-foundation-check[type="radio"] { border-radius: var(--du-radius-full); }
   :is(label, button, [role="option"], [role="treeitem"]):hover .du-foundation-check:not(:checked, :disabled, [data-state="on"], [data-state="mixed"]) { border-color: var(--du-subtle); }
   .du-foundation-check:is(:checked, :indeterminate, [data-state="on"], [data-state="mixed"]) { border-color: var(--du-accent); background: var(--du-accent); }
-  .du-foundation-check[type="radio"]:indeterminate { border-color: var(--du-line-strong); background: var(--du-surface); }
+  .du-foundation-check[type="radio"]:indeterminate:not(:disabled) { border-color: var(--du-line-strong); background: var(--du-surface); }
+  .du-foundation-check[type="radio"]:indeterminate:disabled { border-color: var(--du-line); background: var(--du-muted); }
   .du-foundation-check:active:not(:disabled) { box-shadow: 0 0 0 4px var(--du-hover); }
   .du-foundation-check:disabled { border-color: var(--du-line); background: var(--du-muted); }
-  .du-foundation-check:disabled:is(:checked, :indeterminate) { border-color: transparent; background: var(--du-disabled); }
+  .du-foundation-check:disabled:is(:checked, :indeterminate):not([type="radio"]:indeterminate) { border-color: transparent; background: var(--du-disabled); }
 
   .du-foundation-check::after {
     width: 10px;

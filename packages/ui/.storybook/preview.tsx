@@ -14,7 +14,7 @@ export default {
     locale: choice("语言", "globe", { zh: "中文", en: "English" }),
   },
   initialGlobals: { theme: "light", density: "comfortable", textSize: "md", locale: "zh" },
-  parameters: { layout: "fullscreen", options: { storySort: { order: ["总览", "原子", "分子", "组织", "页面"] } } },
+  parameters: { layout: "fullscreen", options: { storySort: { order: ["原子", ["总页"], "分子", ["总页"], "组织", "页面"] } } },
   decorators: [(Story, { globals: { theme, density, textSize, locale } }) => {
     useLayoutEffect(() => { Object.assign(document.documentElement.dataset, { theme, density, textSize }); }, [theme, density, textSize]);
     return <WordsProvider locale={locale === "en" ? "en" : undefined}><Story /></WordsProvider>;

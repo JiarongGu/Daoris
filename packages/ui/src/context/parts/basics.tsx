@@ -6,7 +6,7 @@ import { Children, type CSSProperties, type ReactNode } from "react";
 import { Avatar, type AvatarSize } from "../../foundation/avatar.tsx";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
 import { Badge } from "../../foundation/status.tsx";
-import { cx, hueOf, type RootProps } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import type { Actor, OriginKind, Scope, ScopeKind } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import "./parts.css";
@@ -47,7 +47,7 @@ export function Load({ loading, filled, error, onRetry, children }: LoadProps) {
 export const hueStyle = (hue: number): CSSProperties => ({ "--_hue": `var(--du-hue-${hue})`, "--_soft": `var(--du-hue-${hue}-soft)` }) as CSSProperties;
 
 export const ActorMark = ({ actor, size = "sm" }: { actor: Actor; size?: AvatarSize }) =>
-  <Avatar decorative kind={actor.kind === "agent" ? "agent" : "person"} name={actor.name} src={actor.avatarUrl} hue={actor.hue ?? hueOf(actor.id)} size={size} />;
+  <Avatar decorative kind={actor.kind === "agent" ? "agent" : "person"} name={actor.name} src={actor.avatarUrl} hue={actor.hue} size={size} />;
 
 export const ActorName = ({ actor, mark = true, role }: { actor: Actor; mark?: boolean; role?: boolean }) =>
   <Person name={actor.name} avatar={mark && <ActorMark actor={actor} size="xs" />} details={role ? [actor.role] : undefined} />;

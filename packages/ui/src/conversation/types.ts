@@ -23,7 +23,7 @@ export interface Participant {
   avatar?: ReactNode;
   /** 有自己样子的一位，例如有头像的伙伴。整张脸由 ConversationProvider 的 faces 来画，换了头像处处跟着换。 */
   face?: string;
-  /** 不写就按编号算出来，同一位在各处颜色一致。 */
+  /** 不写就按名字算出来，同一位在各处颜色一致。 */
   tone?: ParticipantTone;
 }
 

@@ -1,14 +1,15 @@
 import { useCalendarWords } from "../words.ts";
-import { cx } from "../../foundation/utils.ts";
+import { cx, type RootProps } from "../../foundation/utils.ts";
 import { useId, type PointerEvent, type ReactNode, type Ref } from "react";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
+import { FieldNote } from "../../forms/field/Field.tsx";
 import { segmentNodes } from "./Segments.tsx";
 import "../../foundation/input.css";
 import "../styles/base.css";
 
 export type FieldSize = "sm" | "md" | "lg";
 
-export type FieldProps = {
+export type FieldProps = RootProps & {
   label?: string;
   /** 标签只给读屏软件 */
   hideLabel?: boolean;
@@ -23,7 +24,6 @@ export type FieldProps = {
   clearable?: boolean;
   /** 写了就跟着表单提交 */
   name?: string;
-  className?: string;
 };
 
 export type ShellProps = FieldProps & {
@@ -51,7 +51,7 @@ export function useShellIds() {
 export function Shell(props: ShellProps & { ids: ReturnType<typeof useShellIds> }) {
   const w = useCalendarWords();
   const {
-    ids, label, hideLabel, help, error, size = "md", disabled, readOnly, required, clearable = true, name, className = "",
+    ids, label, hideLabel, help, error, size = "md", disabled, readOnly, required, clearable = true, name, className, style, ref,
     boxRef, icon, children, found, notice, filled, onClear, trigger, formValue, popover, after,
   } = props;
   const wrong = error ?? found;
@@ -69,13 +69,14 @@ export function Shell(props: ShellProps & { ids: ReturnType<typeof useShellIds> 
     nodes.sort((a, b) => distance(a) - distance(b))[0]?.focus();
   };
   return (
-    <div className={`du-calendar-field ${className}`} data-size={size} data-invalid={wrong ? "" : undefined} data-disabled={disabled ? "" : undefined}
+    <div ref={ref} className={cx("du-calendar-field", className)} style={style} data-size={size} data-invalid={wrong ? "" : undefined} data-disabled={disabled ? "" : undefined}
       data-readonly={readOnly ? "" : undefined}>
       {label && (
-        <span id={ids.label} className={hideLabel ? "du-foundation-hidden" : "du-calendar-label"}>
-          {label}{required && <span className="du-calendar-required" aria-hidden="true">{w.required}</span>}
+        <span id={ids.label} className={hideLabel ? "du-foundation-hidden" : "du-forms-label"}>
+          {label}{required && <span className="du-forms-star" title={w.required} aria-hidden="true">*</span>}
         </span>
       )}
+      <div className="du-forms-field-body">
       <div ref={boxRef} className={cx("du-foundation-field du-calendar-box", disabled && "is-disabled", readOnly && "is-readonly")} data-size={size} data-tone={wrong ? "danger" : undefined} data-segments="" onPointerDown={land}>
         {icon && <span className="du-calendar-box-icon"><Icon name={icon} /></span>}
         {children}
@@ -99,12 +100,9 @@ export function Shell(props: ShellProps & { ids: ReturnType<typeof useShellIds> 
         </span>
       </div>
       {popover}
+      <FieldNote id={ids.note} tone={wrong ? "danger" : notice ? "warning" : undefined} lines={note ? [note] : []} />
+      </div>
       {after}
-      {note && (
-        <span id={ids.note} className="du-calendar-note" data-tone={wrong ? "danger" : notice ? "notice" : undefined} role={wrong ? "alert" : undefined}>
-          {note}
-        </span>
-      )}
       {name && <input type="hidden" name={name} value={formValue ?? ""} disabled={disabled} />}
     </div>
   );

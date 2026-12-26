@@ -1,7 +1,7 @@
 // Who. A person is a circle and an agent a rounded square, so the two are told apart before a name is read. Someone with a face of their own keeps it everywhere.
 import { Person } from "../../foundation/person.tsx";
 import { Avatar, AvatarGroup, type AvatarSize } from "../../foundation/avatar.tsx";
-import { hueOf, type RootProps, cx } from "../../foundation/utils.ts";
+import { type RootProps, cx } from "../../foundation/utils.ts";
 import { useConversationSettings } from "../provider";
 import type { Participant, RunState } from "../types";
 import { StateMark } from "./mark";
@@ -18,7 +18,7 @@ export function ParticipantMark({ who, size = "sm", state, label, className, sty
   const badge = state && state !== "idle" && <StateMark state={state} size="xs" />, own = who.face !== undefined && faces?.(who, size);
   if (own) return <span ref={ref} style={style} className={cx("du-foundation-avatar du-conversation-own", className)} data-size={size} {...(label ? { role: "img", "aria-label": spoken } : { "aria-hidden": true })}>
     {own}{badge && <span className="du-foundation-avatar-badge">{badge}</span>}</span>;
-  return <Avatar ref={ref} style={style} className={cx("du-conversation-face", className)} name={name} size={size} kind={kind === "system" ? "team" : kind} hue={kind === "person" ? "ink" : kind === "agent" ? tone ? hues[tone - 1] : hueOf(who.id) : undefined}
+  return <Avatar ref={ref} style={style} className={cx("du-conversation-face", className)} name={name} size={size} kind={kind === "system" ? "team" : kind} hue={kind === "person" ? "ink" : kind === "agent" && tone ? hues[tone - 1] : undefined}
     icon={avatar === undefined || avatar === null ? undefined : <>{avatar}</>} decorative={!label} {...(label && state ? { "aria-label": spoken } : {})} badge={badge} />;
 }
 

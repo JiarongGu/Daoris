@@ -10,7 +10,7 @@ import "./demo/demo.css";
 
 const full = { parameters: { full: true } };
 export default {
-  title: "产物与预览", id: "artifacts",
+  title: "组织/产物与预览", id: "artifacts",
   decorators: [(Story, { parameters }) => <CallRecorder><div className="du-artifacts-demo" data-full={parameters.full || undefined}><div className="du-artifacts-demo-body"><Story /></div></div></CallRecorder>],
 } satisfies Meta;
 

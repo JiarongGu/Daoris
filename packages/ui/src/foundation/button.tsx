@@ -143,9 +143,9 @@ export function TextButton({
 }: TextButtonProps) {
   const { working, props } = usePress({ busy, action, disabledReason, disabled, onClick, "aria-disabled": rest["aria-disabled"] });
   const button = (
-    <button {...rest} {...props} type={type} className={cx("du-foundation-text-button", `du-foundation-text-button-${tone}`, className)}>
-      {working ? <Spinner size="1em" /> : renderIcon(icon, "1em")}
-      {children}
+    <button {...rest} {...props} type={type} className={cx("du-foundation-text-button", `du-foundation-text-button-${tone}`, working && !icon && "du-foundation-button-covered", className)}>
+      {working && icon ? <Spinner size="1em" /> : renderIcon(icon, "1em")}
+      {working && !icon ? <><span>{children}</span><span className="du-foundation-button-cover"><Spinner size="1em" /></span></> : children}
       {renderIcon(end, "1em")}
     </button>
   );

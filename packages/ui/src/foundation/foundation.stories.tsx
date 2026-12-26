@@ -7,7 +7,7 @@ import { FeedbackChapter } from "./demo/feedback.tsx";
 import "./demo/demo.css";
 
 export default {
-  title: "基础", id: "foundation",
+  title: "原子/基础", id: "foundation",
   decorators: [(Story) => <ToastProvider><div className="du-foundation-demo"><Story /></div></ToastProvider>],
 } satisfies Meta;
 

@@ -5,7 +5,7 @@ import { Workshop as WorkshopScene } from "./demo/Workshop.tsx";
 import "./demo/demo.css";
 
 export default {
-  title: "扩展面板", id: "displays",
+  title: "组织/扩展面板", id: "displays",
   decorators: [(Story) => <div className="du-displays-demo"><Story /></div>],
 } satisfies Meta;
 

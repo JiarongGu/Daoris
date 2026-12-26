@@ -11,7 +11,7 @@ import { Writing as WritingChapter } from "./demo/writing.tsx";
 import "./demo/demo.css";
 
 export default {
-  title: "文档与批注", id: "documents",
+  title: "组织/文档与批注", id: "documents",
   decorators: [(Story) => <Report value={action("宿主收到")}><div className="du-documents-demo"><div className="du-documents-demo-body"><Story /></div></div></Report>],
 } satisfies Meta;
 

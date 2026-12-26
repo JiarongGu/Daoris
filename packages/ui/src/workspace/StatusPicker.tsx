@@ -29,7 +29,7 @@ export function StatusDot({ tone = "neutral", progress, className, style }: { to
   );
 }
 
-export interface StatusPickerProps extends Pick<RootProps, "className"> {
+export interface StatusPickerProps extends Pick<RootProps, "className" | "style"> {
   options: readonly StatusOption[];
   value: string;
   onChange?: (value: string) => void;
@@ -39,7 +39,7 @@ export interface StatusPickerProps extends Pick<RootProps, "className"> {
 }
 
 /** 状态由使用方定义；组件不预设任何一套流程。 */
-export function StatusPicker({ options, value, onChange, label: ownLabel, disabled, readOnly, className }: StatusPickerProps) {
+export function StatusPicker({ options, value, onChange, label: ownLabel, disabled, readOnly, className, style }: StatusPickerProps) {
   const w = useWorkspaceWords();
   const label = ownLabel ?? w.status;
   const current = options.find((option) => option.value === value);
@@ -49,9 +49,9 @@ export function StatusPicker({ options, value, onChange, label: ownLabel, disabl
       <span>{current?.label ?? w.unknownStatus}</span>
     </>
   );
-  if (readOnly || !onChange) return <span className={cx("du-workspace-status", className)} data-tone={current?.tone ?? "neutral"}>{body}</span>;
+  if (readOnly || !onChange) return <span style={style} className={cx("du-workspace-status", className)} data-tone={current?.tone ?? "neutral"}>{body}</span>;
   return (
-    <MenuButton className={className} label={label} variant="soft" disabled={disabled} entries={options.map((option) => ({
+    <MenuButton style={style} className={className} label={label} variant="soft" disabled={disabled} entries={options.map((option) => ({
         id: option.value,
         label: option.label,
         description: option.hint,
@@ -81,16 +81,16 @@ export function PriorityMark({ priority, className, style, ref }: { priority: Pr
   );
 }
 
-export interface PriorityPickerProps extends Pick<RootProps, "className"> {
+export interface PriorityPickerProps extends RootProps<HTMLButtonElement> {
   value: Priority;
   onChange: (value: Priority) => void;
   disabled?: boolean;
 }
 
-export function PriorityPicker({ value, onChange, disabled, className }: PriorityPickerProps) {
+export function PriorityPicker({ value, onChange, disabled, className, style, ref }: PriorityPickerProps) {
   const w = useWorkspaceWords();
   return (
-    <MenuButton className={className} label={w.priority} variant="soft" disabled={disabled} entries={PRIORITIES.map((item) => ({
+    <MenuButton style={style} ref={ref} className={className} label={w.priority} variant="soft" disabled={disabled} entries={PRIORITIES.map((item) => ({
         id: item,
         label: w.priorities[item],
         icon: <span className="du-workspace-priority" data-priority={item}><Icon name="flag" size="sm" /></span>,

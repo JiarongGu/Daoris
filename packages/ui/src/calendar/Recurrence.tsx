@@ -200,7 +200,7 @@ export function RecurrenceField(props: RecurrenceFieldProps) {
   const editing = !!value && (custom || !match);
   return (
     <div style={props.style} ref={props.ref} className={cx("du-calendar-field", props.className)}>
-      <label htmlFor={id} className={hideLabel ? "du-foundation-hidden" : "du-calendar-label"}>{label}</label>
+      <label htmlFor={id} className={hideLabel ? "du-foundation-hidden" : "du-forms-label"}>{label}</label>
       <NativeSelect size="sm" id={id} block disabled={disabled} value={editing ? "custom" : match?.key ?? "none"}
         onChange={(key) => {
           setCustom(key === "custom");

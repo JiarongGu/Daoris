@@ -9,7 +9,7 @@ import { useShelf } from "./demo/store.ts";
 import { ConflictDemo, TransferDemo } from "./demo/TransferDemo.tsx";
 
 export default {
-  title: "文件与传输", id: "files",
+  title: "组织/文件与传输", id: "files",
   decorators: [(Story) => <div className="du-files-root du-files-demo"><Story /></div>],
 } satisfies Meta;
 

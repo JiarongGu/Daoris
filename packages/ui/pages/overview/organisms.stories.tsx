@@ -1,0 +1,253 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
+import { expect, fn, waitFor, within } from "storybook/test";
+import { Calendar, DateField } from "../../src/calendar/index.ts";
+import { PermissionCard, QuestionCard } from "../../src/conversation/index.ts";
+import { DataTable, type DataColumn } from "../../src/data/index.ts";
+import { CommentComposer } from "../../src/documents/index.ts";
+import { FileView, type FileEntry } from "../../src/files/index.ts";
+import { AccountList, type Account, type Provider } from "../../src/identity/index.ts";
+import { CommandPalette, CommandProvider, NavigationProvider, useCommands } from "../../src/navigation/index.ts";
+import { PromptComposer, PromptQueue, type PromptDraft } from "../../src/prompt/index.ts";
+import { Board, Checklist, moveCard, type BoardColumn } from "../../src/workspace/index.ts";
+
+export default { title: "组织/行为" } satisfies Meta;
+type Story = StoryObj;
+
+const page = within(document.body), told = fn(), sent = fn();
+const pause = (ms: number) => new Promise<void>((ready) => { setTimeout(ready, ms); });
+
+export const 日历用键盘走: Story = {
+  render: () => <Calendar label="哪一天" defaultValue="2026-03-20" onChange={told} />,
+  play: async ({ canvas, userEvent }) => {
+    told.mockClear();
+    const day = canvas.getByRole("gridcell", { selected: true });
+    (day.matches("button, [tabindex]") ? day : day.querySelector<HTMLElement>("button, [tabindex]"))!.focus();
+    await userEvent.keyboard("{ArrowRight}{ArrowDown}{Enter}");
+    await expect(told).toHaveBeenLastCalledWith("2026-03-28");
+    await userEvent.keyboard("{PageDown}{Enter}");
+    await expect(told).toHaveBeenLastCalledWith("2026-04-28");
+  },
+};
+
+export const 日期直接打数字: Story = {
+  render: () => <DateField label="开始" onChange={told} />,
+  play: async ({ canvas, userEvent }) => {
+    told.mockClear();
+    await userEvent.click(canvas.getAllByRole("spinbutton")[0]!);
+    await userEvent.keyboard("20260320");
+    await waitFor(() => expect(told).toHaveBeenLastCalledWith("2026-03-20"));
+    await userEvent.keyboard("{ArrowUp}");
+    await waitFor(() => expect(told).toHaveBeenLastCalledWith("2026-03-21"));
+  },
+};
+
+function Writing({ refuse }: { refuse?: boolean }) {
+  const [draft, setDraft] = useState<PromptDraft>([]);
+  return <div style={{ width: 560, paddingTop: 320 }}><PromptComposer draft={draft} onDraftChange={setDraft} placeholder="说说要做什么" onSubmit={({ draft: said }) => { sent(said); return refuse ? Promise.reject(new Error("对方暂时收不到")) : undefined; }} /></div>;
+}
+
+export const 写了就发: Story = {
+  render: () => <Writing />,
+  play: async ({ canvas, userEvent }) => {
+    sent.mockClear();
+    const box = canvas.getByRole("textbox");
+    await userEvent.click(box);
+    await userEvent.keyboard("第一行{Shift>}{Enter}{/Shift}第二行");
+    await expect(sent).not.toHaveBeenCalled();
+    // 输入法还在选字时，回车属于输入法
+    box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true, cancelable: true }));
+    await expect(sent).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Enter}");
+    await expect(sent).toHaveBeenCalledTimes(1);
+    await expect(JSON.stringify(sent.mock.lastCall![0])).toContain("第二行");
+    await waitFor(() => expect(box).not.toHaveTextContent("第一行"));
+  },
+};
+
+export const 没发出去字还在: Story = {
+  render: () => <Writing refuse />,
+  play: async ({ canvas, userEvent }) => {
+    const box = canvas.getByRole("textbox");
+    await userEvent.click(box);
+    await userEvent.keyboard("别丢了{Enter}");
+    await waitFor(() => expect(canvas.getByText(/对方暂时收不到/)).toBeVisible());
+    await expect(box).toHaveTextContent("别丢了");
+  },
+};
+
+export const 许可请求: Story = {
+  render: () => <PermissionCard onAnswer={told} permission={{ id: "p", from: { id: "site", name: "建站" }, title: "清空旧的摊位图文件夹", risk: "high", warning: "删掉就找不回来", state: "waiting" }} />,
+  play: async ({ canvas, userEvent }) => {
+    told.mockClear();
+    await userEvent.click(canvas.getByRole("button", { name: /允许.*一次/ }));
+    await expect(told).toHaveBeenCalledTimes(1);
+  },
+};
+
+export const 向人提问: Story = {
+  render: () => <QuestionCard onAnswer={told} question={{ id: "q", from: { id: "site", name: "建站" }, title: "展位怎么排？", options: [{ id: "river", label: "沿河一排" }, { id: "ring", label: "围成一圈" }], state: "waiting" }} />,
+  play: async ({ canvas, userEvent }) => {
+    told.mockClear();
+    await userEvent.click(canvas.getByText("围成一圈"));
+    const submit = canvas.queryByRole("button", { name: /答复|提交|就这样|确定/ });
+    if (submit) await userEvent.click(submit);
+    await waitFor(() => expect(JSON.stringify(told.mock.lastCall)).toContain("ring"));
+  },
+};
+
+export const 清单: Story = {
+  render: () => <Checklist title="开市之前" defaultItems={[{ id: "a", text: "打印海报", done: false }, { id: "b", text: "等审核", done: false, locked: "等管理处回电" }]} onChange={told} />,
+  play: async ({ canvas, userEvent }) => {
+    told.mockClear();
+    await userEvent.click(canvas.getByRole("checkbox", { name: /打印海报/ }));
+    await waitFor(() => expect(canvas.getByRole("checkbox", { name: /打印海报/ })).toBeChecked());
+    await expect(told).toHaveBeenCalledTimes(1);
+    canvas.getByRole("checkbox", { name: /等审核/ }).click();
+    await expect(told).toHaveBeenCalledTimes(1);
+  },
+};
+
+type Card = { id: string; name: string };
+const columns: BoardColumn<Card>[] = [{ id: "todo", title: "想法", cards: [{ id: "poster", name: "海报" }, { id: "map", name: "场地图" }] }, { id: "doing", title: "准备中", cards: [{ id: "list", name: "名单" }] }, { id: "out", title: "已公布", cards: [], locked: "不能再改" }];
+function Cards() {
+  const [all, setAll] = useState<readonly BoardColumn<Card>[]>(columns);
+  return <Board label="市集" columns={all} getCardLabel={(card) => card.name} renderCard={(card) => <div style={{ padding: 12, border: "1px solid var(--du-line)", borderRadius: 8 }}>{card.name}</div>} onMove={(move) => { told(move.cardId, move.toColumn); setAll((now) => moveCard(now, move)); }} />;
+}
+
+export const 看板用键盘搬: Story = {
+  render: () => <Cards />,
+  play: async ({ canvas, userEvent }) => {
+    told.mockClear();
+    const card = () => canvas.getByText("海报").closest<HTMLElement>("[tabindex]")!;
+    card().focus();
+    await userEvent.keyboard(" ");
+    await userEvent.keyboard("{ArrowRight}");
+    await userEvent.keyboard(" ");
+    await waitFor(() => expect(told).toHaveBeenLastCalledWith("poster", "doing"));
+    await userEvent.keyboard(" ");
+    await userEvent.keyboard("{ArrowDown}{Escape}");
+    await pause(50);
+    await expect(told).toHaveBeenCalledTimes(1);
+  },
+};
+
+type Row = { id: string; name: string; cost: number };
+const priced: DataColumn<Row>[] = [{ key: "name", title: "材料", width: 200 }, { key: "cost", title: "花费", width: 120, align: "end", firstSort: "desc", edit: { kind: "number", check: (draft) => (Number(draft) < 0 ? "不能是负数" : null) } }];
+const goods: Row[] = [{ id: "a", name: "帐篷", cost: 480 }, { id: "b", name: "海报", cost: 90 }, { id: "c", name: "灯串", cost: 260 }];
+const names = (root: HTMLElement) => [...root.querySelectorAll('[role="row"]')].map((row) => row.textContent!).filter((text) => /帐篷|海报|灯串/.test(text)).map((text) => /帐篷|海报|灯串/.exec(text)![0]);
+
+export const 表格排序和改数: Story = {
+  render: () => <DataTable label="花费" columns={priced} rows={goods} rowKey={(row) => row.id} height={240} onCellEdit={told} />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    told.mockClear();
+    await userEvent.click(within(canvas.getByRole("columnheader", { name: /花费/ })).getByText("花费"));
+    await waitFor(() => expect(names(canvasElement)).toEqual(["帐篷", "灯串", "海报"]));
+    await userEvent.click(within(canvas.getByRole("columnheader", { name: /花费/ })).getByText("花费"));
+    await waitFor(() => expect(names(canvasElement)).toEqual(["海报", "灯串", "帐篷"]));
+    await userEvent.dblClick(canvas.getByText("90"));
+    const input = await waitFor(() => canvas.getByRole("textbox"));
+    await userEvent.clear(input);
+    await userEvent.type(input, "-5{Enter}");
+    await waitFor(() => expect(canvas.getByText("不能是负数")).toBeVisible());
+    await expect(told).not.toHaveBeenCalled();
+    await userEvent.clear(input);
+    await userEvent.type(input, "120{Enter}");
+    await waitFor(() => expect(told).toHaveBeenCalledWith(goods[1], "cost", 120));
+  },
+};
+
+const files: FileEntry[] = ["场地图.pdf", "报价单.xlsx", "名单.csv", "致谢.md"].map((name, at) => ({ id: name, name, size: 1000 * (at + 1), modifiedAt: "2026-03-20T09:00:00Z" }));
+function Files() {
+  const [renaming, setRenaming] = useState<string | null>(null), [chosen, setChosen] = useState<readonly string[]>([]);
+  return <div style={{ height: 260 }}><FileView label="春季" entries={files} layout="details" selected={chosen} onSelectedChange={(ids) => { told(ids); setChosen(ids); }} onOpen={(entries) => sent(entries.map(({ id }) => id))} renamingId={renaming} onRenamingChange={setRenaming} onRename={(entry, name) => sent(entry.id, name)} /></div>;
+}
+
+export const 文件列表: Story = {
+  render: () => <Files />,
+  play: async ({ canvas, userEvent }) => {
+    told.mockClear(); sent.mockClear();
+    await userEvent.click(canvas.getByRole("row", { name: /场地图/ }));
+    await expect(told).toHaveBeenLastCalledWith(["场地图.pdf"]);
+    await userEvent.keyboard("{Shift>}{ArrowDown}{/Shift}");
+    await expect(told.mock.lastCall![0]).toHaveLength(2);
+    await userEvent.keyboard("{Control>}a{/Control}");
+    await expect(told.mock.lastCall![0]).toHaveLength(4);
+    await userEvent.click(canvas.getByRole("row", { name: /名单/ }));
+    await userEvent.keyboard("{F2}");
+    const input = await waitFor(() => canvas.getByRole("textbox"));
+    await userEvent.clear(input);
+    await userEvent.type(input, "摊主名单.csv{Enter}");
+    await waitFor(() => expect(sent).toHaveBeenCalledWith("名单.csv", "摊主名单.csv"));
+  },
+};
+
+export const 批注没发出去字还在: Story = {
+  render: () => { let turn = 0; return <CommentComposer onSubmit={(text) => { sent(text); return turn++ ? undefined : Promise.reject(new Error("断了")); }} />; },
+  play: async ({ canvas, userEvent }) => {
+    sent.mockClear();
+    const box = canvas.getByRole("textbox");
+    await userEvent.type(box, "这一句再短一点");
+    await userEvent.keyboard("{Control>}{Enter}{/Control}");
+    await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
+    await expect(box).toHaveValue("这一句再短一点");
+    await userEvent.keyboard("{Control>}{Enter}{/Control}");
+    await waitFor(() => expect(box).toHaveValue(""));
+  },
+};
+
+const provider: Provider = { id: "kestrel", name: "Kestrel", methods: [{ id: "browser", kind: "browser", title: "用浏览器登录" }] };
+const accounts: Account[] = [{ id: "one", provider: "kestrel", name: "私人", state: "ready" }, { id: "two", provider: "kestrel", name: "团队", state: "expired", managed: { by: "北窗工作室" } }];
+
+export const 没给的操作不画: Story = {
+  render: () => <AccountList providers={[provider]} accounts={accounts} onRename={told} onSignIn={sent} />,
+  play: async ({ canvas, userEvent }) => {
+    told.mockClear(); sent.mockClear();
+    await expect(canvas.queryByRole("button", { name: /连接账号|添加/ })).toBeNull();
+    await expect(canvas.queryByRole("switch")).toBeNull();
+    await userEvent.click(canvas.getByRole("button", { name: /编辑账号名称：私人/ }));
+    const input = canvas.getByRole("textbox");
+    await userEvent.clear(input);
+    await userEvent.type(input, "我的{Enter}");
+    await waitFor(() => expect(told).toHaveBeenCalledWith("one", "我的"));
+    await userEvent.click(canvas.getByRole("button", { name: "重新登录" }));
+    await expect(sent).toHaveBeenCalledWith("two");
+  },
+};
+
+function Queue() {
+  const [items, setItems] = useState(["先修好它", "再补一个测试", "写一句说明"].map((text, at) => ({ id: String(at), text, state: "waiting" as const })));
+  return <div style={{ width: 480 }}><PromptQueue items={items} onReorder={(ids) => { told(ids); setItems(ids.map((id) => items.find((one) => one.id === id)!)); }} onRemove={(id) => setItems(items.filter((one) => one.id !== id))} /></div>;
+}
+
+export const 排着的话调先后: Story = {
+  render: () => <Queue />,
+  play: async ({ canvas, userEvent }) => {
+    told.mockClear();
+    const grip = canvas.getAllByRole("button", { name: /先后/ })[0]!;
+    grip.focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect(told).toHaveBeenLastCalledWith(["1", "0", "2"]);
+  },
+};
+
+function Known() {
+  useCommands([{ id: "new", title: "新建对话", run: told }, { id: "theme", title: "换成深色", run: sent }]);
+  return <CommandPalette shortcut="mod+k" />;
+}
+
+export const 命令面板: Story = {
+  render: () => <NavigationProvider><CommandProvider><Known /></CommandProvider></NavigationProvider>,
+  play: async ({ userEvent }) => {
+    told.mockClear(); sent.mockClear();
+    await userEvent.keyboard("{Control>}k{/Control}");
+    const input = await waitFor(() => page.getByRole("combobox"));
+    await waitFor(() => expect(input).toHaveFocus());
+    await userEvent.keyboard("hcss");
+    await waitFor(() => expect(page.getAllByRole("option")).toHaveLength(1));
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
+    await expect(told).not.toHaveBeenCalled();
+    await waitFor(() => expect(page.queryByRole("combobox")).toBeNull());
+  },
+};

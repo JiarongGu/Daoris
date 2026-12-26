@@ -12,7 +12,7 @@ import { Terminals } from "./demo/Terminals.tsx";
 import "./demo/demo.css";
 
 export default {
-  title: "代码与终端", id: "developer",
+  title: "组织/代码与终端", id: "developer",
   decorators: [(Story) => <ReportContext value={action("宿主收到")}><div className="du-developer-demo"><main><Story /></main></div></ReportContext>],
 } satisfies Meta;
 

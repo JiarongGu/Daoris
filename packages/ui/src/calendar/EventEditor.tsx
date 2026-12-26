@@ -134,12 +134,12 @@ export function EventEditor(props: EventEditorProps) {
       </div>
       {lockRepeat ? null : <RecurrenceField start={startDay} value={draft.repeat ?? null} onChange={(repeat) => change({ repeat: repeat ?? undefined })} preview={3} />}
       <div className="du-calendar-editor-line">
-        <label htmlFor={`${id}-place`} className="du-calendar-label">{w.place}</label>
+        <label htmlFor={`${id}-place`} className="du-forms-label">{w.place}</label>
         <Input size="sm" id={`${id}-place`} value={draft.place ?? ""} placeholder={w.placeHint} autoComplete="off" onChange={(next) => change({ place: next || undefined })} />
       </div>
       {!!resources?.length && (
         <div className="du-calendar-editor-line">
-          <label htmlFor={`${id}-resource`} className="du-calendar-label">{w.givenTo}</label>
+          <label htmlFor={`${id}-resource`} className="du-forms-label">{w.givenTo}</label>
           <NativeSelect size="sm" id={`${id}-resource`} block value={draft.resource ?? ""} onChange={(next) => change({ resource: next || undefined })}>
             <option value="">{w.notGiven}</option>
             {resources.map((resource) => <option key={resource.id} value={resource.id}>{resource.name}</option>)}
@@ -163,25 +163,25 @@ export function EventEditor(props: EventEditorProps) {
       {more ? (
         <>
           <div className="du-calendar-editor-line">
-            <label htmlFor={`${id}-people`} className="du-calendar-label">{w.people}</label>
+            <label htmlFor={`${id}-people`} className="du-forms-label">{w.people}</label>
             <Input size="sm" id={`${id}-people`} value={people} placeholder={w.splitByComma} autoComplete="off" onChange={(next) => { setPeople(next); onDraft?.(draft); }} />
           </div>
           <div className="du-calendar-editor-pair">
             <div className="du-calendar-editor-line">
-              <label htmlFor={`${id}-status`} className="du-calendar-label">{w.status}</label>
+              <label htmlFor={`${id}-status`} className="du-forms-label">{w.status}</label>
               <NativeSelect size="sm" id={`${id}-status`} block value={draft.status ?? "confirmed"} onChange={(next) => change({ status: next as EventStatus })}>
                 {STATUSES(w).map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}
               </NativeSelect>
             </div>
             <div className="du-calendar-editor-line">
-              <label htmlFor={`${id}-remind`} className="du-calendar-label">{w.reminder}</label>
+              <label htmlFor={`${id}-remind`} className="du-forms-label">{w.reminder}</label>
               <NativeSelect size="sm" id={`${id}-remind`} block value={draft.reminders?.[0] ?? ""} onChange={(next) => change({ reminders: next === "" ? undefined : [Number(next)] })}>
                 {REMINDERS(w).map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
               </NativeSelect>
             </div>
           </div>
           <div className="du-calendar-editor-line">
-            <label htmlFor={`${id}-note`} className="du-calendar-label">{w.note}</label>
+            <label htmlFor={`${id}-note`} className="du-forms-label">{w.note}</label>
             <Area size="sm" id={`${id}-note`} minRows={3} value={draft.note ?? ""} onChange={(next) => change({ note: next || undefined })} />
           </div>
         </>

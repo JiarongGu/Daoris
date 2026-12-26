@@ -109,10 +109,10 @@ export function ContinuityTimeline({ milestones, onOpen, gapDays = 10, className
       {groupBy(shown, (each) => monthLabel(each.at, locale)).map(([month, items]) => (
         <div key={month} className="du-context-month">
           <h3 className="du-context-label">{month}</h3>
-          <ol className="du-context-rail">
+          <ol className="du-context-course">
             {items.map((each) => (
               <li key={each.id}>
-                <span className="du-context-rail-dot" data-kind={each.kind}><Icon name={milestoneIcon[each.kind]} size="sm" label={w.kinds[each.kind]} /></span>
+                <span className="du-context-course-dot" data-kind={each.kind}><Icon name={milestoneIcon[each.kind]} size="sm" label={w.kinds[each.kind]} /></span>
                 {onOpen ? <button type="button" className="du-context-brief-item" onClick={() => onOpen(each)}>{each.title}</button> : <span>{each.title}</span>}
                 {each.note && <p className="du-context-note">{each.note}</p>}
                 <Meta>{each.by && <ActorName actor={each.by} />}<Timestamp at={each.at} /></Meta>

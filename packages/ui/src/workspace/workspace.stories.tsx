@@ -478,7 +478,7 @@ function TimelineDemo() {
 }
 
 export default {
-  title: "协作与看板", id: "workspace",
+  title: "组织/协作与看板", id: "workspace",
   decorators: [(Story) => <div className="du-workspace-root du-workspace-demo"><Story /></div>],
 } satisfies Meta;
 

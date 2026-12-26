@@ -1,20 +1,18 @@
 // The mark of a state. Its shape alone tells the states apart, so it reads without colour; the words stand beside it or are given as its label.
 import { cx } from "../../foundation/utils.ts";
 import type { RootProps } from "../../foundation/utils.ts";
-import { Icon, type IconName, type IconSize } from "../../foundation/icon.tsx";
-import { Spinner } from "../../foundation/spinner.tsx";
+import type { IconSize } from "../../foundation/icon.tsx";
+import { StateMark as WorkMark } from "../../foundation/status.tsx";
+import type { WorkState } from "../../foundation/words.tsx";
 import { useWords } from "../provider";
 import type { RunState } from "../types";
 import "../base.css";
 
-const icons: Record<Exclude<RunState, "running">, IconName> = {
-  queued: "circleDashed", idle: "circle", waiting: "clock", "needs-you": "diamond", done: "check", failed: "warning", stopped: "circleStop",
-};
+/** 对话里的处境各是哪一种工作状态。记号和颜色都从基础组来，这里只说得更细。 */
+const work: Record<RunState, WorkState> = { idle: "draft", queued: "queued", waiting: "queued", running: "running", "needs-you": "waiting", done: "done", failed: "failed", stopped: "cancelled" };
 
 export function StateMark({ state, label, size = "sm", className, style, ref }: { state: RunState | "refused"; /** 旁边没有文字说明时打开，朗读这个状态。 */ label?: boolean; size?: IconSize } & RootProps<HTMLSpanElement>) {
   const words = useWords(), shown = state === "refused" ? "stopped" : state;
   const said = state === "refused" ? words.permission.refused : words.states[shown];
-  return <span style={style} ref={ref} className={cx("du-conversation-mark", className)} data-state={shown} role={label ? "img" : undefined} aria-label={label ? said : undefined} aria-hidden={label ? undefined : true}>
-    {shown === "running" ? <Spinner size={size} /> : <Icon name={icons[shown]} size={size} />}
-  </span>;
+  return <WorkMark ref={ref} style={style} className={cx("du-conversation-mark", className)} data-state={shown} state={work[shown]} label={said} iconOnly size={size} aria-hidden={label ? undefined : true} />;
 }

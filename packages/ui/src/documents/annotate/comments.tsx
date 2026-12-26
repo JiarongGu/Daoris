@@ -3,7 +3,6 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type HTML
 import { Avatar } from "../../foundation/avatar.tsx";
 import { ConfirmButton, IconButton, TextButton } from "../../foundation/button.tsx";
 import { Person as PersonName } from "../../foundation/person.tsx";
-import { Badge } from "../../foundation/status.tsx";
 import { Timestamp } from "../../foundation/time.tsx";
 import { cx, type RootProps } from "../../foundation/utils.ts";
 import { useWords } from "../../foundation/words.tsx";
@@ -24,7 +23,7 @@ export function Byline({ person, at, note, size = "sm" }: { person: Person; at?:
   const agent = person.kind === "agent";
   return (
     <span className="du-documents-byline">
-      <PersonName name={person.name} avatar={<Avatar name={person.name} src={person.avatar} size={size} kind={person.kind} decorative />} tags={(person.role || agent) && <Badge size="sm">{person.role ?? words.agent}</Badge>} />
+      <PersonName name={person.name} avatar={<Avatar name={person.name} src={person.avatar} size={size} kind={person.kind} decorative />} details={[person.role ?? (agent && words.agent)]} />
       {at !== undefined && <Timestamp at={at} />}
       {note}
     </span>

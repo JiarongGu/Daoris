@@ -17,7 +17,7 @@ const outputsChinese = {
   kinds: {
     command: "命令", task: "后台任务", tool: "工具", change: "改动", document: "文档", report: "报告", sheet: "表格", slides: "演示文稿", image: "图片", page: "网页", artifact: "产物", file: "文件",
   } as Record<OutputKind, string>,
-  states: { queued: "排队中", running: "进行中", waiting: "等你决定", done: "完成", failed: "没成", stopped: "已停下", gone: "取不到了" } as Record<OutputState, string>,
+  states: { queued: "排队中", running: "进行中", waiting: "等你决定", done: "已完成", failed: "失败", stopped: "已停下", gone: "取不到了" } as Record<OutputState, string>,
   version: (at: number) => `第 ${at} 版`, exit: (code: number) => `退出码 ${code}`, files: (total: number) => `${total} 个文件`,
   unseen: "还没看过", failed: "没有完成，请再试一次",
 

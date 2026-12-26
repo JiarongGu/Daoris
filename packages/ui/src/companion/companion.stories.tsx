@@ -4,7 +4,7 @@ import { GatherStates, ReturnStates, RewriteStates } from "./demo/States.tsx";
 import "./demo/demo.css";
 
 export default {
-  title: "桌面助手", id: "companion",
+  title: "组织/桌面助手", id: "companion",
   decorators: [(Story) => <div className="du-companion-demo"><Story /></div>],
 } satisfies Meta;
 

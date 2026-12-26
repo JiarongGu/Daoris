@@ -49,9 +49,9 @@
   .du-context-month > h3 { padding-top: var(--du-space-half); }
 }
 .du-context-month > h3 { margin-bottom: var(--du-space-2); }
-.du-context-rail-dot[data-kind="decision"] { color: var(--du-accent); }
-.du-context-rail-dot[data-kind="correction"] { color: var(--du-warning); }
-.du-context-rail-dot[data-kind="milestone"] { color: var(--du-success); }
+.du-context-course-dot[data-kind="decision"] { color: var(--du-accent); }
+.du-context-course-dot[data-kind="correction"] { color: var(--du-warning); }
+.du-context-course-dot[data-kind="milestone"] { color: var(--du-success); }
 .du-context-gap { width: fit-content; margin-top: var(--du-space-2); padding: 1px var(--du-space-2); border: 1px dashed var(--du-line-strong); border-radius: var(--du-radius-full); color: var(--du-faint); font-size: var(--du-text-xs); }
 
 .du-context-recall { display: flex; align-items: flex-start; gap: var(--du-space-3); padding: var(--du-space-2h) var(--du-space-3); cursor: pointer; }

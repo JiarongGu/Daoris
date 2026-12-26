@@ -79,8 +79,8 @@ export function DecisionCard({ decision, earlier = [], query, onChange, onQuesti
           {decision.rejected && decision.rejected.length > 0 && <Fold summary={`${w.options}（${decision.rejected.length}）`}><ul className="du-context-stack du-context-stack-tight">{decision.rejected.map((each) => <li key={each.text} className="du-context-small">{each.text}{each.reason && <span className="du-context-faint">　{each.reason}</span>}</li>)}</ul></Fold>}
           {earlier.length > 0 && (
             <Fold summary={w.history(earlier.length)}>
-              <ol className="du-context-rail">
-                {earlier.map((each) => <li key={each.id}><span className="du-context-rail-dot" /><div className="du-context-small"><span className="du-context-faint">{each.statement}</span><Meta>{each.by && <ActorName actor={each.by} mark={false} />}<Timestamp at={each.at} />{each.reason && <span>{each.reason}</span>}</Meta></div></li>)}
+              <ol className="du-context-course">
+                {earlier.map((each) => <li key={each.id}><span className="du-context-course-dot" /><div className="du-context-small"><span className="du-context-faint">{each.statement}</span><Meta>{each.by && <ActorName actor={each.by} mark={false} />}<Timestamp at={each.at} />{each.reason && <span>{each.reason}</span>}</Meta></div></li>)}
               </ol>
             </Fold>
           )}

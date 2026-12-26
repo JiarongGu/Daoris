@@ -149,6 +149,9 @@ export interface LayerOptions {
   returnTo?: () => HTMLElement | null | undefined;
 }
 
+/** Puts a layer's host in the browser's top layer. Nothing in it can have the focus before that. */
+const raise = (host: HTMLElement | null) => { if (host?.popover && !host.matches(":popover-open")) host.showPopover?.(); };
+
 export interface LayerHandle { wrap: (children: ReactNode) => ReactNode }
 
 export function useLayer({ open, panel, onDismiss, anchors, modal = false, escape = true, outside = true, leave = false, focus, returnTo }: LayerOptions): LayerHandle {
@@ -183,6 +186,8 @@ export function useLayer({ open, panel, onDismiss, anchors, modal = false, escap
     const pop = push(layer);
     const host = node.closest<HTMLElement>("[data-du-nav-host]");
     const uncover = modal && host ? cover(host) : undefined;
+    // A panel written inside its portal gets here before the portal does.
+    raise(host);
     if (takes && !node.contains(document.activeElement)) (first(node) ?? node).focus({ preventScroll: true });
     return () => {
       pop();
@@ -249,8 +254,7 @@ export function Portal({ from, container, open, className, children }: {
   // In the browser's top layer, where the panels of foundation/float.ts and native dialogs are: what opened last lies on top.
   const host = useRef<HTMLDivElement>(null), within = container ?? settings.container;
   useLayoutEffect(() => {
-    const node = host.current;
-    if (!within && open && node && !node.matches(":popover-open")) node.showPopover?.();
+    if (!within && open) raise(host.current);
   }, [within, open]);
   if (!place) return null;
   return createPortal(

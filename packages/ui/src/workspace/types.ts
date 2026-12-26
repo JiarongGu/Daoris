@@ -19,7 +19,7 @@ export interface Person {
   kind?: PersonKind;
   avatarUrl?: string;
   presence?: Presence;
-  /** 不给时按 id 固定算出一个。 */
+  /** 不给时按名字固定算出一个。 */
   hue?: Hue;
   /** 额外的可搜索词，例如拼音、别名。 */
   keywords?: readonly string[];

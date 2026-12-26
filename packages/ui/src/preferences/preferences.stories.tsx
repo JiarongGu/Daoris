@@ -3,6 +3,7 @@ import { NativeSelect, RangeInput } from "../foundation/input.tsx";
 import type { Meta } from "@storybook/react-vite";
 import { useState, type ReactNode } from "react";
 import { Button } from "../foundation/button.tsx";
+import { SettingsPageExample } from "./demo/page.tsx";
 import { ServicesExample } from "./demo/services.tsx";
 import { ExtensionReview, ExtensionVersions, CapabilityRules, ChangeBar, ExtensionCatalog, Preference, SettingsDirectory, type ExtensionItem, type Scope } from "./index.ts";
 
@@ -153,8 +154,9 @@ function SettingsExample() {
   </>;
 }
 
-export default { title: "设置与扩展", id: "preferences", decorators: [(Story) => <div className="du-preferences-demo"><Story /></div>] } satisfies Meta;
+export default { title: "组织/设置与扩展", id: "preferences", decorators: [(Story) => <div className="du-preferences-demo"><Story /></div>] } satisfies Meta;
 
 export const Scopes = { name: "不同范围的设置", render: () => <SettingsExample /> };
 export const Extensions = { name: "扩展与连接", render: () => <><ExtensionsExample /><InstallExample /></> };
 export const Services = { name: "插件带来的服务", render: () => <ServicesExample /> };
+export const Page = { name: "整页设置", render: () => <SettingsPageExample /> };

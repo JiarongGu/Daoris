@@ -38,7 +38,7 @@ export const zh = {
   left: (time: string) => `还剩 ${time}`,
 
   // States
-  states: { queued: "排队中", running: "进行中", waiting: "在等", "needs-you": "等你决定", done: "完成", failed: "失败", stopped: "已停下", idle: "空闲" },
+  states: { queued: "排队中", running: "进行中", waiting: "在等", "needs-you": "等你决定", done: "已完成", failed: "失败", stopped: "已停下", idle: "空闲" },
 
   // Messages
   message: {
@@ -147,7 +147,7 @@ export const en: ConversationWords = {
   duration: (h, m, s) => h ? m ? `${h} h ${m} min` : `${h} h` : m ? s ? `${m} min ${s} s` : `${m} min` : `${s} s`,
   left: time => `${time} left`,
 
-  states: { queued: "Queued", running: "Working", waiting: "Waiting", "needs-you": "Needs you", done: "Done", failed: "Failed", stopped: "Stopped", idle: "Idle" },
+  states: { queued: "Queued", running: "Running", waiting: "Waiting", "needs-you": "Needs you", done: "Done", failed: "Failed", stopped: "Stopped", idle: "Idle" },
 
   message: {
     label: name => `Message from ${name}`, sending: "Sending", queued: "Queued until this turn ends", notSent: "Not delivered", interrupted: "Not finished", stopped: "Stopped here",

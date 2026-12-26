@@ -50,14 +50,14 @@ export function RevisionHistory({ revisions, onRestore, onOpenOrigin, className,
         {revisions.length > 1 && <Segments label={w.view} value={whole ? "whole" : "changes"} onChange={(value) => setWhole(value === "whole")} options={[{ value: "changes", label: w.changes }, { value: "whole", label: w.whole }]} />}
       </div>
       {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
-      <ol className="du-context-rail">
+      <ol className="du-context-course">
         {revisions.map((revision, at) => {
           // 撤回的那一版没有文字，和再往前一版比才有意义
           const previous = revisions.slice(at + 1).find((each) => each.action !== "withdrawn");
           const size = previous && revision.action !== "withdrawn" ? diffSize(diffText(previous.text, revision.text)) : undefined;
           return (
             <li key={revision.id}>
-              <span className="du-context-rail-dot" data-now={at === 0 || undefined} />
+              <span className="du-context-course-dot" data-now={at === 0 || undefined} />
               <div className="du-context-revision">
                 <div className="du-context-row du-context-wrap">
                   <span className="du-context-strong">{common.revision[revision.action]}</span>
@@ -100,10 +100,10 @@ export function ProvenanceTrail({ steps, onOpen, className, style }: ProvenanceT
   const { provenance: w, common } = useContextWords();
   if (steps.length === 0) return <p style={style} className="du-context du-context-note">{w.empty}</p>;
   return (
-    <ol style={style} aria-label={w.title} className={cx("du-context", "du-context-rail", "du-context-trail", className)}>
+    <ol style={style} aria-label={w.title} className={cx("du-context", "du-context-course", "du-context-trail", className)}>
       {steps.map((step) => (
         <li key={step.id}>
-          <span className="du-context-rail-dot"><Icon name={originIcon[step.kind]} size="md" /></span>
+          <span className="du-context-course-dot"><Icon name={originIcon[step.kind]} size="md" /></span>
           <div className="du-context-trail-step">
             <div className="du-context-row du-context-wrap">
               {step.href && !step.missing

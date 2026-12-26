@@ -1,3 +1,4 @@
+import { Spinner } from "../../foundation/spinner.tsx";
 import type { RootProps } from "../../foundation/utils.ts";
 import { useId, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode, Ref } from "react";
@@ -196,6 +197,7 @@ export function Select<V extends OptionValue = string>(props: SelectProps<V>) {
         {clearable && now !== null && !still ? (
           <IconButton size="xs" icon="close" label={words.clear} tabIndex={-1} onClick={() => set(null, { reason: "clear" })} className="du-forms-clear" />
         ) : null}
+        {control.busy ? <span className="du-forms-slot du-forms-busy"><Spinner size="sm" /></span> : null}
         <span className="du-forms-select-arrow" aria-hidden="true">
           {variant === "quiet" ? <Icon name="chevronDown" size="sm" /> : <Icon name="chevronUpDown" size="sm" />}
         </span>

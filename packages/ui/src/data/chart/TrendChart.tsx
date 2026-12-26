@@ -28,7 +28,7 @@ export interface TrendLimit { value: number; label: string; tone?: Tone }
 export interface TrendMark { at: number; label: string; tone?: Tone }
 export type IndexRange = readonly [from: number, to: number];
 
-export interface TrendChartProps extends Pick<RootProps, "className"> {
+export interface TrendChartProps extends Pick<RootProps, "className" | "style"> {
   label: string;
   /** 日期或毫秒按真实间隔排，文字按等距排。 */
   x: readonly (Date | number | string)[];
@@ -66,7 +66,7 @@ const top = 14, bottom = 26, rightPad = 14;
 
 /** 随时间的变化：折线、面积、堆叠面积。 */
 export function TrendChart({ label, x, series, kind = "line", curve = "smooth", height = 240, format, formatAxis, formatX, zero, max, gap, limits = [], marks = [], legend = series.length > 1, defaultHidden, total = kind === "stack",
-  onPointOpen, onRangeChange, range = null, active: givenActive, onActiveChange, className }: TrendChartProps) {
+  onPointOpen, onRangeChange, range = null, active: givenActive, onActiveChange, className, style }: TrendChartProps) {
   const w = useDataWords();
   const id = useId();
   const [hidden, setHidden] = useState<ReadonlySet<string>>(defaultHidden ?? new Set());
@@ -164,7 +164,7 @@ export function TrendChart({ label, x, series, kind = "line", curve = "smooth", 
     return cut;
   });
 
-  return <ChartFrame className={className} label={label} plot={plot} height={height} blank={!x.length || !series.some((item) => item.values.some((value) => value !== null))} said={said} pressable={Boolean(onPointOpen)} onKeyDown={keyed}
+  return <ChartFrame style={style} className={className} label={label} plot={plot} height={height} blank={!x.length || !series.some((item) => item.values.some((value) => value !== null))} said={said} pressable={Boolean(onPointOpen)} onKeyDown={keyed}
     onPointerMove={(_, px) => { const next = nearest(px); if (next !== active) setActive(next); }} onPointerDown={pressed} onLeave={() => setActive(null)}
     legend={legend && <ChartLegend items={series.map((item) => ({ key: item.key, name: item.name, color: colors.get(item.key)!, dashed: item.dashed }))} hidden={hidden} onHover={setHover}
       onToggle={(key, solo) => setHidden(toggleHidden(hidden, series.map((item) => item.key), key, solo))} />}

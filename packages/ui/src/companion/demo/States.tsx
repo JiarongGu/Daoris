@@ -1,3 +1,4 @@
+import { DeliveryMark } from "../deliver/ReturnBar.tsx";
 import { useState } from "react";
 import { WordsProvider } from "../../foundation/words.tsx";
 import { Button, Segmented, Switch } from "../base.ts";
@@ -85,7 +86,8 @@ export function RewriteStates() {
       </Piece>
       <Piece wide title="放回来源" note="每一步都由宿主报告。放不回去时，结果总能复制走。">
         <Segmented size="sm" aria-label="回送的情形" value={at} onChange={setAt} options={Object.entries(deliveries).map(([value, [label]]) => ({ value: value as ReturnDelivery["state"], label }))} />
-        <ReturnBar target={apps.writer} ways={ways} delivery={deliveries[at][1]} text={results.p2!.short![0]!} onLocate={() => {}} onUndo={async () => { await wait(400); setAt("undone"); }}
+          <DeliveryMark delivery={deliveries[at][1]} />
+          <ReturnBar target={apps.writer} ways={ways} delivery={deliveries[at][1]} text={results.p2!.short![0]!} onLocate={() => {}} onUndo={async () => { await wait(400); setAt("undone"); }}
           onReturn={async (_, options) => { setAt("sending"); await wait(700); setAt(options?.force || at !== "failed" ? "sent" : "ready"); }} />
       </Piece>
     </div>

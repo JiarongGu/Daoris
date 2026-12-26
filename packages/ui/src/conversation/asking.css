@@ -1,4 +1,4 @@
-.du-conversation-asked { display: grid; gap: var(--du-space-2); padding: var(--du-space-2) var(--du-space-3); }
+.du-conversation-asking-more { display: grid; gap: var(--du-space-2); padding: var(--du-space-2) var(--du-space-3); }
 
 /* Once it is settled, one line says what was decided. */
 .du-conversation-settled { display: flex; align-items: flex-start; gap: var(--du-space-2); padding-block: var(--du-space-half); color: var(--du-subtle); line-height: var(--du-leading-normal); }

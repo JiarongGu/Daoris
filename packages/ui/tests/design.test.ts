@@ -61,6 +61,17 @@ test("what a component says stands in its group's table", () => {
   assert.deepEqual(said, []);
 });
 
+test("where a class stands is said in one sheet", () => {
+  // Two sheets that both place the same class fight, and which wins hangs on what was loaded last.
+  const places = new Map<string, Set<string>>();
+  for (const file of own) {
+    const text = read(file).replace(/@(?:media|container|supports)[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, "");
+    for (const [, names, body] of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) if (/(^|;)\s*(display|position)\s*:/.test(body!))
+      for (const name of names!.split(",").map(one => one.trim())) if (/^\.du-[\w-]+$/.test(name)) places.set(name, (places.get(name) ?? new Set()).add(file));
+  }
+  assert.deepEqual([...places].filter(([, files]) => files.size > 1).map(([name, files]) => `${name} ${[...files].join(" ")}`), []);
+});
+
 test("a component brings the sheets it draws with, and only its own group's", () => {
   const group = (file: string) => file.split("/")[1], wrong: string[] = [];
   for (const file of globSync("src/**/*.{ts,tsx}").map(name => name.replaceAll("\\", "/")).filter(name => !/\/demo\//.test(name)))

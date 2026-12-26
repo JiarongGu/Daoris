@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from "react";
 import {
   AlertCenter, BackgroundList, BatonTrack, CheckpointList, CrewBoard, CrewLine, LimitMeter, LinkBanner, LoopNotice, PairingCard, PhaseTag, PlaceList, RecoveryPanel, RemotePanel, RepairRounds, ResourcePanel, ReviewGate, RuleField, RunControls, RunList, RunNotice,
-  ScheduleList, SetupProgress, StageTrack, TakeoverBar, AccountCard, RelayPanel, UpcomingRuns, type Attempt, type Phase, type RunData, type ScheduleRule,
+  ScheduleList, SetupProgress, StageTrack, TakeoverBar, AccountCard, RelayDialog, RelayPanel, UpcomingRuns, type Attempt, type Phase, type RunData, type ScheduleRule,
 } from "../index.ts";
 import { CarryList } from "../switching/switch.tsx";
 import { phaseActs } from "./host.ts";
@@ -23,6 +23,12 @@ function Chapter({ id, title, children }: { id: string; title: string; children:
 
 function Sample({ title, note, wide, children }: { title: string; note?: string; wide?: boolean; children: ReactNode }) {
   return <figure className="du-operations-demo-sample" data-wide={wide || undefined}><figcaption><b>{title}</b>{note && <span>{note}</span>}</figcaption><div>{children}</div></figure>;
+}
+
+function Relaying() {
+  const [open, setOpen] = useState(false);
+  return <><Button onClick={() => setOpen(true)}>换一个接着做</Button><RelayDialog open={open} onOpenChange={setOpen} onRelay={() => wait(600).then(() => setOpen(false))} first={{ label: "先让它停一下", run: () => wait(400) }}
+    panel={{ who: lead, now: "Orchard · Summer", next: [{ id: "3", name: "Brook · Autumn", state: "ready" }], keeps: [{ id: "talk", icon: "chat", label: "这段对话" }], leaves: [{ id: "thought", icon: "circleDashed", label: "没有写出来的想法" }] }} /></>;
 }
 
 const chapters = [["runs", "运行"], ["background", "后台与地点"], ["people", "接手与编队"], ["time", "定时"], ["remote", "遥控"], ["limits", "额度"], ["quality", "质量"], ["alerts", "通知与恢复"]] as const;
@@ -84,7 +90,8 @@ export function StateGallery() {
             steps={[{ id: "1", from: "Brook · Autumn", to: "Orchard · Summer", state: "done", description: "额度用完了", at: now - 3 * hour, onOpen: noop }, { id: "2", from: "Orchard · Summer", to: "Meadow · Spring", state: "failed", description: "没有登录", at: now - 4 * minute, onOpen: noop }]}
             ways={[{ id: "split", icon: "share", label: "交给别人", description: "分一件事给另一位，它自己还在这里", onSelect: noop }]} />
         </Sample>
-        <Sample title="还没读到，也没换过"><RelayPanel who={writer} now="Meadow · Spring" keeps={[{ id: "talk", icon: "chat", label: "这段对话" }]} leaves={[]} /></Sample>
+        <Sample title="请下一个来接"><Relaying /></Sample>
+          <Sample title="还没读到，也没换过"><RelayPanel who={writer} now="Meadow · Spring" keeps={[{ id: "talk", icon: "chat", label: "这段对话" }]} leaves={[]} /></Sample>
         <Sample wide title="编队里有不妥，只看不能改" note="没有给 onChange"><CrewBoard roles={[{ ...seedRoles[0]!, holders: [], now: ["critic"] }, { ...seedRoles[1]!, holders: ["money"], backups: [], now: [] }, { ...seedRoles[4]!, holders: ["writer"], backups: [] }, seedRoles[2]!]} agents={crewAgents}
           issues={[{ role: "build", kind: "spent", weight: "must", who: "money" }, { role: "check", kind: "same-maker", weight: "should", who: "writer", other: "words" }]} /></Sample>
         <Sample wide title="接力里有一棒掉了"><BatonTrack legs={[{ id: "1", who: lead, role: "动手", state: "done", startedAt: now - hour, endedAt: now - 40 * minute }, { id: "2", who: money, role: "核对数目", state: "failed", text: "额度用完，没有接住", startedAt: now - 40 * minute, endedAt: now - 38 * minute }, { id: "3", who: writer, role: "文字", state: "next" }]} /></Sample>

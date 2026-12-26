@@ -1,10 +1,11 @@
 import { useState,type MouseEvent,type ReactNode } from "react";
 import { Button,IconButton,type ButtonLook } from "../../foundation/button.tsx";
 import type { IconSource } from "../../foundation/icon.tsx";
+import type { RootProps } from "../../foundation/utils.ts";
 import { useLabels } from "../core/labels";
 import { hasActions,Menu,MenuAt,menuPlace,type MenuAtProps,type MenuEntryList,type MenuOption,type MenuProps } from "./Menu";
 
-export interface MenuButtonProps extends ButtonLook, Pick<MenuProps, "side" | "align" | "open" | "onOpenChange"> {
+export interface MenuButtonProps extends ButtonLook, Pick<MenuProps, "side" | "align" | "open" | "onOpenChange">, RootProps<HTMLButtonElement> {
   /** What it is for. Read out, shown on an icon standing alone, and the menu's own name. */
   label?: string;
   entries: MenuEntryList;
@@ -17,7 +18,6 @@ export interface MenuButtonProps extends ButtonLook, Pick<MenuProps, "side" | "a
   disabled?: boolean;
   busy?: boolean;
   tabIndex?: number;
-  className?: string;
 }
 
 /** A button and its menu. With nothing in it that can be done, there is no button either. */

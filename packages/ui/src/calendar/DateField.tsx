@@ -309,13 +309,13 @@ export function DateTimeField(props: DateTimeFieldProps) {
   const status = wall && zone ? wallStatus(wall, zone) : "normal";
   const here = value && zone && zone !== settings.timeZone ? convertWall(value, zone, settings.timeZone) : null;
   const notice = status === "gap" ? w.clockGap(zoneCity(w, zone!), timeOf(wall!))
-    : status === "overlap" ? w.clockTwice(zoneCity(w, zone!), timeOf(wall!))
-      : here ? w.zoneIs(zoneCity(w, settings.timeZone), formatDate(w, dateOf(here), "medium"), timeOf(here)) : null;
+    : status === "overlap" ? w.clockTwice(zoneCity(w, zone!), timeOf(wall!)) : null;
+  const help = here ? w.zoneIs(zoneCity(w, settings.timeZone), formatDate(w, dateOf(here), "medium"), timeOf(here)) : props.help;
   const pickDate = (date: DateText) => change({ date: dateDraft(date), time: draftTime(draft.time) ? draft.time : timeDraft(defaultTime) });
   const date = draftDate(draft.date);
   return (
     <div style={props.style} ref={props.ref} {...watch}>
-      <Shell {...props} label={label} hideLabel={props.hideLabel ?? !props.label} ids={ids} boxRef={box} icon="calendar" found={problem} notice={notice}
+      <Shell {...props} label={label} hideLabel={props.hideLabel ?? !props.label} ids={ids} boxRef={box} icon="calendar" found={problem} notice={notice} help={help}
         filled={!isBlank(draft.date) || !isBlank(draft.time)} onClear={() => change({ date: dateDraft(null), time: timeDraft(null) })} formValue={value}
         trigger={{ label: w.openCalendar(label), open, onToggle: () => setOpen(!open) }}
         after={onZoneChange && zone && <ZonePicker value={zone} onChange={onZoneChange} label={w.zone} hideLabel size="sm" quiet disabled={disabled || readOnly} at={wall ?? undefined} />}

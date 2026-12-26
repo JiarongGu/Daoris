@@ -7,7 +7,7 @@ import { StateGallery } from "./demo/states.tsx";
 import "./demo/demo.css";
 
 export default {
-  title: "运行与调度", id: "operations",
+  title: "组织/运行与调度", id: "operations",
   decorators: [(Story) => <OperationsProvider><ToastProvider><div className="du-operations-demo"><Story /></div></ToastProvider></OperationsProvider>],
 } satisfies Meta;
 

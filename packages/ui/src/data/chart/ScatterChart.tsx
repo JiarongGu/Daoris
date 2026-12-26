@@ -12,7 +12,7 @@ export interface ScatterPoint { key: string; name: string; x: number; y: number;
 export interface ScatterGroup { key: string; name: string; color?: DataColor }
 export interface ScatterAxis { title: string; format?: (value: number) => string; zero?: boolean }
 
-export interface ScatterChartProps extends Pick<RootProps, "className"> {
+export interface ScatterChartProps extends Pick<RootProps, "className" | "style"> {
   label: string;
   points: readonly ScatterPoint[];
   xAxis: ScatterAxis;
@@ -28,7 +28,7 @@ export interface ScatterChartProps extends Pick<RootProps, "className"> {
 const top = 26, bottom = 40, right = 16;
 
 /** 两个数量的关系。指针附近最近的点自动读数，不必对准。 */
-export function ScatterChart({ label, points, xAxis, yAxis, sizeName, formatSize, groups = [], height = 300, selected, onPointOpen, className }: ScatterChartProps) {
+export function ScatterChart({ label, points, xAxis, yAxis, sizeName, formatSize, groups = [], height = 300, selected, onPointOpen, className, style }: ScatterChartProps) {
   const w = useDataWords();
   const plot = useChartWidth(), width = plot[0];
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
@@ -65,7 +65,7 @@ export function ScatterChart({ label, points, xAxis, yAxis, sizeName, formatSize
     say(`${point.name}：${xAxis.title} ${sayX(point.x)}，${yAxis.title} ${sayY(point.y)}`);
   };
   const current = shown.find((point) => point.key === active);
-  return <ChartFrame className={className} label={label} plot={plot} height={height} blank={!points.length} said={said} onKeyDown={keyed} onLeave={() => setActive(null)} pressable={Boolean(onPointOpen && current)}
+  return <ChartFrame style={style} className={className} label={label} plot={plot} height={height} blank={!points.length} said={said} onKeyDown={keyed} onLeave={() => setActive(null)} pressable={Boolean(onPointOpen && current)}
     onPointerMove={(_, px, py) => setActive(nearest(px, py)?.key ?? null)} onPointerDown={(event, px, py) => { const point = nearest(px, py); if (event.button === 0 && point) onPointOpen?.(point.key); }}
     legend={groups.length > 1 && <ChartLegend items={groups.map((group) => ({ key: group.key, name: group.name, color: colors.get(group.key)! }))} hidden={hidden} onHover={setHover} onToggle={(key, solo) => setHidden(toggleHidden(hidden, groups.map((group) => group.key), key, solo))} />}
     table={() => ({ head: [w.category, xAxis.title, yAxis.title, ...(sizeName ? [sizeName] : [])], rows: shown.map((point) => [point.name, sayX(point.x), sayY(point.y), ...(sizeName ? [saySize(point.size ?? 0)] : [])]) })}

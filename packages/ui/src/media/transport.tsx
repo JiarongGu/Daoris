@@ -57,11 +57,11 @@ export function VolumeControl({ deck, size = "md", disabled, className, style, r
 
 export const defaultRates: readonly number[] = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
-export function RateMenu({ deck, size = "md", disabled, rates = defaultRates, className }: DeckPartProps & { rates?: readonly number[] } & Pick<RootProps, "className">) {
+export function RateMenu({ deck, size = "md", disabled, rates = defaultRates, className, style, ref }: DeckPartProps & { rates?: readonly number[] } & RootProps<HTMLButtonElement>) {
   const words = useMediaWords();
   const { rate } = useDeckState(deck);
   return (
-    <MenuButton className={className} label={words.rate} size={size} variant="ghost" end={false} side="top" align="center" disabled={disabled} tone={rate === 1 ? undefined : "accent"} entries={[{
+    <MenuButton style={style} ref={ref} className={className} label={words.rate} size={size} variant="ghost" end={false} side="top" align="center" disabled={disabled} tone={rate === 1 ? undefined : "accent"} entries={[{
       type: "choice",
       id: "rate",
       label: words.rate,
