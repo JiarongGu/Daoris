@@ -33,11 +33,15 @@ Orca 的入口都在 `refs/orca/src/main/` 下，DeepSeek harness 的都在 `ref
 | 收回排着的话 | `native-chat/agent-session-wire/delivery/structured-agent-session-queued-stop.ts` | 停下、失败或重启后还排着的，由道衍收回来再说，免得说两遍。没有别的收回办法 | 在用 |
 | 技能 | `skills/discovery/skill-native-discovery.ts` | 认得各家的技能目录 | 能打包 |
 | 定时 | `automations/automation-service.ts` | 到点能开一个会话。DeepSeek harness 的要先备好四个 Cordis 服务 | 能打包 |
-| 搜索对话、起名字 | `ai-vault-search/session-search-in-process-service.ts`、`native-chat/structured-chat-naming.ts` | 能搜各家 agent 留下的对话。DeepSeek harness 的搜索还在实验，是给 agent 用的工具 | 能打包 |
-| 读懂工具调用 | `../shared/native-chat/tools/` | 各家给工具起的名字归成几类，从参数和结果里认出改了哪几行。都是不碰 Node 的函数，窗口的页面直接用。DeepSeek harness 的只认它自己的工具 | 在用 |
+| 搜索对话 | `ai-vault-search/session-search-in-process-service.ts` | 能搜各家 agent 留下的对话。DeepSeek harness 的搜索还在实验，是给 agent 用的工具 | 能打包 |
+| 给对话起名字 | `runtime/agent-session/naming/structured-chat-naming-runtime.ts` | 照会话的账号另外启动一次那一家的程序，只为起名。只有不会在自己的历史里留下记录的几家这么做，别家用第一句话。何时起、记在哪，Orca 按它的标签页来，道衍按房间来，所以只用“起”这一步 | 在用 |
+| 换模型、力度、许可 | 随会话主机 | 会话开着就能换，不用重开。DeepSeek harness 的只管它自己的 agent | 在用 |
+| 上下文用了多少 | 随会话主机 | 各家报多少就有多少，Claude 有分项 | 在用 |
+| 后台的命令、派出去的下手 | 随会话主机；记在 `agent-hooks/server/agent-hook-server.ts` | 记的这一处是它收各家钩子的服务，这里只用来记，不启动，也不监听端口 | 在用 |
+| 读懂工具调用 | `../shared/native-chat/tools/`、`../shared/native-chat/input/task-lists/` | 各家给工具起的名字归成几类，从参数和结果里认出改了哪几行，和它自己列的步骤。都是不碰 Node 的函数，窗口的页面直接用。DeepSeek harness 的只认它自己的工具 | 在用 |
 | 读一个文件 | `filesystem/local-file-io/local-regular-file-read.ts` | 只打开真的文件，读到上限就停。认 Word、Excel、PDF 用道衍自己的 `packages/documents` | 在用 |
 | 看着文件变、搜文件 | `ipc/filesystem/watcher-process/parcel-watcher-process.ts`、`ripgrep/bundled-ripgrep-text-search.ts` | 看文件会另起一个进程；搜文件要带上 `rg` 程序 | 能打包 |
-| 附件 | 随会话主机 | 已经装上，还没有接出来 | 读过 |
+| 附件 | 随会话主机；存在 `native-chat/agent-session-attachments/` | 每份一个目录，agent 可以读。它按会话清理没人用的，道衍的房间一直要显示，所以都留着 | 在用 |
 | 飞书、Telegram | `lark/lark-host-service.ts`、`telegram/telegram-host-service.ts` | 直接连对方。Orca 的 Slack、Linear、GitHub 要经过它自己的云，不用 | 能打包 |
 | SSH、WSL | `ssh/connection/ssh-connection-manager.ts` | 远端要装它的服务端，等真要用时再定 | 能打包 |
 | 语音 | `speech/stt-service.ts` | 会下载模型，另起一个进程 | 能打包 |

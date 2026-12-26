@@ -23,7 +23,7 @@ import {
   type Submission
 } from '@daoris/refs/orca'
 import { mkdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import type { Conversations } from './conversations.ts'
 import { askedAbout, type Asked } from './questions.ts'
 import { isAboutOwnTool, isOwnCall, type openTools } from './tools.ts'
@@ -62,7 +62,7 @@ export type Waiting = At & { waits: { maker: string; until: number | null } | nu
 
 type Rooms = {
   data: string
-  conversations: Pick<Conversations, 'create' | 'send' | 'respond' | 'cancel' | 'subscribe' | 'goesOn' | 'onStatus' | 'accountOf'>
+  conversations: Pick<Conversations, 'create' | 'send' | 'respond' | 'cancel' | 'subscribe' | 'goesOn' | 'onStatus' | 'accountOf' | 'setOptions' | 'takesPictures'>
   tools: ReturnType<typeof openTools>
   writing(what: Writing): void
   waiting(what: Waiting): void
@@ -71,6 +71,15 @@ type Rooms = {
 export function runTurns({ data, conversations, tools, writing, waiting }: Rooms): RunTurn {
   return async (turn, hands) => {
     const sessionId = turn.session ?? (await open(turn))
+    if (turn.session !== undefined) await conversations.setOptions(sessionId, { model: turn.model, effort: turn.effort, permission: turn.permissions as PermissionMode | undefined })
+    /** Those that the agent is shown. The rest it is told where to find. */
+    const picturesIn = (lines: readonly Line[]) => (conversations.takesPictures(turn.maker) ? lines.flatMap(({ files = [] }) => files.filter((file) => PICTURE.test(file))) : [])
+    const spoken = (lines: readonly Line[]): string => {
+      const shown = new Set(picturesIn(lines))
+      return lines
+        .map(({ from, to, text, files = [] }) => [`${from}${to ? ` (to ${to.join(', ')})` : ''}: ${text}`, ...files.map((file) => (shown.has(file) ? `[Shown with this: ${basename(file)}]` : `[A file that came with this: ${file}]`))].join('\n'))
+        .join('\n\n')
+    }
     const items = new Map<string, Item>()
     const submissions = new Map<string, Submission>()
     const asking = new Map<string, AbortController>()
@@ -121,7 +130,7 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
       turn.signal.throwIfAborted()
       turn.signal.addEventListener('abort', onAbort, { once: true })
       if (turn.unheard) await Promise.race([shown, over])
-      if (!turn.unheard || !takeUp(turn.unheard)) tell(wordsFor(turn), reached, missed)
+      if (!turn.unheard || !takeUp(turn.unheard)) tell(wordsFor(turn, spoken(turn.lines)), picturesIn(turn.lines), reached, missed)
       return await over
     } finally {
       ended = true
@@ -136,7 +145,7 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
 
     function reached(): void {
       hands.session(sessionId)
-      hands.listen((lines) => new Promise((reached, missed) => speakInto(spoken(lines), reached, missed)))
+      hands.listen((lines) => new Promise((reached, missed) => speakInto(spoken(lines), picturesIn(lines), reached, missed)))
     }
 
     function missed(error: Error): void {
@@ -168,13 +177,13 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
       return withdrawUnsettledQueuedMessages(getStructuredAgentSessionHost()!, sessionId, { matches })
     }
 
-    function tell(text: string, reached: () => void, missed: (error: Error) => void, given?: () => void): void {
+    function tell(text: string, pictures: readonly string[], reached: () => void, missed: (error: Error) => void, given?: () => void): void {
       if (ended || turn.signal.aborted) return missed(new Error('the turn is over'))
       busy++
       conversations
-        .send({ sessionId, text })
+        .send({ sessionId, text, pictures })
         .then(({ clientMessageId }) => {
-          const fingerprint = agentSessionSendBodyFingerprint(sessionId, structuredAgentSessionSendBody(text, []))
+          const fingerprint = agentSessionSendBodyFingerprint(sessionId, structuredAgentSessionSendBody(text, pictures.map((path) => ({ path }))))
           told.push({ clientMessageId, fingerprint, here: false, given, reached, missed })
         })
         .catch(missed)
@@ -224,7 +233,7 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
     /** An agent that goes on with its work reads the words at its next step. They have to be there by then, so it is let off
      *  waiting for a colleague only once it has been given them, and until it has read them. One that drops its work takes what
      *  it dropped for refused, so there the room's own tools come to an end first. */
-    function speakInto(text: string, reached: () => void, missed: (error: Error) => void): void {
+    function speakInto(text: string, pictures: readonly string[], reached: () => void, missed: (error: Error) => void): void {
       let waitAgain = () => {}
       if (!dropsItsWork()) {
         let timer: NodeJS.Timeout | undefined
@@ -233,7 +242,7 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
           waitAgain()
           tell(...how)
         }
-        return tell(text, then(reached), then(missed), () => {
+        return tell(text, pictures, then(reached), then(missed), () => {
           timer = setTimeout(() => {
             waitAgain = letOff()
             timer = setTimeout(waitAgain, YIELDING)
@@ -256,7 +265,7 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
         letIn = undefined
         waitAgain()
         const cut = 'If this cuts off a question to a colleague or something you were remembering, nobody has refused it. Do it again.'
-        tell(atWork ? `${cut}\n\n${text}` : text, reached, missed)
+        tell(atWork ? `${cut}\n\n${text}` : text, pictures, reached, missed)
       }
       waitAgain = letOff()
       letIn()
@@ -268,7 +277,7 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
       if (!error && later.length && !turn.signal.aborted) {
         const lines = later
         later = []
-        return tell(spoken(lines), reached, missed)
+        return tell(spoken(lines), picturesIn(lines), reached, missed)
       }
       if (told.length) {
         busy++
@@ -481,15 +490,18 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
     }
   }
 
-  async function open({ maker, model, folder, room, permissions, former }: Turn): Promise<string> {
+  async function open({ maker, model, effort, folder, room, permissions, former }: Turn): Promise<string> {
     // It may still wait for an account to have room, and would then do the same work again.
     if (former) await conversations.cancel({ sessionId: former }).catch((error) => console.error('an agent may go on by itself', error))
     const workspace = folder ?? roomFolder(data, room)
     mkdirSync(workspace, { recursive: true })
-    const { sessionId } = await conversations.create({ agent: maker, workspace, model, ...(permissions === undefined ? {} : { permission: permissions as PermissionMode }) }, tools.tools)
+    const { sessionId } = await conversations.create({ agent: maker, workspace, model, effort, ...(permissions === undefined ? {} : { permission: permissions as PermissionMode }) }, tools.tools)
     return sessionId
   }
 }
+
+/** What an agent can be shown. Anything else it opens itself. */
+const PICTURE = /\.(png|jpe?g|gif|webp)$/i
 
 /** Where the work of a room goes that belongs to no project, or to one without a folder. */
 export const roomFolder = (data: string, room: number): string => join(data, 'rooms', String(room))
@@ -503,15 +515,12 @@ const isGoingOn = (body: Item['body']): boolean => body.kind === 'message' && bo
 
 const wholeOf = (answer: Iterable<readonly [unknown, string]>): string => [...answer].map(([, words]) => words).filter(Boolean).join('\n\n')
 
-const spoken = (lines: readonly Line[]): string =>
-  lines.map(({ from, to, text }) => `${from}${to ? ` (to ${to.join(', ')})` : ''}: ${text}`).join('\n\n')
-
-function wordsFor({ session, instructions, remembered, resumed, lines, question }: Turn): string {
+function wordsFor({ session, instructions, remembered, resumed, question }: Turn, spoken: string): string {
   return [
     session === undefined && instructions,
     resumed && 'Daoris was closed in the middle of what follows. Go on where you stopped, and do nothing again that is done.',
     remembered.length > 0 && `What you remember, each with its number:\n${remembered.map(({ id, text }) => `[${id}] ${text}`).join('\n')}`,
-    spoken(lines),
+    spoken,
     question && asked(question)
   ].filter(Boolean).join('\n\n')
 }

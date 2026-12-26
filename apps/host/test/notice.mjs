@@ -11,8 +11,8 @@ const WHEN = { colleague: 'Kai', question: 'When do we eat?' }
 let heardTimes = 0
 
 export default async function atWork(words) {
-  const { agent, heard, model, tools, usedUp, write, mayRun, tool } = words
-  did({ agent, heard, model, tools })
+  const { agent, heard, model, effort, pictures, tools, usedUp, write, mayRun, tool } = words
+  did({ agent, heard, model, effort, pictures, tools })
   const time = ++heardTimes
   const cut = () => (write('Let me see.'), { usedUp: true })
   if (usedUp()) return cut()
@@ -24,6 +24,11 @@ export default async function atWork(words) {
     return { failed: 'You have hit your limit.' }
   }
   if (/Check it/.test(last)) return write(`Checked: ${/the 3rd/.test(heard) ? 'the day is right.' : 'I have not seen it.'}`)
+  if (/Keep the oven on/.test(last)) {
+    words.plan([['Light the oven', 'completed'], ['Bake', 'in_progress']])
+    words.leave('oven --watch')
+    return write('It is on.')
+  }
   if (/Take your time/.test(last)) {
     write('Thinking')
     return delay(60_000, undefined, { ref: false })

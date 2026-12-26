@@ -27,6 +27,13 @@ export { computeAgentSessionPayloadFingerprint } from '../../../refs/orca/src/sh
 export { createStructuredAgentSessionOperationId } from '../../../refs/orca/src/shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 /** A message in the form a conversation takes, and the mark it carries. */
 export { agentSessionSendBodyFingerprint, structuredAgentSessionSendBody } from '../../../refs/orca/src/shared/agent-session/requests/structured-agent-session-send-mutation'
+/** Where files that come with a message are kept, each under a folder of its own that the agents may read. */
+export { getAgentSessionAttachmentStore } from '../../../refs/orca/src/main/native-chat/agent-session-attachments/agent-session-attachment-store-registry'
+/** Has a conversation's agent, started once more for this alone, say in a few words what it is about. */
+export { structuredChatNamingDeps } from '../../../refs/orca/src/main/runtime/agent-session/naming/structured-chat-naming-runtime'
+/** Keeps what every agent has going beside its turn, such as a command left running or a helper. The server is never started here. */
+export { agentHookServer } from '../../../refs/orca/src/main/agent-hooks/server/agent-hook-server'
+export { agentHookRuntimeDeps } from '../../../refs/orca/src/main/agent-hooks/runtime/agent-hook-runtime-deps'
 /** What was sent and still waits in a conversation's queue is taken back with these two. */
 export { getStructuredAgentSessionHost } from '../../../refs/orca/src/main/native-chat/agent-session-wire/host/structured-agent-session-registry'
 export { withdrawUnsettledQueuedMessages } from '../../../refs/orca/src/main/native-chat/agent-session-wire/delivery/structured-agent-session-queued-stop'

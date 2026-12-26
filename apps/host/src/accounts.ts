@@ -82,8 +82,13 @@ export async function openAccounts({ data, state, commands, computer }: Options)
   })
   // Orca's hooks report what agents in its terminals do. There are none here, and they would be written into the folders.
   // Its trust in a workspace is written into the person's own Codex settings too, whichever account is used.
-  store.updateSettings({ agentCmdOverrides: commands, agentStatusHooksEnabled: false, agentWorkspaceTrustEnabled: false, automaticAccountSwitching: true })
   const settings = () => store.getSettings()
+  const { sourceControlAi } = settings()
+  store.updateSettings({
+    agentCmdOverrides: commands, agentStatusHooksEnabled: false, agentWorkspaceTrustEnabled: false, automaticAccountSwitching: true,
+    // Orca asks for a title in English and does not say in which language it is to be.
+    sourceControlAi: { ...sourceControlAi, actions: { ...sourceControlAi?.actions, conversationName: { commandInputTemplate: '{basePrompt}\n\nWrite the title in the language of the first request.' } } }
+  })
 
   const controller = new RuntimeAccountController()
   const cleanups: (() => void)[] = []
@@ -201,6 +206,8 @@ export async function openAccounts({ data, state, commands, computer }: Options)
   return {
     environmentOf,
     homes,
+    /** Orca's settings. */
+    store,
     waiting: {
       ...usageLimitAutoContinueSwitchDeps(settings, () => limits, (change) => store.updateSettings(change), recovery.options),
       ...sources,

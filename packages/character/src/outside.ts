@@ -16,7 +16,8 @@ export interface Turn {
   readonly folder?: string | undefined
   readonly maker: string
   readonly model?: string | undefined
-  /** As the role has them. Only the maker's side reads them. */
+  readonly effort?: string | undefined
+  /** As the role has them, or the person chose for this room. Only the maker's side reads them. */
   readonly permissions?: unknown
   /** The maker's own session to go on with, as `hands.session` named it. None before one has taken any words in, or once the
    *  role changed. */
@@ -72,6 +73,8 @@ export interface Line {
   readonly from: string
   readonly text: string
   readonly to?: readonly string[] | undefined
+  /** What came with the words, by its path. */
+  readonly files?: readonly string[] | undefined
 }
 
 export interface Option {

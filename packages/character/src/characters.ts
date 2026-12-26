@@ -1,5 +1,6 @@
 import { openKernel, systemClock, type Clock, type Consumer, type Id, type Kernel, type Message } from '@daoris/kernel'
-import { get, nameOf, seatsIn, type Kinds, type Room, type Usual } from './cast.ts'
+import { randomUUID } from 'node:crypto'
+import { get, nameOf, seatsIn, type Choice, type Kinds, type Later, type Room, type Usual } from './cast.ts'
 import type { Answer, Asked, Colleague, Memory, RunTurn } from './outside.ts'
 import { roomRules } from './rules.ts'
 import { tend } from './seat.ts'
@@ -28,16 +29,23 @@ export interface Characters {
   readonly person: Consumer
 
   add<K extends keyof Defined>(is: K, what: Defined[K]): Id
-  change<K extends keyof Defined | 'room'>(is: K, id: Id, changes: Partial<Kinds[K]>): void
+  change<K extends keyof Kinds>(is: K, id: Id, changes: Partial<Kinds[K]>): void
   list<K extends keyof Defined | 'room'>(is: K): (Kinds[K] & { readonly id: Id })[]
   seats(room: Id): Colleague[]
 
   /** With whoever is named, or whoever the project usually has. */
-  openRoom(room?: Room & { seats?: readonly Partial<Usual>[] }): Id
+  openRoom(room?: Room & { seats?: readonly (Partial<Usual> & { choice?: Choice | undefined })[] }): Id
   /** In the role named, their usual one there, or the project's first. Somebody there already changes to it. */
   bring(room: Id, who: Partial<Usual>): Id
 
-  say(room: Id, text: string, to?: readonly Id[]): Message
+  say(room: Id, text: string, to?: readonly Id[], files?: readonly string[]): Message
+  /** To be said once those it is for are done with what they are at, one thing after another. After somebody was stopped or failed
+   *  it goes on waiting until the person has said something else, or this. */
+  sayLater(room: Id, words: Pick<Later, 'text' | 'to' | 'files'>): void
+  /** Takes back what waits, for good or to put it another way. */
+  takeBack(room: Id, id: string): Later | undefined
+  /** Says what waits right away, to those at work too. */
+  sayNow(room: Id, id: string): void
   /** Ends the turn the seat is in, if it is in one, and nobody else's. */
   stop(seat: Id): void
   waiting(): Waiting[]
@@ -53,14 +61,45 @@ export function openCharacters({ file, run, memory, clock = systemClock }: Chara
   const closing = new AbortController()
   const leftOpen = new Set(kernel.questions({ open: true }).map(({ seq }) => seq))
   const tended = new Map<Id, Promise<void>>()
+  const atWork = new Set<Id>()
   for (const { id } of kernel.find({ is: 'seat' })) start(id)
 
   function start(seat: Id): Id {
-    if (!tended.has(seat)) tended.set(seat, tend(seat, { kernel, clock, run, memory, leftOpen, closing: closing.signal }))
+    if (!tended.has(seat)) tended.set(seat, tend(seat, { kernel, clock, run, memory, leftOpen, atWork, rested, closing: closing.signal }))
     return seat
   }
 
-  function seat(room: Id, { companion, role }: Partial<Usual>): Id {
+  const those = (room: Id, to?: readonly Id[]): readonly Id[] => to ?? seatsIn(kernel, room).map(({ id }) => id)
+  function say(room: Id, text: string, to?: readonly Id[], files?: readonly string[]): Message {
+    const absent = to?.find(id => kernel.identity(id).attributes.room !== room)
+    if (absent !== undefined) throw new Error(`${absent} is not in the room`)
+    for (const id of those(room, to)) atWork.add(id)
+    return person.publish({ kind: 'said', about: room, body: { text, to, files } satisfies Said })
+  }
+
+  function takeBack(room: Id, id: string): Later | undefined {
+    const { queue = [] } = get(kernel, 'room', room)
+    kernel.describe(room, { queue: queue.filter(one => one.id !== id) })
+    return queue.find(one => one.id === id)
+  }
+
+  function sayNow(room: Id, id: string): void {
+    kernel.atomically(() => {
+      const words = takeBack(room, id)
+      if (words) say(room, words.text, words.to, words.files)
+    })
+  }
+
+  function rested(seat: Id): void {
+    const { room } = get(kernel, 'seat', seat)
+    const { queue = [] } = get(kernel, 'room', room)
+    const next = queue.find(({ to }) => those(room, to).every(id => !atWork.has(id)))
+    if (!next) return
+    const { stopped, failed } = (kernel.messages(room).findLast(({ kind, from }) => kind === 'said' && from === seat)?.body ?? {}) as Partial<Said>
+    if (!stopped && !failed) sayNow(room, next.id)
+  }
+
+  function seat(room: Id, { companion, role, choice }: Partial<Usual> & { choice?: Choice | undefined }): Id {
     const { project: id } = get(kernel, 'room', room)
     const project = id === undefined ? undefined : get(kernel, 'project', id)
     const usual = project?.companions?.find(one => one.companion === companion)?.role ?? project?.roles?.[0]
@@ -70,10 +109,11 @@ export function openCharacters({ file, run, memory, clock = systemClock }: Chara
     if (companion !== undefined) get(kernel, 'companion', companion)
     const there = companion === undefined ? undefined : kernel.find({ is: 'seat', room, companion })[0]
     if (there) {
-      kernel.describe(there.id, { role: as })
+      // What was chosen here was chosen for the role before.
+      kernel.describe(there.id, { role: as, ...get(kernel, 'seat', there.id).role !== as && { choice: undefined } })
       return there.id
     }
-    const consumer = kernel.register({ is: 'seat', room, role: as, companion })
+    const consumer = kernel.register({ is: 'seat', room, role: as, companion, choice })
     consumer.subscribe(room)
     return consumer.id
   }
@@ -107,11 +147,13 @@ export function openCharacters({ file, run, memory, clock = systemClock }: Chara
       return opened.id
     },
     bring: (room, who) => start(kernel.atomically(() => seat(room, who))),
-    say(room, text, to) {
-      const absent = to?.find(id => kernel.identity(id).attributes.room !== room)
-      if (absent !== undefined) throw new Error(`${absent} is not in the room`)
-      return person.publish({ kind: 'said', about: room, body: { text, to } satisfies Said })
+    say,
+    sayLater(room, words) {
+      if (those(room, words.to).every(id => !atWork.has(id))) return void say(room, words.text, words.to, words.files)
+      kernel.describe(room, { queue: [...get(kernel, 'room', room).queue ?? [], { ...words, id: randomUUID(), at: clock.now() }] })
     },
+    takeBack,
+    sayNow,
     stop(seat) {
       const { turn } = get(kernel, 'seat', seat)
       if (turn !== undefined) person.publish({ kind: 'stop', about: seat, body: { call: turn } })

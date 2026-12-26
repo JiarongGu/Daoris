@@ -34,13 +34,34 @@ export interface Usual {
   role: Id
 }
 
+/** Words of the person's that wait until those they are for are done with what they are at. Nobody has heard them yet. */
+export interface Later {
+  id: string
+  at: number
+  text: string
+  to?: readonly Id[] | undefined
+  files?: readonly string[] | undefined
+}
+
 export interface Room {
   name?: string | undefined
+  /** What it is about in a few words, for as long as the person has not named it. */
+  title?: string | undefined
   project?: Id | undefined
+  queue?: readonly Later[] | undefined
   /** Where the person keeps it in their list, and the last message in it they have seen, by its number. */
   pinned?: boolean | undefined
   archived?: boolean | undefined
   read?: number | undefined
+}
+
+/** What the person chose for somebody in one room, in place of what the role says. */
+export interface Choice {
+  maker?: string | undefined
+  model?: string | undefined
+  /** How hard the model thinks. A role does not say. */
+  effort?: string | undefined
+  permissions?: unknown
 }
 
 /** Somebody at work in a room: a role, and usually a companion in it. */
@@ -48,6 +69,7 @@ export interface Seat {
   room: Id
   role: Id
   companion?: Id | undefined
+  choice?: Choice | undefined
   /** The maker's session, the role it was opened for, and the last of the room's messages its agent has. */
   session?: { id: string; role: Role; told: number }
   /** The message its latest turn answers. */
@@ -68,7 +90,13 @@ export function get<K extends keyof Kinds>(kernel: Kernel, is: K, id: Id): Kinds
   return attributes as unknown as Kinds[K]
 }
 
-export const isPerson = (kernel: Kernel, id: Id): boolean => kernel.identity(id).attributes.is === 'person'
+/** The role somebody works as. With another maker, the role's model and permissions say nothing. */
+export function roleOf(kernel: Kernel, { role: id, choice }: Seat): Role {
+  const role = get(kernel, 'role', id)
+  return choice?.maker === undefined || choice.maker === role.maker ? role : { ...role, maker: choice.maker, model: undefined, permissions: undefined }
+}
+
+export const isPerson =(kernel: Kernel, id: Id): boolean => kernel.identity(id).attributes.is === 'person'
 
 export function nameOf(kernel: Kernel, id: Id): string {
   if (isPerson(kernel, id)) return 'the person'

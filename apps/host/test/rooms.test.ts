@@ -145,7 +145,58 @@ test('a role names its model, and with another one everything is told to a new c
   await host.close()
 })
 
-describe('an account used up in the middle of a turn', { concurrency: true, timeout: 100_000 }, () => {
+for (const maker of ['claude', 'codex']) test(`what the person chooses for one room holds there from ${maker}'s next turn, in the same conversation, and a picture is shown to it`, { timeout: 60_000 }, async (t) => {
+  const { host, wren, role, log } = await house(t, `choice-${maker}`)
+  const does = await role(maker)
+  const { id: room, seats: [{ id: seat }] } = await host.call('room.open', { seats: [{ companion: wren, role: does, choice: { effort: 'low' } }] })
+  const now = async () => (await host.call('cast.list')).rooms[0]
+  await host.call('room.say', { room, text: 'Write a notice for the dinner.' })
+  await said(host, room, /Dinner on Saturday/)
+  const { seats: [{ session }] } = await now()
+  await until('the title', () => host.notices.some(({ method, params }) => method === 'room.changed' && params.title === 'About Write a notice'))
+
+  await assert.rejects(host.call('room.choose', { seat, model: 'minni' }), /has no model "minni"/)
+  await host.call('room.choose', { seat, model: 'mini', effort: 'high', permissions: 'full-access' })
+  const files = [(await host.call('file.keep', { name: 'table.png', base64: Buffer.from('not much of a picture').toString('base64') })).path, (await host.call('file.keep', { name: 'guests.txt', base64: '' })).path]
+  await host.call('room.say', { room, text: 'Check it.', files })
+  assert.deepEqual((await said(host, room, /Check it/)).files, files)
+  await said(host, room, /Checked/)
+  assert.deepEqual(log().map(({ model, effort, pictures }) => [model, effort, pictures]), [['stand-in', 'low', 0], ['mini', 'high', 1]])
+  assert.ok(log()[1].heard.endsWith(`Check it.\n[Shown with this: table.png]\n[A file that came with this: ${files[1]}]`))
+  const { seats: [after] } = await now()
+  assert.deepEqual([after.session, after.choice], [session, { model: 'mini', effort: 'high', permissions: 'full-access' }])
+  const { model, effort, permission } = await host.call('agentSession.options', { sessionId: session })
+  assert.deepEqual([model, effort, permission], ['mini', 'high', 'full-access'])
+  await host.close()
+})
+
+test('words that are to wait are said once the agent is done, and what it left running is told of until it is stopped', { timeout: 60_000 }, async (t) => {
+  const { host, wren, role, log } = await house(t, 'later')
+  const { id: room, seats: [{ id: seat }] } = await host.call('room.open', { seats: [{ companion: wren, role: await role('claude') }] })
+  const changed = () => host.notices.findLast(({ method }) => method === 'room.changed')?.params
+  await host.call('room.say', { room, text: 'Take your time.' })
+  await until('the agent to be at it', () => log().length === 1)
+  for (const text of ['In blue.', 'Keep the oven on.']) await host.call('room.say', { room, text, later: true })
+  const [{ id }] = changed().queue
+  assert.equal((await host.call('room.takeBack', { room, id })).was.text, 'In blue.')
+  await host.call('room.stop', { seat })
+  await until('it to have stopped', () => host.notices.find(({ params }) => params.message?.stopped))
+  assert.deepEqual([changed().queue.length, log().length], [1, 1])
+
+  const { session } = changed().seats[0]
+  await host.call('agentSession.subscribe', { sessionId: session })
+  await host.call('room.sayNow', { room, id: changed().queue[0].id })
+  await said(host, room, /It is on/)
+  assert.deepEqual(changed().queue, [])
+  const beside = () => host.beside.get(session)?.children?.map(({ kind, description, state, stoppable }: any) => ({ kind, description, state, stoppable }))
+  await until('the command to be told of', () => beside()?.length)
+  assert.deepEqual(beside(), [{ kind: 'command', description: 'oven --watch', state: 'working', stoppable: true }])
+  await host.call('agentSession.stopTask', { sessionId: session, taskId: host.beside.get(session).children[0].providerId })
+  await until('the command to be gone', () => !beside()?.length)
+  await host.close()
+})
+
+describe('an account used up in the middle of a turn',{ concurrency: true, timeout: 100_000 }, () => {
   const ONE = 'one@example.invalid'
   const TWO = 'two@example.invalid'
   const HOUR = 3_600_000

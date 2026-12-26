@@ -17,7 +17,11 @@ export async function tend(seat: Id, place: Workplace): Promise<void> {
   /** Once all there is has been read, so that what was said together is heard together. */
   function goOn(): void {
     setImmediate(() => {
-      if (running || closing.aborted || !calls.length) return
+      if (running || closing.aborted) return
+      if (!calls.length) {
+        place.atWork.delete(seat)
+        return place.rested(seat)
+      }
       try {
         running = beginTurn(seat, calls, cutOff, place)
       } catch (error) {
@@ -41,6 +45,7 @@ export async function tend(seat: Id, place: Workplace): Promise<void> {
         if (running?.call === call) running.stop(message.seq)
       } else if (message.asks === undefined ? isSaidTo(kernel, seat, message) : !kernel.question(message.asks).ending) {
         calls.push(message)
+        place.atWork.add(seat)
         running?.hear()
         goOn()
       }

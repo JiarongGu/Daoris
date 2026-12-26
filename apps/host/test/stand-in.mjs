@@ -13,12 +13,13 @@
 // nothing at all. Asked to sign in, it does so at once, as whoever the file STAND_IN_PERSON names.
 //
 // With STAND_IN_SCRIPT, a module, it works through that instead and ends its turn: see ./notice.mjs. While the file
-// STAND_IN_BROKEN names is there, it does not start.
+// STAND_IN_BROKEN names is there, it does not start. Asked for a title it says how the words began.
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
+import { text as whole } from 'node:stream/consumers'
 import { setTimeout as delay } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 
@@ -29,6 +30,15 @@ if (args.includes('--version')) {
   process.exit(0)
 }
 if (process.env.STAND_IN_BROKEN && existsSync(process.env.STAND_IN_BROKEN)) process.exit(1)
+if (agent === 'codex' && args.includes('mcp')) {
+  console.log('[]')
+  process.exit(0)
+}
+if (agent === 'claude' ? args.includes('text') : args[0] === 'exec') {
+  const [, words = ''] = /First request:\n(.*)/.exec(await whole(process.stdin)) ?? []
+  console.log(`About ${words.split(' ').slice(0, 3).join(' ')}`)
+  process.exit(0)
+}
 if (agent === 'opencode' && args[0] === 'models') {
   console.log('stand/in\n{\n  "name": "Stand-in"\n}\nstand/mini\n{\n  "name": "Mini"\n}')
   process.exit(0)
@@ -82,7 +92,7 @@ const standing = () => process.env.STAND_IN_LIMITS && JSON.parse(readFileSync(pr
 const usedUpUntil = () => Number(standing()) || 0
 
 const questions = JSON.parse(process.env.STAND_IN_QUESTIONS ?? 'null')
-const report = { pid: process.pid, account, email, planted, model: undefined, knows: [], resumed: false, heard: [], answer: null, stopped: false }
+const report = { pid: process.pid, account, email, planted, model: undefined, effort: undefined, knows: [], resumed: false, heard: [], answer: null, stopped: false }
 function told(what) {
   Object.assign(report, what)
   // Orca also starts an agent to list its models or commands; that one is in no conversation.
@@ -118,10 +128,12 @@ async function turn(heard, say) {
   if (standing() === 'signed out') return say.signedOut()
   if (script) {
     const stopped = new Promise((resolve) => (stop = () => resolve(false)))
-    const text = heard.map((part) => part.text).join('')
+    const text = heard.map((part) => part.text ?? '').join('')
     // It asks leave for each, as its maker does where nothing says that it need not.
     const tool = (name, input, server = 'daoris') => say.use({ server, name, input }, () => (server === 'daoris' ? callTool(name, input) : 'looked up'))
-    const words = { agent, heard: text, model: report.model, tools: Object.keys(servers), usedUp: () => usedUpUntil() > Date.now(), write: say.write, mayRun: async (what) => (await say.ask({ command: what })) === 'allow', tool }
+    // A picture is a part of its own, which each maker names in its own way.
+    const pictures = heard.filter((part) => /image/i.test(part.type)).length
+    const words = { agent, heard: text, pictures, model: report.model, effort: report.effort, leave: say.leave, plan: say.plan, tools: Object.keys(servers), usedUp: () => usedUpUntil() > Date.now(), write: say.write, mayRun: async (what) => (await say.ask({ command: what })) === 'allow', tool }
     words.mayWrite = async (...what) => (await say.askToWrite(...what)) === 'allow'
     const how = await Promise.race([stopped, script(words).then((said) => (said?.failed || said?.usedUp ? said : true))])
     if (how.usedUp) return say.usedUp(usedUpUntil())
@@ -250,7 +262,7 @@ const codex = {
     const reply = (value) => send({ id, result: value })
     const notify = (name, value) => send({ method: name, params: { threadId, ...value } })
     const LISTS = {
-      'model/list': { data: [['stand-in', 'Stand-in'], ['mini', 'Mini']].map(([model, displayName], at) => ({ model, displayName, isDefault: at === 0, supportedReasoningEfforts: [] })), nextCursor: null },
+      'model/list': { data: [['stand-in', 'Stand-in'], ['mini', 'Mini']].map(([model, displayName], at) => ({ model, displayName, isDefault: at === 0, supportedReasoningEfforts: ['low', 'high'].map((reasoningEffort) => ({ reasoningEffort, description: '' })), defaultReasoningEffort: 'low' })), nextCursor: null },
       'config/read': { config: {} },
       'account/read': { account: null, requiresOpenaiAuth: false },
       'skills/list': { data: [] },
@@ -286,8 +298,9 @@ const codex = {
       const turnId = randomUUID()
       toolsAtWork = undefined
       if (params.model) report.model = params.model
+      if (params.effort) report.effort = params.effort
       report.knows = turns.map(({ message }) => message)
-      turns.push({ type: 'user_message', id: turnId, message: params.input.map(({ text }) => text).join('') })
+      turns.push({ type: 'user_message', id: turnId, message: params.input.map(({ text }) => text ?? '').join('') })
       keepTurns()
       const itemId = `reply-${turnId}`
       reply({ turn: { id: turnId, status: 'inProgress' } })
@@ -382,7 +395,8 @@ function claudeStandIn() {
   if (resumed) report.resumed = true
   servers = JSON.parse(option('--mcp-config') ?? '{}').mcpServers ?? {}
   const permissionMode = args.includes('--dangerously-skip-permissions') ? 'bypassPermissions' : (option('--permission-mode') ?? 'default')
-  const model = (report.model = option('--model') ?? 'stand-in')
+  let model = (report.model = option('--model') ?? 'stand-in')
+  report.effort = option('--effort')
   const usage = { input_tokens: 1, output_tokens: 1 }
   const message = (content) => ({ id: `msg_${randomUUID()}`, type: 'message', role: 'assistant', model, content, stop_reason: null, usage })
   const say = (frame) => send({ session_id: session, uuid: randomUUID(), parent_tool_use_id: null, ...frame })
@@ -411,6 +425,8 @@ function claudeStandIn() {
   }
   const mayUse = (name, input, description, id = begin(name, input)) =>
     ask(id, { type: 'control_request', request_id: id, request: { subtype: 'can_use_tool', tool_name: name, display_name: name.split('__').at(-1), input, description, tool_use_id: id } })
+  const over = (id, text = 'ok') => say({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: text }] } })
+  const roster = (tasks) => say({ type: 'system', subtype: 'background_tasks_changed', tasks })
   // It carries out one tool after another. Words that are to be heard now cut off the one it is at, and the rest is not begun.
   let line = Promise.resolve()
   const underWay = new Set()
@@ -438,12 +454,18 @@ function claudeStandIn() {
     handle(frame) {
       if (frame.type === 'control_response') return waiting.get(frame.response.request_id)?.(frame.response.response)
       if (frame.type === 'control_request') {
-        const { subtype } = frame.request
-        const response =
-          subtype === 'get_settings' ? { model, permissionMode } : { commands: [], models: [['stand-in', 'Stand-in'], ['mini', 'Mini']].map(([value, displayName]) => ({ value, displayName, description: displayName })), capabilities: ['msg_lifecycle_v1'] }
+        const { subtype, settings, task_id } = frame.request
+        if (subtype === 'set_model') model = report.model = frame.request.model
+        if (subtype === 'apply_flag_settings') report.effort = settings.effortLevel ?? report.effort
+        const efforts = { supportsEffort: true, supportedEffortLevels: ['low', 'high'] }
+        const response = {
+          get_settings: { model, permissionMode },
+          get_context_usage: { model, totalTokens: 50_000, maxTokens: 200_000, percentage: 25, categories: [{ name: 'Messages', tokens: 50_000 }] }
+        }[subtype] ?? { commands: [], models: [['stand-in', 'Stand-in'], ['mini', 'Mini']].map(([value, displayName]) => ({ value, displayName, description: displayName, ...efforts })), capabilities: ['msg_lifecycle_v1'] }
         send({ type: 'control_response', response: { subtype: 'success', request_id: frame.request_id, response } })
         if (subtype === 'initialize') say({ type: 'system', subtype: 'init', model, cwd: process.cwd(), tools: ['Bash'], permissionMode })
         if (subtype === 'interrupt') stop()
+        if (subtype === 'stop_task') say({ type: 'system', subtype: 'task_notification', task_id, status: 'stopped', summary: 'stopped' }), roster([])
         return
       }
       if (frame.type !== 'user') return
@@ -469,6 +491,17 @@ function claudeStandIn() {
           remember(whole)
         },
         use,
+        /** Begins a command and goes on without waiting for it. */
+        leave(command) {
+          const input = { command, run_in_background: true }
+          const id = begin('Bash', input)
+          const task = { task_id: `b-${id}`, tool_use_id: id, description: command, task_type: 'local_bash' }
+          say({ type: 'system', subtype: 'task_started', is_backgrounded: true, ...task })
+          roster([task])
+          over(id, 'It is running in the background.')
+        },
+        /** The steps it means to take, each with how far it has got. */
+        plan: (steps) => over(begin('TodoWrite', { todos: steps.map(([content, status]) => ({ content, status, activeForm: content })) })),
         askToWrite: async (file, text) => (await mayUse('Write', { file_path: file, content: text }, 'notice.txt')).behavior,
         ask: async ({ command, reads }) => (await (reads ? mayUse('Read', { file_path: reads }) : mayUse('Bash', { command }))).behavior,
         async choose() {

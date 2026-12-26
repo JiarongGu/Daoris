@@ -18,19 +18,22 @@ node apps/host/dist/main.js --data <放数据的目录，写绝对路径>
 
 | 方法 | 参数 | 做什么 |
 | --- | --- | --- |
-| `makers.list` | 无 | 有哪几家的 agent：`agent`、叫什么 `name`、有哪几种许可 `permissions`，空的是从来不问的 |
+| `makers.list` | 无 | 有哪几家的 agent：`agent`、叫什么 `name`、有哪几种许可 `permissions`，空的是从来不问的，看不看图 `pictures` |
 | `file.read` | `path`（绝对路径） | 一个文件的全部内容，答 `base64`。超过 20 MB 不读 |
+| `file.keep` | `name`、`base64` | 存下一份要跟话一起给的附件，答 `path`，放进 `room.say` 的 `files` |
 
 ### 对话
 
 | 方法 | 参数 | 做什么 |
 | --- | --- | --- |
-| `agentSession.create` | `agent`、`workspace`，可省的 `permission`、`model`、`account` | 开一个会话，答 `sessionId` |
-| `agentSession.modelCatalog` | `agent`，可省的 `workspace` | 那一家有哪些模型：`models` 里每个有 `id`、`label`、`isDefault`，有的还有 `description`。没有现成的单子就启动它的程序去问，最多等 30 秒，问不出来是空的 |
+| `agentSession.create` | `agent`、`workspace`，可省的 `permission`、`model`、`effort`、`account` | 开一个会话，答 `sessionId` |
+| `agentSession.modelCatalog` | `agent`，可省的 `workspace` | 那一家有哪些模型：`models` 里每个有 `id`、`label`、`isDefault`，有的还有 `description`、能调的力度 `efforts` 和默认的 `defaultEffort`。`efforts` 没有是那一家不说，空的是不能调。没有现成的单子就启动它的程序去问，最多等 30 秒，问不出来是空的 |
 | `agentSession.send` | `sessionId`、`text` | 发一句话 |
 | `agentSession.subscribe`、`unsubscribe` | `sessionId` | 开始或停止收 `agentSession.event`：回答、问话、一轮的开始和结束。`mayChange` 和 `commands` 说的是眼下所有没答的许可询问，见下面 |
 | `agentSession.respondToApproval`、`respondToQuestion` | `sessionId`、`itemId`、`expectedRevision` 和答复 | 答复它的许可询问，或者它提的选择题 |
 | `agentSession.cancel` | `sessionId` | 中途停下。用完了在等的，停下后到点也不再接着做 |
+| `agentSession.options` | `sessionId` | 用着哪个模型、哪档力度、哪种许可，和模型装了多满 `filling` |
+| `agentSession.stopTask` | `sessionId`、`taskId`（`children` 里的 `providerId`） | 停下它留在后台的一件，不碰正在做的这一轮。停不了就报错 |
 | `agentSession.history`、`list` | `sessionId`，可省的 `limit`；无 | 看以前的内容，不写 `limit` 时是最近 40 条；列出会话 |
 | `agentSession.keepWaiting` | `sessionId`、`turnItemId`、`resetsAt`、`on` | 用完了在等的会话，`on` 为 `false` 时到点也不自己接着做，为 `true` 时恢复。前三样从 `agentSession.status` 里来 |
 | `agentSession.rewindCheckpoint` | `sessionId`、`itemId` | 退到这句话之前，会动哪些文件，见[退回](#退回和删除) |
@@ -38,6 +41,8 @@ node apps/host/dist/main.js --data <放数据的目录，写绝对路径>
 | `agentSession.delete` | `sessionId` | 删掉会话，连它的回退点 |
 
 上一句没答完就又发的话先排着，照 Orca 的做法。它不在 `items` 里，在事件和 `history` 的 `queuedMessages` 里：每次都是整张单子，没变就不带。窗口要把排着的显示出来，因为 agent 被停下或者后台重开以后它还排着，人再说一句新的，新的会先送到，排着的随后才送。
+
+事件里的 `backgroundTasks` 是它在这一轮之外还开着的：留着跑的命令、派出去的下手。`children` 每个有 `kind`、`description`、`state` 和能不能停 `stoppable`，`finishedRuns` 是刚做完的下手。没变就不带，`null` 是没有。各家报告多少就有多少，`incomplete` 表示还有没列出来的。下手自己做的步骤也在 `items` 里，带着 `agentId`。
 
 `agentSession.status` 不用订阅，每个会话的状态一变就发来：`sessionId`、`agent`、`status`（在干活是 `working`，等人答复是 `attention`，闲着是 `idle`）、`accountId`（这一次用的哪个账号，还没有账号或者那一家只有一个时是 `null`），用完了在等时还有 `usageLimitContinue`。
 
@@ -72,12 +77,14 @@ Claude 和 Codex 可以各有几个账号。`agent` 写 `claude` 或 `codex`，`
 | `companion.add`、`change` | `name`、`nature`（性子） | 建一位伙伴 |
 | `role.add`、`change` | `name`、`work`（活是什么）、`maker`（哪家 agent，和上面的 `agent` 一样），可省的 `model`（哪个模型，不写就用那一家默认的）、`permissions`（和上面的 `permission` 一样）、`askFirst`（要许可时先问谁：一位伙伴，或者在座的哪个职责） | 建一个职责 |
 | `project.add`、`change` | `name`，可省的 `rules`、`folder`（绝对路径）、`roles`、`companions`（`[{ companion, role }]`，常来的伙伴）、`memory` | 建一个项目 |
-| `cast.list` | 无 | 列出人的编号，和所有伙伴、职责、项目、房间。每间房带着列表要显示的：第一句 `first`、最后一句 `last`、在哪个文件夹干活 `folder`、在座的几位，谁从什么时候起在干活（`since`） |
-| `room.open` | 可省的 `name`、`project`、`seats`（`[{ companion, role }]`） | 开房间，返回 `{ id, seats }`。不写 `seats` 就请项目常来的伙伴 |
+| `cast.list` | 无 | 列出人的编号，和所有伙伴、职责、项目、房间。每间房带着列表要显示的：第一句 `first`、最后一句 `last`、在哪个文件夹干活 `folder`、在座的几位，谁从什么时候起在干活（`since`），排着的话 `queue`。`name` 是人起的名字；没有时用 `title`，是第一句话送到以后让那一家的程序另外起的，起不出就没有 |
+| `room.open` | 可省的 `name`、`project`、`seats`（`[{ companion, role, choice }]`） | 开房间，返回 `{ id, seats }`。不写 `seats` 就请项目常来的伙伴 |
 | `room.change` | `id`，要改的 `name`、`pinned`、`archived`、`read`（人看到第几号） | 改房间的名字，和它在人的列表里怎么放 |
 | `room.bring` | `room`、`companion`，可省的 `role` | 请一位进来，已经在的换职责 |
+| `room.choose` | `seat`，可省的 `maker`、`model`、`effort`、`permissions` | 这一位在这间房里改用什么，盖过职责写的，别的房间不变。每次给全，没写的照职责。同一家就在原来的会话里从下一轮起用，许可马上生效；换了一家就开新会话，说过的话都带过去 |
 | `room.read` | `room` | 在座的几位，说过的话，和他们互相问过的事 `asked`：谁问谁、问什么、怎么答的，`passed` 是留给了人，`until` 是到什么时候，要许可的还有 `leave`。哪一位在等额度，它的 `waits` 里写着 |
-| `room.say` | `room`、`text`，可省的 `to`（座位编号的列表） | 人说话。不写 `to`，在座的都答。对方正干着活，话就插进它这一轮，怎么插由 Orca 照各家的做法定 |
+| `room.say` | `room`、`text`，可省的 `to`（座位编号的列表）、`files`（附件的路径）、`later` | 人说话。图给看图的那几家直接看，别的附件告诉它在哪。`later` 为 `true` 时，要听的几位都做完手上的再说；都闲着就马上说。不写 `to`，在座的都答。对方正干着活，话就插进它这一轮，怎么插由 Orca 照各家的做法定 |
+| `room.takeBack`、`sayNow` | `room`、`id` | 排着的一句：拿回来，答 `was`；或者不排了，现在就说。有人被停下或者没做成，排着的就不自己往下送，等人再说一句或者按 `sayNow`。后台重开以后也一样 |
 | `room.stop` | `seat` | 停下这一位，别人不受影响。在这之前说的、它还没拿到的话不会接着送，下次跟它说话时一起带上 |
 | `person.waiting` | 无 | 等人决定的事。`notes` 是先问过的同事怎么说，要许可时 `detail` 是它要做什么，见下面的“许可” |
 | `person.answer` | `question`（那件事的 `seq`），加 `choice` 或 `text` | 人的决定。要许可时只写 `text` 算拒绝，话会带给支持的 agent |

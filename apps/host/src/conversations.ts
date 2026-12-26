@@ -2,12 +2,15 @@
 import {
   AGENT_CHAT_PERMISSION_MODE_OPTION_ID,
   agentChatPermissionModes,
+  agentHookRuntimeDeps,
+  agentHookServer,
   computeAgentSessionPayloadFingerprint,
   createNodeServiceEnvironment,
   createStructuredAgentSessionOperationId,
   deleteOrcaChat,
   ensureStructuredAgentSessionHost,
   finishedListingIds,
+  getAgentSessionAttachmentStore,
   matchListedModel,
   optionCatalogAgent,
   readSavedUsageLimitCut,
@@ -18,12 +21,14 @@ import {
   STRUCTURED_AGENT_RUNTIME_METADATA,
   structuredAgentRuntimeMetadata,
   structuredAgentSessionSendBody,
+  structuredChatNamingDeps,
   tuiAgentDisplayName,
   usageLimitCutContinuable,
   type Answer,
   type ConversationEvent,
   type ConversationStatus,
   type Envelope,
+  type Model,
   type PermissionMode
 } from '@daoris/refs/orca'
 import { randomUUID } from 'node:crypto'
@@ -95,6 +100,9 @@ export async function openConversations({ data, state, commands, computer }: Ope
     prepareLaunchAccountHome: (...about) => accounts.homes.prepareForRecord(...about),
     resolveAgentAccountHome: (agent) => accounts.homes.resolve(agent, 'read'),
     usageLimitAutoContinue: accounts.waiting,
+    // The rooms go on showing what came with somebody's words, long after no agent needs it.
+    owedItemAttachmentUploads: async () => null,
+    statusSink: agentHookRuntimeDeps(agentHookServer, { read: () => null }, accounts.store.getSettings).structuredAgentStatusSink,
     resolveSessionToolServers: async (record) => (await equipped.get(record.sessionId)?.(record)) ?? SessionMcpTools.none
   })
 
@@ -109,8 +117,16 @@ export async function openConversations({ data, state, commands, computer }: Ope
   async function models({ agent, workspace }: { agent: string; workspace?: string }) {
     agentNamed(agent)
     const list = await host.readModelCatalog({ agent: optionCatalogAgent(agent), waitForListing: true, progress: false, ...(workspace ? { workspacePath: workspace } : {}) })
-    return list.origin === 'unknown' || !finishedListingIds(list) ? [] : list.models.map(({ id, label, description, isDefault }) => ({ id, label, description, isDefault }))
+    return list.origin === 'unknown' || !finishedListingIds(list) ? [] : list.models.map(offer)
   }
+  const naming = structuredChatNamingDeps(() => accounts.store, {
+    resolveWorkspace: async (path) => ({ path, executionHostId: LOCAL }),
+    resolveNamingEnvironment: async (agent) => accounts.environmentOf(agent),
+    getAgentEnvResolvers: () => undefined,
+    workerTaskTitle: () => null,
+    retitleOpenTab() {}
+  }, console)
+  const takesPictures = (agent: string) => host.deps.agents.capabilities(agent)?.imagePrompts ?? false
   /** What a maker does not say is left for its agent to refuse. */
   async function mustHaveModel(agent: string, model: string, workspace?: string): Promise<void> {
     const offered = await models({ agent, workspace })
@@ -118,20 +134,22 @@ export async function openConversations({ data, state, commands, computer }: Ope
   }
 
   return {
-    /** Every maker whose agent can be used here. `permissions` is empty for one that never asks before it acts. */
+    /** Every maker whose agent can be used here. `permissions` is empty for one that never asks before it acts, and `pictures` says
+     *  whether it can be shown any. */
     makers: () =>
       STRUCTURED_AGENT_RUNTIME_METADATA.map(({ definition: { agent } }) => ({
         agent,
         name: tuiAgentDisplayName(agent) ?? agent,
         permissions: [...(agentChatPermissionModes(agent)?.modes ?? [])],
-        accounts: keepsAccounts(agent)
+        accounts: keepsAccounts(agent),
+        pictures: takesPictures(agent)
       })),
     models,
     mustHaveModel,
     /** For a conversation that was opened before the host was. */
     equip: (sessionId: string, tools: Tools) => void equipped.set(sessionId, tools),
-    async create(input: { agent: string; workspace: string; permission?: PermissionMode; model?: string; account?: string }, tools?: Tools) {
-      const { agent, workspace, permission = 'ask', model, account } = input
+    async create(input: { agent: string; workspace: string; permission?: PermissionMode; model?: string; effort?: string; account?: string }, tools?: Tools) {
+      const { agent, workspace, permission = 'ask', model, effort, account } = input
       const variable = agentNamed(agent).definition.accountHomeVariable
       // Orca would open it all the same, and ask, or never ask, without a word about what was given.
       const modes = agentChatPermissionModes(agent)?.modes
@@ -147,7 +165,7 @@ export async function openConversations({ data, state, commands, computer }: Ope
       const accountHome = variable && account ? { variable, path: account } : await accounts.homes.resolve(agent, 'launch', { launchDirectory: workspace })
       const sessionId = randomUUID()
       if (tools) equipped.set(sessionId, tools)
-      const options = { [AGENT_CHAT_PERMISSION_MODE_OPTION_ID]: permission, ...(model ? { model } : {}) }
+      const options = { [AGENT_CHAT_PERMISSION_MODE_OPTION_ID]: permission, ...(model ? { model } : {}), ...(effort ? { effort } : {}) }
       return value(
         await host.create(CALLER, {
           envelope: envelope(sessionId, 'agentSession.create', { worktree: workspace, agent, options }),
@@ -160,12 +178,43 @@ export async function openConversations({ data, state, commands, computer }: Ope
         })
       )
     },
-    async send({ sessionId, text }: { sessionId: string; text: string }) {
-      const body = structuredAgentSessionSendBody(text, [])
+    async send({ sessionId, text, pictures = [] }: { sessionId: string; text: string; pictures?: readonly string[] }) {
+      const body = structuredAgentSessionSendBody(text, pictures.map((path) => ({ path })))
       return value(await host.send(CALLER, { envelope: envelope(sessionId, 'agentSession.send', { body }), body, userSend: true }))
     },
     async cancel({ sessionId }: { sessionId: string }) {
       return value(await host.cancel(CALLER, { envelope: envelope(sessionId, 'agentSession.cancel', {}) }))
+    },
+    /** Ends one thing an agent has going beside its turn, and not the turn. */
+    async stopTask({ sessionId, taskId }: { sessionId: string; taskId: string }) {
+      const fields = { turnId: 'background-tasks', scope: 'background-tasks' as const, taskId }
+      const { cancelled } = value(await host.cancel(CALLER, { envelope: envelope(sessionId, 'agentSession.cancel', fields), ...fields }))
+      if (!cancelled) throw new Error('it could not be stopped, or was over already')
+    },
+    /** What a conversation runs on, and how full its model is. */
+    async options({ sessionId }: { sessionId: string }) {
+      const { current, contextUsage } = await host.readOptions(sessionId)
+      return { model: current.fallbackModel ?? current.model, effort: current.effort, permission: current.permissionMode, filling: contextUsage?.current }
+    },
+    /** What it runs on from its next turn. What it may do holds at once. What is left out stays as it is. */
+    async setOptions(sessionId: string, { model, effort, permission }: { model?: string | undefined; effort?: string | undefined; permission?: PermissionMode | undefined }) {
+      const { options = {}, permissionMode } = host.deps.store.getRecord(sessionId) ?? {}
+      for (const [key, before, wanted] of [['model', options.model, model], ['effort', options.effort, effort], [AGENT_CHAT_PERMISSION_MODE_OPTION_ID, permissionMode, permission]] as const) {
+        if (wanted === undefined || wanted === before) continue
+        const fields = { key, value: wanted }
+        value(await host.setOption(CALLER, { envelope: envelope(sessionId, 'agentSession.setOption', fields), ...fields }))
+      }
+    },
+    /** A few words on what a conversation is about, from its first. None where its maker has no way to be asked beside it. */
+    async titleOf(sessionId: string, words: string): Promise<string | undefined> {
+      const record = host.deps.store.getRecord(sessionId)
+      const made = record && (await naming.generate(record, words))
+      return made && 'name' in made ? made.name : undefined
+    },
+    takesPictures,
+    /** Keeps a file that is to come with somebody's words. */
+    async keepFile({ name, base64 }: { name: string; base64: string }) {
+      return { path: await getAgentSessionAttachmentStore()!.storeFile(name, Buffer.from(base64, 'base64')) }
     },
     async respond(
       kind: 'approval' | 'question',
@@ -242,6 +291,11 @@ export async function openConversations({ data, state, commands, computer }: Ope
     }
   }
 }
+
+/** A model as a window lists it. `efforts` is missing where its maker does not say. */
+const offer = ({ id, label, description, isDefault, efforts, effortsKnown, defaultEffort }: Model) => ({
+  id, label, description, isDefault, defaultEffort, efforts: effortsKnown === false ? undefined : efforts?.map(({ value: id, label, description }) => ({ id, label, description }))
+})
 
 export type Conversations = Awaited<ReturnType<typeof openConversations>>
 

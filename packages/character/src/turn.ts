@@ -1,5 +1,5 @@
 import type { Clock, Draft, Id, Kernel, Message, Question } from '@daoris/kernel'
-import { get, isPerson, nameOf, seatsIn, waitsFor } from './cast.ts'
+import { get, isPerson, nameOf, roleOf, seatsIn, waitsFor } from './cast.ts'
 import { introduce } from './introduce.ts'
 import { Stopped, type Answer, type Asked, type Colleague, type Hands, type Line, type Memory, type Owner, type Reply, type RunTurn, type Turn } from './outside.ts'
 
@@ -12,6 +12,8 @@ export interface Said {
   text: string
   /** Whom the words are for. Left out, the person's are for everybody there, and anybody else's call on nobody. */
   to?: readonly Id[] | undefined
+  /** What the person put with the words, by its path. */
+  files?: readonly string[] | undefined
   /** The words say why a turn came to nothing. */
   failed?: true | undefined
   /** They are as far as it had got when the person stopped it. */
@@ -27,6 +29,10 @@ export interface Workplace {
   memory: Memory
   /** The questions nobody had answered yet when Daoris started. Whoever asked them never heard the answer. */
   leftOpen: ReadonlySet<number>
+  /** Who has something to answer, or is at it. */
+  atWork: Set<Id>
+  /** Somebody has dealt with all there was. */
+  rested(seat: Id): void
   closing: AbortSignal
 }
 
@@ -58,10 +64,10 @@ const alike = (one: Asked, other: Asked): boolean => JSON.stringify([one.text, o
  *  the seat again after a restart (what the seat has committed). */
 export function beginTurn(seat: Id, calls: Message[], cutOff: number | undefined, { kernel, clock, run, memory, leftOpen, closing }: Workplace): RunningTurn {
   const me = kernel.consumer(seat)
-  const { room, role: roleId, companion, session } = get(kernel, 'seat', seat)
+  const mine = get(kernel, 'seat', seat), { room, companion, session, choice } = mine
   const { project: projectId } = get(kernel, 'room', room)
   const project = projectId === undefined ? undefined : get(kernel, 'project', projectId)
-  const role = get(kernel, 'role', roleId)
+  const role = roleOf(kernel, mine)
   let call = calls[0]!
   const question = call.asks === undefined ? undefined : kernel.question(call.asks)
   const opening = question ? [call] : words()
@@ -131,8 +137,9 @@ export function beginTurn(seat: Id, calls: Message[], cutOff: number | undefined
       room,
       folder: project?.folder,
       maker: role.maker,
-      model: role.model,
-      permissions: role.permissions,
+      model: choice?.model ?? role.model,
+      effort: choice?.effort,
+      permissions: choice?.permissions ?? role.permissions,
       session: sessionId,
       former: sessionId === undefined ? session?.id : undefined,
       instructions: introduce({
@@ -156,10 +163,10 @@ export function beginTurn(seat: Id, calls: Message[], cutOff: number | undefined
    *  the room was told of a stop or a failure, without which it would take up again what the person has stopped. */
   function linesAfter(seq: number, through = given.seq): Line[] {
     return kernel.messages(room, seq).flatMap(({ seq, kind, from, body, refused }) => {
-      const { text, to, stopped, failed } = body as Said
+      const { text, to, files, stopped, failed } = body as Said
       const note = stopped ? '(stopped by the person)' : failed ? '(failed)' : ''
-      if (kind !== 'said' || refused !== undefined || seq > through || !note && (!text || sessionId !== undefined && from === seat)) return []
-      return { from: nameOf(kernel, from), text: [text, note].filter(Boolean).join(' '), ...to && { to: to.map(id => nameOf(kernel, id)) } }
+      if (kind !== 'said' || refused !== undefined || seq > through || !note && (!text && !files || sessionId !== undefined && from === seat)) return []
+      return { from: nameOf(kernel, from), text: [text, note].filter(Boolean).join(' '), ...to && { to: to.map(id => nameOf(kernel, id)) }, ...files && { files } }
     })
   }
 

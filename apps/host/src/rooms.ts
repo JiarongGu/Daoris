@@ -1,6 +1,7 @@
 // The kernel and the character system in this process, and what a window can say to them.
-import { openCharacters, type Answer, type Asked, type Defined, type Kinds, type Owner, type Room, type RunTurn, type Said, type Seat, type Usual } from '@daoris/character'
+import { openCharacters, roleOf, type Answer, type Asked, type Choice, type Defined, type Kinds, type Later, type Owner, type Room, type RunTurn, type Said, type Seat, type Usual } from '@daoris/character'
 import type { Message } from '@daoris/kernel'
+import type { PermissionMode } from '@daoris/refs/orca'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Notify } from './actions.ts'
@@ -20,6 +21,8 @@ export type SeatInRoom = {
   name: string
   role: number
   companion?: number | undefined
+  /** What the person chose for it here, in place of what the role says. */
+  choice?: Choice | undefined
   /** The conversation its work is in, for whoever wants to see all of it. */
   session?: string | undefined
   /** Since when it has been at work. */
@@ -58,6 +61,7 @@ export function openRooms({ data, conversations, notify }: { data: string; conve
     const session = (id: string) => {
       hands.session(id)
       changed(turn.room)
+      void entitle(turn.room, id)
     }
     try {
       return await turns(turn, { ...hands, session })
@@ -65,6 +69,17 @@ export function openRooms({ data, conversations, notify }: { data: string; conve
       since.delete(turn.seat)
       changed(turn.room)
     }
+  }
+  const entitled = new Set<number>()
+  /** Until this is done, and where nobody can say, a room goes by how it began. */
+  async function entitle(id: number, session: string): Promise<void> {
+    const about = characters.list('room').find((room) => room.id === id), { first } = ends.get(id) ?? {}
+    if (!first?.text || about?.name || about?.title || entitled.has(id)) return
+    entitled.add(id)
+    const title = await conversations.titleOf(session, first.text).catch((error) => console.error('a room got no title', error))
+    if (!title || closing.signal.aborted) return
+    characters.change('room', id, { title })
+    changed(id)
   }
   const characters = openCharacters({ file: join(data, 'daoris.db'), run, memory })
   const { kernel, person } = characters
@@ -77,8 +92,8 @@ export function openRooms({ data, conversations, notify }: { data: string; conve
 
   const seats = (room: number): SeatInRoom[] =>
     characters.seats(room).map(({ id, name }) => {
-      const { role, companion, session } = seat(id)
-      return { id, name, role, companion, session: session?.id, since: since.get(id), waits: waits.get(id) }
+      const { role, companion, choice, session } = seat(id)
+      return { id, name, role, companion, choice, session: session?.id, since: since.get(id), waits: waits.get(id) }
     })
   const ends = new Map<number, Pick<RoomInList, 'first' | 'last'>>()
   const inList = (room: Room & { id: number }): RoomInList => ({
@@ -181,7 +196,7 @@ export function openRooms({ data, conversations, notify }: { data: string; conve
         projects: characters.list('project'),
         rooms: characters.list('room').map(inList)
       }),
-      'room.open'(room: Room & { seats?: Partial<Usual>[] }) {
+      'room.open'(room: Room & { seats?: (Partial<Usual> & { choice?: Choice })[] }) {
         const id = characters.openRoom(room)
         changed(id)
         return { id, seats: seats(id) }
@@ -195,12 +210,36 @@ export function openRooms({ data, conversations, notify }: { data: string; conve
         changed(room)
         return { seat: brought }
       },
+      /** All that is chosen for one of them here from now on. It goes on in the conversation it has, unless with another maker. */
+      async 'room.choose'({ seat: id, ...choice }: Choice & { seat: number }) {
+        const { room, session, ...mine } = seat(id)
+        const { maker } = roleOf(kernel, { ...mine, room, choice })
+        if (choice.model) await conversations.mustHaveModel(maker, choice.model)
+        if (session?.role.maker === maker) await conversations.setOptions(session.id, { ...choice, permission: choice.permissions as PermissionMode | undefined })
+        characters.change('seat', id, { choice })
+        changed(room)
+      },
       'room.read': ({ room }: { room: number }) => ({
         seats: seats(room),
         said: kernel.messages(room).filter(({ kind, refused }) => kind === 'said' && !refused).map(line),
         asked: asked(room)
       }),
-      'room.say': ({ room, text, to }: { room: number; text: string; to?: number[] }) => ({ seq: characters.say(room, text, to).seq }),
+      /** With `later`, once those it is for are done with what they are at. */
+      'room.say'({ room, text, to, files, later }: { room: number; text: string; to?: number[]; files?: string[]; later?: boolean }) {
+        if (!later) return { seq: characters.say(room, text, to, files).seq }
+        characters.sayLater(room, { text, to, files })
+        changed(room)
+        return {}
+      },
+      'room.takeBack'({ room, id }: { room: number; id: string }): { was?: Later | undefined } {
+        const was = characters.takeBack(room, id)
+        changed(room)
+        return { was }
+      },
+      'room.sayNow'({ room, id }: { room: number; id: string }) {
+        characters.sayNow(room, id)
+        changed(room)
+      },
       'room.stop': ({ seat }: { seat: number }) => characters.stop(seat),
       'person.waiting': () => ({ waiting: characters.waiting() }),
       'person.answer': ({ question, ...answer }: { question: number } & Answer) => characters.answer(question, answer),

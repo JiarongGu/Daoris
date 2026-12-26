@@ -23,7 +23,8 @@ export type Location = {
   workspaceId: string
   workspaceKind: 'git-worktree' | 'folder'
 }
-export type SendBody = { kind: 'message'; role: 'user'; blocks: readonly { type: string; text?: string }[] }
+/** A picture is named by its path on this computer. */
+export type SendBody = { kind: 'message'; role: 'user'; blocks: readonly { type: string; text?: string; path?: string }[] }
 
 /** `intent` is missing from what neither allows nor refuses the one thing asked, such as stopping the turn. */
 export type PromptOption = {
@@ -51,7 +52,36 @@ export type Choice = { id: string; question: string; options: readonly PromptOpt
 /** Several come together in `questions`; one alone may come as the row itself. */
 export type Question = { kind: 'question'; question: string; questions?: readonly Choice[]; freeTextQuestionId?: string } & Prompt
 /** `steered` is one that was ended only to take the words that came next. */
-export type TurnState = { state: 'running' | 'completed' | 'interrupted' | 'unverifiable'; outcome?: string; steered?: true; startedAt?: number; completedAt?: number }
+export type TurnState = { state: 'running' | 'completed' | 'interrupted' | 'unverifiable'; outcome?: string; steered?: true; startedAt?: number; completedAt?: number; contextUsage?: Filling }
+/** How much of what a model can hold at once is taken, as its maker last said. A maker says one of these, or nothing. */
+export type Filling = {
+  window?: { tokens: number }
+  used?:
+    | { kind: 'report'; model: string; usedTokens: number; windowTokens: number; autoCompactAtTokens?: number; categories: { id?: string; name: string; tokens: number; deferred?: true }[] }
+    | { kind: 'estimate'; usage: { inputTokens: number; cacheCreationInputTokens: number; cacheReadInputTokens: number } }
+    | { kind: 'percentage'; percentage: number }
+    | { kind: 'unknown' }
+}
+/** What an agent has going beside its turn: a command left running, a helper it sent off. `providerId` is what stops it. */
+export type ChildWork = {
+  id: string
+  providerId?: string
+  kind: 'agent' | 'workflow' | 'command' | 'monitor' | 'unknown'
+  name?: string
+  description?: string
+  agentType?: string
+  model?: string
+  state: 'working' | 'monitoring' | 'waiting' | 'blocked' | 'done' | 'idle' | 'unverifiable'
+  outcome?: 'succeeded' | 'failed' | 'cancelled' | 'unknown'
+  /** What it does right now, and the last it said. */
+  operation?: { toolName: string; input?: string }
+  lastMessage?: string
+  firstObservedAt: number
+  settledAt?: number
+  stoppable: boolean
+}
+/** `incomplete` where more is going than is listed. */
+export type Beside = { children?: ChildWork[]; finishedRuns?: ChildWork[]; supportsTaskStop?: boolean; incomplete?: true }
 /** `head` is where a text that is too long for a window was cut. */
 type Payload = { head: string; byteLength: number; truncated: boolean }
 /** One row of a conversation. Kinds we do not name still arrive. */
@@ -63,8 +93,9 @@ export type ItemBody =
   | ({ kind: 'turn' } & TurnState)
   | { kind: 'diff'; path: string; patch: Payload }
   | { kind: 'status'; text: string; failure?: object; providerFrame?: object }
-/** Rows of one turn share its id. They stand in the order of `sequence`, and those of one write in that of `sequenceIndex`. */
-export type Item = { itemId: string; revision: number; body: ItemBody; sequence: number; sequenceIndex?: number; observedAt: number; turnScope?: { turnItemId?: string } }
+/** Rows of one turn share its id. They stand in the order of `sequence`, and those of one write in that of `sequenceIndex`. A row
+ *  with an `agentId` is that helper's own. */
+export type Item = { itemId: string; revision: number; body: ItemBody; sequence: number; sequenceIndex?: number; observedAt: number; turnScope?: { turnItemId?: string }; agentId?: string; providerParentRef?: string }
 /** What became of one thing sent. */
 export type Submission = {
   clientMessageId: string
@@ -83,12 +114,12 @@ export type HistoryPage = Rows & { epoch: string; hasOlder: boolean }
 /** Something sent that waits for the turn before it to end. A `returned` one waits for a person, and so does all that waits
  *  when an agent was stopped or its turn failed. */
 type Queued = { messageId: string; body: SendBody; state: 'waiting' | 'returned'; paused?: true; queuePaused?: boolean }
-/** The whole list, and missing where it is as it was. */
-type Queue = { queuedMessages?: readonly Queued[] | null }
+/** Each whole, and missing where it is as it was. */
+type Queue = { queuedMessages?: readonly Queued[] | null; backgroundTasks?: Beside | null }
 
 export type ConversationEvent =
   | ({ type: 'snapshot' | 'reset'; sessionId: string; page: HistoryPage } & Queue)
-  | ({ type: 'batch'; sessionId: string; batch: Rows } & Queue)
+  | ({ type: 'batch'; sessionId: string; batch: Rows; contextUsage?: Filling | null } & Queue)
   | { type: 'end' }
 
 export type ConversationRecord = {
@@ -117,7 +148,13 @@ export type StatusEvent =
   | { type: 'removed'; sessionIds: readonly string[] }
   | { type: 'end' }
 
-export type Model = { id: string; label: string; description?: string; isDefault: boolean }
+/** `effortsKnown` is false where the maker does not say how hard this one can be made to think. */
+export type Model = { id: string; label: string; description?: string; isDefault: boolean; efforts?: readonly { value: string; label: string; description?: string }[]; effortsKnown?: false; defaultEffort?: string }
+/** What a conversation runs on from its next turn. */
+export type SessionOptions = {
+  contextUsage?: { current: Filling }
+  current: { model?: string; fallbackModel?: string; effort?: string; permissionMode?: string }
+}
 export type ModelList = { origin: 'unknown' } | { origin: 'live-session' | 'probe'; models: readonly Model[] }
 
 /** What is said in the middle of a turn joins it, or the agent takes it only once Orca has cancelled the turn. */
@@ -130,9 +167,10 @@ export interface ConversationHost {
     journalDatabase: JournalDatabase
     /** As the running agent has it, where only that tells. */
     adapter: { steeringMode?(sessionId: string): Steering | undefined }
-    agents: { capabilities(agent: string): { steering: Steering } | undefined }
+    agents: { capabilities(agent: string): { steering: Steering; imagePrompts: boolean } | undefined }
     store: {
       getConversation(sessionId: string): ConversationRecord | null
+      getRecord(sessionId: string): SessionRecord | null
       listConversations(): ConversationRecord[]
     }
   }
@@ -167,8 +205,12 @@ export interface ConversationHost {
   /** In the middle of a turn it goes into that turn, however the agent takes it. After a stop nothing that waits goes out
    *  until something is sent as a person's. */
   send(caller: Caller, params: { envelope: Envelope; body: SendBody; userSend?: true }): Promise<Answer<{ clientMessageId: string }>>
-  /** Ends the turn, and what a limit keeps from going on does not go on by itself any more. */
-  cancel(caller: Caller, params: { envelope: Envelope }): Promise<Answer<unknown>>
+  /** Ends the turn, and what a limit keeps from going on does not go on by itself any more. With a scope it ends only what goes on
+   *  beside the turn, one thing or all of it. */
+  cancel(caller: Caller, params: { envelope: Envelope; turnId?: string; scope?: 'background-tasks'; taskId?: string }): Promise<Answer<{ cancelled: boolean }>>
+  /** Holds from the next turn. Answers with all that is chosen now, for one choice can end another. */
+  setOption(caller: Caller, params: { envelope: Envelope; key: string; value: string }): Promise<Answer<{ options?: Readonly<Record<string, string>> }>>
+  readOptions(sessionId: string): Promise<SessionOptions>
   respondToPrompt(
     caller: Caller,
     params: { envelope: Envelope; kind: 'approval' | 'question'; itemId: string; expectedRevision: number } & Record<string, unknown>
@@ -225,10 +267,19 @@ export declare function ensureStructuredAgentSessionHost(deps: {
   /** The account a maker's models are listed under. Without it nothing is listed. */
   resolveAgentAccountHome(agent: string): Promise<AccountHome>
   usageLimitAutoContinue: LimitWaiting
+  /** Which files that came with messages are still wanted, beside those of its own conversations. Null keeps them all. */
+  owedItemAttachmentUploads(): Promise<null>
+  /** Without it nothing is known of what goes on beside a turn. */
+  statusSink: StatusSink
   /** Asked every time an agent is started. */
   resolveSessionToolServers(record: ConversationRecord): Promise<SessionMcpTools>
 }): Promise<ConversationHost>
 export declare function stopStructuredAgentSessionRuntime(options?: { trigger?: 'quit' }): Promise<void>
+
+type StatusSink = { readonly sink: unique symbol }
+type HookServer = { readonly server: unique symbol }
+export declare const agentHookServer: HookServer
+export declare function agentHookRuntimeDeps(server: HookServer, panes: { read(): null }, settings: () => Settings): { structuredAgentStatusSink: StatusSink }
 
 type AgentMetadata = {
   /** The variable is missing for OpenCode, whose account is not one folder. */
@@ -244,7 +295,23 @@ export declare function computeAgentSessionPayloadFingerprint(input: {
   fields: Record<string, unknown>
 }): string
 export declare function createStructuredAgentSessionOperationId(randomUuid: () => string): string
-export declare function structuredAgentSessionSendBody(text: string, attachments: readonly never[]): SendBody
+export declare function structuredAgentSessionSendBody(text: string, pictures: readonly { path: string }[]): SendBody
+
+/** Keeps the bytes under this name and says where. */
+export declare function getAgentSessionAttachmentStore(): { storeFile(name: string, bytes: Buffer): Promise<string> } | null
+/** What a conversation was told to run on. Orca fills in what nobody chose with what it ran on. */
+type SessionRecord = { readonly record: unique symbol; options?: Readonly<Record<string, string>>; permissionMode?: string }
+export declare function structuredChatNamingDeps(
+  store: () => SettingsStore,
+  runtime: {
+    resolveWorkspace(workspace: string): Promise<{ path: string; executionHostId: string }>
+    resolveNamingEnvironment(agent: string): Promise<Record<string, string>>
+    getAgentEnvResolvers(): undefined
+    workerTaskTitle(): null
+    retitleOpenTab(): void
+  },
+  logger: Logger
+): { generate(record: SessionRecord, firstWords: string): Promise<{ name: string } | { error: string } | null> }
 
 export declare function agentSessionSendBodyFingerprint(sessionId: string, body: SendBody): string
 
@@ -283,7 +350,7 @@ export declare class SessionMcpTools {
 export declare function optionCatalogAgent(agent: string): string
 /** Undefined for a list still being made, or that could not be. */
 export declare function finishedListingIds(list: ModelList): string[] | undefined
-export declare function matchListedModel(agent: string, model: string, models: readonly Model[]): { row: Model } | null
+export declare function matchListedModel(agent: string, model: string, models: readonly Pick<Model, 'id' | 'label' | 'description' | 'isDefault'>[]): object | null
 
 export declare function toolCallHasSideEffects(name: string, input: unknown): boolean
 /** The object in a text that is JSON; anything else as it is. */
@@ -321,6 +388,8 @@ export type Settings = {
   agentStatusHooksEnabled: boolean
   agentWorkspaceTrustEnabled: boolean
   automaticAccountSwitching: boolean
+  /** `{basePrompt}` stands for what Orca asks by itself. */
+  sourceControlAi?: { actions?: { conversationName?: { commandInputTemplate: string } } }
   /** Until when each account is used up, and what a limit stopped before these times is left alone. */
   accountCooldowns?: object
   accountFallbackCooldowns?: object

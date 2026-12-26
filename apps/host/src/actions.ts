@@ -52,10 +52,13 @@ export function actionsOf({ conversations, rooms, notify, file, commands, comput
         await handle.close()
       }
     },
+    'file.keep': conversations.keepFile,
     'agentSession.create': (input: Parameters<Conversations['create']>[0]) => conversations.create(input),
     'agentSession.modelCatalog': async (params: { agent: string; workspace?: string }) => ({ models: await conversations.models(params) }),
     'agentSession.send': conversations.send,
     'agentSession.cancel': conversations.cancel,
+    'agentSession.stopTask': conversations.stopTask,
+    'agentSession.options': conversations.options,
     'agentSession.respondToApproval': (params: Parameters<Conversations['respond']>[1]) => conversations.respond('approval', params),
     'agentSession.respondToQuestion': (params: Parameters<Conversations['respond']>[1]) => conversations.respond('question', params),
     'agentSession.history': conversations.history,

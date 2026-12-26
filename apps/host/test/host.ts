@@ -114,6 +114,7 @@ export async function openHost(test: TestContext, at: (...path: string[]) => str
   const items = new Map<string, Item>()
   const streamed: string[] = []
   const asking = new Map<string, { mayChange: string[]; commands: Record<string, string> }>()
+  const beside = new Map<string, any>()
   const notices: { method: string; params: any }[] = []
   const statuses: any[] = []
   const accounts: any[] = []
@@ -126,6 +127,7 @@ export async function openHost(test: TestContext, at: (...path: string[]) => str
     else if (frame.method === 'agentSession.event') {
       const { sessionId, event, mayChange, commands } = frame.params
       asking.set(sessionId, { mayChange, commands })
+      if (event.backgroundTasks !== undefined) beside.set(sessionId, event.backgroundTasks)
       if (event.page) for (const [itemId, item] of items) if (item.sessionId === sessionId) items.delete(itemId)
       for (const gone of event.batch?.removedItemIds ?? []) items.delete(gone)
       for (const row of event.page?.items ?? event.batch?.items ?? []) {
@@ -158,6 +160,8 @@ export async function openHost(test: TestContext, at: (...path: string[]) => str
     streamed,
     /** What the host last said of each conversation's open questions. */
     asking,
+    /** What it last said each conversation's agent has going beside its turn. */
+    beside,
     /** What it said of its own accord about rooms and the person, in order. */
     notices,
     /** Every state a conversation was said to be in, in order. */
