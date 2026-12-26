@@ -1,5 +1,5 @@
 import type { Clock, Draft, Id, Kernel, Message, Question } from '@daoris/kernel'
-import { get, isPerson, nameOf, roleOf, seatsIn, waitsFor } from './cast.ts'
+import { get, isPerson, keepsSession, nameOf, roleOf, seatsIn, waitsFor } from './cast.ts'
 import { introduce } from './introduce.ts'
 import { Stopped, type Answer, type Asked, type Colleague, type Hands, type Line, type Memory, type Owner, type Reply, type RunTurn, type Turn } from './outside.ts'
 
@@ -69,18 +69,21 @@ const alike = (one: Asked, other: Asked): boolean => JSON.stringify([one.text, o
  *  the seat again after a restart (what the seat has committed). */
 export function beginTurn(seat: Id, calls: Message[], cutOff: number | undefined, { kernel, clock, run, memory, leftOpen, started, closing }: Workplace): RunningTurn {
   const me = kernel.consumer(seat)
-  const mine = get(kernel, 'seat', seat), { room, companion, session, choice } = mine
+  const mine = get(kernel, 'seat', seat), { room, companion, session } = mine
   const { project: projectId } = get(kernel, 'room', room)
   const project = projectId === undefined ? undefined : get(kernel, 'project', projectId)
-  const role = roleOf(kernel, mine)
   let call = calls[0]!
   const question = call.asks === undefined ? undefined : kernel.question(call.asks)
   const begun = call.kind === BEGINS ? (call.body as { begun: string }).begun : undefined
+  /** What an agent went into by itself it does as who it was then. Whoever the seat is by now takes over with the next words, once
+   *  this is done. */
+  const isBefore = begun !== undefined && session !== undefined && !keepsSession(kernel, mine)
+  const role = isBefore ? session.role : roleOf(kernel, mine), choice = isBefore ? undefined : mine.choice
   const opening = question || begun !== undefined ? [call] : words()
   const opener = opening.at(-1)!
   /** The last it has been given to answer. */
   let given = opener
-  let sessionId = session && JSON.stringify(session.role) === JSON.stringify(role) ? session.id : undefined
+  let sessionId = isBefore || keepsSession(kernel, mine) ? session?.id : undefined
   /** The agent has all of the room up to this message. */
   let told = sessionId === undefined ? 0 : session!.told
   const resumed = cutOff === call.seq || (begun === undefined ? !question && call.seq <= told : call.at < started)
@@ -168,12 +171,16 @@ export function beginTurn(seat: Id, calls: Message[], cutOff: number | undefined
   }
 
   /** What was said in the room after a message, through the last that is given. A session knows its own words, but not what
-   *  the room was told of a stop or a failure, without which it would take up again what the person has stopped. */
+   *  the room was told of a stop or a failure, without which it would take up again what the person has stopped. A new one is told
+   *  too what the seat said while these words waited for it, and as what came before them. */
   function linesAfter(seq: number, through = given.seq): Line[] {
-    return kernel.messages(room, seq).flatMap(({ seq, kind, from, body, refused }) => {
+    const isLate = ({ seq, from }: Message) => sessionId === undefined && from === seat && seq > through
+    const place = (message: Message) => isLate(message) ? opening[0]!.seq - 0.5 : message.seq
+    return kernel.messages(room, seq).sort((one, other) => place(one) - place(other)).flatMap(message => {
+      const { seq, kind, from, body, refused } = message
       const { text, to, files, stopped, failed } = body as Said
       const note = stopped ? '(stopped by the person)' : failed ? '(failed)' : ''
-      if (kind !== 'said' || refused !== undefined || seq > through || !note && (!text && !files || sessionId !== undefined && from === seat)) return []
+      if (kind !== 'said' || refused !== undefined || seq > through && !isLate(message) || !note && (!text && !files || sessionId !== undefined && from === seat)) return []
       return { from: nameOf(kernel, from), text: [text, note].filter(Boolean).join(' '), ...to && { to: to.map(id => nameOf(kernel, id)) }, ...files && { files } }
     })
   }
@@ -241,7 +248,7 @@ export function beginTurn(seat: Id, calls: Message[], cutOff: number | undefined
       },
       sign(busy) { sign = { at: clock.now(), busy } },
       listen(to) {
-        if (question) return
+        if (question || isBefore) return
         take = to
         hear()
       },

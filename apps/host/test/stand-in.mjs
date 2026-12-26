@@ -548,8 +548,8 @@ function claudeStandIn() {
           this.end('success', { is_error: true, api_error_status: 401, result: text })
         },
         fail(text) {
-          say({ type: 'assistant', error: 'rate_limit', message: { ...message([{ type: 'text', text }]), model: '<synthetic>' } })
-          say({ type: 'result', subtype: 'success', is_error: true, result: text, duration_ms: 1, duration_api_ms: 1, num_turns: 1, total_cost_usd: 0, usage, modelUsage: {}, permission_denials: [] })
+          say({ type: 'assistant', error: 'server_error', message: { ...message([{ type: 'text', text }]), model: '<synthetic>' } })
+          this.end('success', { is_error: true, api_error_status: 529, result: text })
         },
         usedUp(until) {
           const text = "You've hit your session limit"

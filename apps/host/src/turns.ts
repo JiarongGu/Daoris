@@ -26,7 +26,7 @@ import {
 import { mkdirSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import type { Conversations } from './conversations.ts'
-import { didWork, takeRows, type OwnTurns } from './own-turns.ts'
+import { didWork, isAsked, takeRows, type OwnTurns } from './own-turns.ts'
 import { askedAbout, type Asked } from './questions.ts'
 import { isOwnCall } from './own-tools.ts'
 import { isAboutOwnTool, type openTools } from './tools.ts'
@@ -66,9 +66,9 @@ export type Waiting = At & { waits: { maker: string; until: number | null } | nu
 
 type Rooms = {
   data: string
-  conversations: Pick<Conversations, 'create' | 'send' | 'respond' | 'cancel' | 'subscribe' | 'goesOn' | 'onStatus' | 'accountOf' | 'setOptions' | 'takesPictures'>
+  conversations: Pick<Conversations, 'create' | 'send' | 'respond' | 'cancel' | 'cancelOutside' | 'subscribe' | 'goesOn' | 'onStatus' | 'accountOf' | 'setOptions' | 'takesPictures'>
   tools: ReturnType<typeof openTools>
-  own: Pick<OwnTurns, 'untaken' | 'take' | 'attend'>
+  own: Pick<OwnTurns, 'rowsOf' | 'untaken' | 'call' | 'take' | 'attend'>
   writing(what: Writing): void
   waiting(what: Waiting): void
 }
@@ -76,11 +76,11 @@ type Rooms = {
 export function runTurns({ data, conversations, tools, own, writing, waiting }: Rooms): RunTurn {
   return async (turn, hands) => {
     const itself = turn.resumed ? undefined : turn.begun
-    // Whoever was at work there before has told of it with their own answer, or the room goes on without that conversation.
+    // Whoever was at work there before has told of it with their own answer.
     if (itself !== undefined && (turn.session === undefined || !own.take(itself))) return {}
     const sessionId = turn.session ?? (await open(turn))
-    const leave = own.attend(sessionId)
-    if (turn.session !== undefined) await conversations.setOptions(sessionId, { model: turn.model, effort: turn.effort, permission: turn.permissions as PermissionMode | undefined })
+    // What an agent goes into by itself runs on what the conversation runs on.
+    if (turn.session !== undefined && turn.begun === undefined) await conversations.setOptions(sessionId, { model: turn.model, effort: turn.effort, permission: turn.permissions as PermissionMode | undefined })
     /** Those that the agent is shown. The rest it is told where to find. */
     const picturesIn = (lines: readonly Line[]) => (conversations.takesPictures(turn.maker) ? lines.flatMap(({ files = [] }) => files.filter((file) => PICTURE.test(file))) : [])
     const spoken = (lines: readonly Line[]): string => {
@@ -97,6 +97,10 @@ export function runTurns({ data, conversations, tools, own, writing, waiting }: 
     /** What its answer comes to so far, by the turns of its own it took. */
     const answer = new Map<string, string>()
     let soFar = ''
+    /** Those of them that it began by itself. */
+    const itsOwn = new Set<string>()
+    /** What it does outside every turn ends without a word. */
+    let lookAgain: NodeJS.Timeout | undefined
     /** The turn that a limit ended, where the agent goes on by itself. `itemId` is the last that came of it: the same turn, or a
      *  later one on an account that was not signed in. `judge` asks whether it still goes on, and `leave` stops looking for when. */
     let limited: { root: string; itemId: string; judge(): void; leave(): void } | undefined
@@ -125,12 +129,14 @@ export function runTurns({ data, conversations, tools, own, writing, waiting }: 
     const release = tools.lend(sessionId, { turn, hands, spokenTo: () => spokenTo.promise })
     const onAbort = () => {
       if (!(turn.signal.reason instanceof Stopped)) return end(turn.signal.reason)
-      conversations
-        .cancel({ sessionId })
-        .then(() => limited && end({ text: soFar }))
+      const outside = lookAgain && told[0]?.itself
+      const stopped = outside ? conversations.cancelOutside(sessionId, outside, [...asking.keys()].map((itemId) => items.get(itemId)!).filter(isAsked)) : conversations.cancel({ sessionId })
+      stopped
+        .then(() => (limited || outside) && end({ text: soFar }))
         .catch((error) => console.error('stopping an agent failed', error))
       setTimeout(() => end({ text: soFar }), STOPPING).unref()
     }
+    const leave = own.attend(sessionId)
     try {
       // What Orca still holds of these words, since the agent was stopped or cut off before it had them, is told now and only
       // now. What somebody typed into the conversation itself stays where it is.
@@ -147,6 +153,7 @@ export function runTurns({ data, conversations, tools, own, writing, waiting }: 
       return await over
     } finally {
       ended = true
+      clearTimeout(lookAgain)
       turn.signal.removeEventListener('abort', onAbort)
       for (const question of asking.values()) question.abort()
       letIn?.()
@@ -154,7 +161,7 @@ export function runTurns({ data, conversations, tools, own, writing, waiting }: 
       limited?.leave()
       unsubscribe()
       release()
-      leave()
+      leave(items)
     }
 
     function reached(): void {
@@ -213,30 +220,35 @@ export function runTurns({ data, conversations, tools, own, writing, waiting }: 
     }
 
     function placed(one: Told): ReturnType<typeof structuredAgentSessionSendTurn> {
-      const rows = [...items.values()]
-      const turnRow = (which: (row: Item, turn: TurnState) => boolean) => rows.flatMap((row) => (row.body.kind === 'turn' && which(row, row.body) ? { itemId: row.itemId, turn: row.body as TurnState } : [])).at(-1)
+      const turnRow = (rows: readonly Item[], which: (row: Item, turn: TurnState) => boolean) => rows.flatMap((row) => (row.body.kind === 'turn' && which(row, row.body) ? { itemId: row.itemId, turn: row.body as TurnState } : [])).at(-1)
       if (one.itself !== undefined) {
-        const found = turnRow(({ itemId }) => itemId === one.itself)
+        const found = turnRow(own.rowsOf(items), ({ itemId }) => itemId === one.itself)
         return found ? { kind: 'turn', ...found } : { kind: 'none' }
       }
+      const rows = [...items.values()]
       const at = structuredAgentSessionSendTurn({ items: rows, submissions: [...submissions.values()] }, one)
       if (at.kind !== 'shared' || at.turn) return at
       // Orca meant it for the turn that was running, and says no more than that. The agent may have taken it up in the next, which
       // is named after what the agent calls it.
       const sent = [...submissions.values()]
       const { providerItemId } = sent.findLast(({ queuedMessageId }) => queuedMessageId === one.clientMessageId) ?? submissions.get(one.clientMessageId) ?? {}
-      return { ...at, turn: providerItemId ? turnRow((_, { userItemId }) => userItemId === providerItemId) : undefined }
+      return { ...at, turn: providerItemId ? turnRow(rows, (_, { userItemId }) => userItemId === providerItemId) : undefined }
     }
 
     function byItself(itself: string): Told {
+      itsOwn.add(itself)
       return { clientMessageId: '', fingerprint: '', here: true, itself, reached() {}, missed() {} }
     }
 
     /** An agent does one thing after another, so what it goes into by itself meanwhile comes before the words it has not taken yet.
-     *  A colleague gets the answer to their question and nothing else. */
+     *  A colleague gets the answer to their question and nothing else: for the rest the seat takes a turn after this one. */
     function takeOwn(): void {
-      if (turn.question || limited || !told.length) return
-      for (const itself of own.untaken(items)) {
+      if (limited || !(turn.question || told.length)) return
+      for (const itself of own.untaken(own.rowsOf(items))) {
+        if (turn.question) {
+          own.call(turn.seat, itself)
+          continue
+        }
         own.take(itself)
         const at = told.findIndex(({ here }) => !here)
         told.splice(at < 0 ? told.length : at, 0, byItself(itself))
@@ -302,7 +314,7 @@ export function runTurns({ data, conversations, tools, own, writing, waiting }: 
         if (atWork) {
           // Orca lets nothing in while the agent waits for leave, so that time does not count.
           const waited = forLeave
-          forLeave = rows.some((body) => (body.kind === 'approval' || body.kind === 'question') && body.resolution.state === 'pending')
+          forLeave = [...items.values()].some(isAsked)
           if (waited || forLeave) timer.refresh()
           if (forLeave || !late) return
         }
@@ -337,7 +349,7 @@ export function runTurns({ data, conversations, tools, own, writing, waiting }: 
         }
       }
       // An agent that only took note of something by itself has nothing to tell.
-      const isNothing = itself !== undefined && [...answer].every(([itemId, words]) => !words && itemId === itself && !didWork([...items.values()], itemId))
+      const isNothing = answer.size > 0 && [...answer].every(([itemId, words]) => !words && itsOwn.has(itemId) && !didWork(own.rowsOf(items), itemId))
       const text = isNothing ? undefined : wholeOf(answer)
       if (!told.length && !busy) return end(error ?? { text, choice: chosen([...answer.values()].at(-1) ?? '', turn.question?.options) })
       hands.answered(error?.message ?? text, error && true)
@@ -433,8 +445,8 @@ export function runTurns({ data, conversations, tools, own, writing, waiting }: 
         one.given?.()
         one.given = undefined
       }
-      const rows = [...items.values()]
-      const running = rows.some(({ body }) => body.kind === 'turn' && body.state === 'running')
+      const rows = own.rowsOf(items)
+      const running = [...items.values()].some(({ body }) => body.kind === 'turn' && body.state === 'running')
       if (limited) {
         // The agent goes on with Orca's own words to it, or with something it was told meanwhile. Those stand for what the limit
         // left unanswered.
@@ -459,6 +471,8 @@ export function runTurns({ data, conversations, tools, own, writing, waiting }: 
       if (its) answer.set(its.itemId, structuredAgentSessionTurnReply(rows, its.itemId).prose)
       const text = wholeOf(answer)
       if (text && text !== soFar) writing({ room: turn.room, seat: turn.seat, session: sessionId, text: (soFar = text) })
+      clearTimeout(lookAgain)
+      lookAgain = open && its && !items.has(its.itemId) ? setTimeout(settle, 500) : undefined
       if (open) return
 
       let why: string | undefined

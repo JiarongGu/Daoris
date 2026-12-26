@@ -96,7 +96,10 @@ export function roleOf(kernel: Kernel, { role: id, choice }: Seat): Role {
   return choice?.maker === undefined || choice.maker === role.maker ? role : { ...role, maker: choice.maker, model: undefined, permissions: undefined }
 }
 
-export const isPerson =(kernel: Kernel, id: Id): boolean => kernel.identity(id).attributes.is === 'person'
+/** Whether somebody goes on in the session they have. Once their role is another, the next words begin a new one. */
+export const keepsSession = (kernel: Kernel, seat: Seat): boolean => JSON.stringify(seat.session?.role) === JSON.stringify(roleOf(kernel, seat))
+
+export const isPerson = (kernel: Kernel, id: Id): boolean => kernel.identity(id).attributes.is === 'person'
 
 export function nameOf(kernel: Kernel, id: Id): string {
   if (isPerson(kernel, id)) return 'the person'

@@ -99,8 +99,13 @@ export function openCharacters({ file, run, memory, clock = systemClock }: Chara
     const { queue = [] } = get(kernel, 'room', room)
     if (!queue.length) return
     const said = kernel.messages(room).filter(({ kind }) => kind === 'said')
-    /** Whether it was stopped or failed since then, and has done nothing after that. */
-    const cutOff = (id: Id, since: number) => { const last = said.findLast(({ from }) => from === id), { stopped, failed } = (last?.body ?? {}) as Partial<Said>; return !!last && last.at >= since && !!(stopped || failed) }
+    /** Whether it was stopped or failed since then, and has answered nobody after that. What it does by itself is no answer. */
+    const cutOff = (id: Id, since: number) => {
+      const own = new Set(kernel.messages(id).flatMap(({ seq, kind }) => kind === BEGINS ? seq : []))
+      const isCut = ({ body }: Message) => !!((body as Said).stopped || (body as Said).failed)
+      const last = said.findLast(message => message.from === id && (isCut(message) || !own.has(message.re!)))
+      return !!last && last.at >= since && isCut(last)
+    }
     const next = queue.find(({ to, at }) => those(room, to).every(id => !atWork.has(id) && !cutOff(id, at)))
     if (next) sayNow(room, next.id)
   }

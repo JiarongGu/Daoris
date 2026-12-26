@@ -98,7 +98,7 @@ export type ItemBody =
   | { kind: 'status'; text: string; failure?: object; providerFrame?: object }
 /** Rows of one turn share its id. They stand in the order of `sequence`, and those of one write in that of `sequenceIndex`. A row
  *  with an `agentId` is that helper's own. */
-export type Item = { itemId: string; revision: number; body: ItemBody; sequence: number; sequenceIndex?: number; observedAt: number; turnScope?: { turnItemId?: string }; agentId?: string; providerParentRef?: string }
+export type Item = { itemId: string; revision: number; body: ItemBody; sequence: number; sequenceIndex?: number; observedAt: number; turnScope?: { kind?: string; turnItemId?: string }; agentId?: string; providerParentRef?: string }
 /** What became of one thing sent. */
 export type Submission = {
   clientMessageId: string
@@ -171,7 +171,11 @@ export interface ConversationHost {
   readonly deps: {
     journalDatabase: JournalDatabase
     /** As the running agent has it, where only that tells. */
-    adapter: { steeringMode?(sessionId: string): Steering | undefined }
+    adapter: {
+      steeringMode?(sessionId: string): Steering | undefined
+      /** Interrupts the agent, if the turn it is told of is one. The host's own `cancel` ends in this. */
+      cancelTurn(input: { sessionId: string; fence: number; resolveLiveTurnId(): Promise<string | null> }): Promise<{ cancelled: boolean }>
+    }
     agents: { capabilities(agent: string): { steering: Steering; imagePrompts: boolean } | undefined }
     store: {
       getConversation(sessionId: string): ConversationRecord | null
@@ -212,7 +216,8 @@ export interface ConversationHost {
   send(caller: Caller, params: { envelope: Envelope; body: SendBody; userSend?: true }): Promise<Answer<{ clientMessageId: string }>>
   /** Ends the turn, and what a limit keeps from going on does not go on by itself any more. With a scope it ends only what goes on
    *  beside the turn, one thing or all of it. */
-  cancel(caller: Caller, params: { envelope: Envelope; turnId?: string; scope?: 'background-tasks'; taskId?: string }): Promise<Answer<{ cancelled: boolean }>>
+  /** The turn, one thing beside it, or all of these where no `taskId` is given. Or a `prompt`, which is refused with that. */
+  cancel(caller: Caller, params: { envelope: Envelope; turnId?: string; scope?: 'background-tasks'; taskId?: string; prompt?: { itemId: string; expectedRevision: number } }): Promise<Answer<{ cancelled: boolean }>>
   /** Holds from the next turn. Answers with all that is chosen now, for one choice can end another. */
   setOption(caller: Caller, params: { envelope: Envelope; key: string; value: string }): Promise<Answer<{ options?: Readonly<Record<string, string>> }>>
   readOptions(sessionId: string): Promise<SessionOptions>
@@ -305,7 +310,7 @@ export declare function structuredAgentSessionSendBody(text: string, pictures: r
 /** Keeps the bytes under this name and says where. */
 export declare function getAgentSessionAttachmentStore(): { storeFile(name: string, bytes: Buffer): Promise<string> } | null
 /** What a conversation was told to run on. Orca fills in what nobody chose with what it ran on. */
-type SessionRecord = { readonly record: unique symbol; options?: Readonly<Record<string, string>>; permissionMode?: string }
+type SessionRecord = { readonly record: unique symbol; options?: Readonly<Record<string, string>>; permissionMode?: PermissionMode }
 export declare function structuredChatNamingDeps(
   store: () => SettingsStore,
   runtime: {
@@ -368,7 +373,10 @@ export declare function readLocalFileBounded(handle: FileHandle, limit: number, 
 /** No more than 512 KiB at once. */
 export declare function readFileHandleRange(handle: FileHandle, size: number, offset: number, length: number): Promise<{ contentBase64: string; bytesRead: number }>
 /** Null for an agent that never asks. */
+/** From the one that asks most to the one that asks nothing. */
 export declare function agentChatPermissionModes(agent: string): { modes: readonly PermissionMode[] } | null
+/** How much a mode allows, against the others. */
+export declare function accessRank(mode: PermissionMode): number
 export declare const AGENT_CHAT_PERMISSION_MODE_OPTION_ID: string
 
 /** The two makers Orca keeps several accounts for by itself. */

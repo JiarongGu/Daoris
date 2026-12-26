@@ -31,7 +31,8 @@ export interface Turn {
   /** What the turn is to answer. With options, `Reply.choice` names one, or the question goes on to the next. */
   readonly question?: Asked & { readonly from: string } | undefined
   /** What the maker's side calls work that the agent went into by itself. It is at it already, so it is told nothing: the turn is
-   *  there to see to it, and what comes of it is the reply. Resumed, it has to be told to go on. */
+   *  there to see to it, and what comes of it is the reply. Resumed, it has to be told to go on. It runs on what its session runs
+   *  on, also where the seat's role is another by now: the maker, the model and what it may do are for the words that come next. */
   readonly begun?: string | undefined
   /** The session the seat had before its role was another. The room goes on without it. */
   readonly former?: string | undefined

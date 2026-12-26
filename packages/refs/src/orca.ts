@@ -60,6 +60,7 @@ export { readFileHandleRange } from '../../../refs/orca/src/main/filesystem/loca
 export { normalizeToolInput, toolFilePath } from '../../../refs/orca/src/shared/native-chat/tools/native-chat-tool-summary'
 /** The permission modes each agent has, and which agents never ask. */
 export { agentChatPermissionModes } from '../../../refs/orca/src/shared/agent-launch/permissions/agent-chat-permission-support'
+export { accessRank } from '../../../refs/orca/src/shared/agent-launch/permissions/agent-chat-permission-values'
 /** The option that keeps a conversation's permission mode. */
 export { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../refs/orca/src/shared/agent-launch/permissions/agent-chat-permission-mode-option-id'
 /** Its settings, which hold the accounts, their order and who is used up until when. */

@@ -403,6 +403,33 @@ test('an agent that goes to work by itself is at work as any other: it is spoken
   assert.equal(again.turns.length, 1)
 })
 
+test('what an agent goes into by itself it does as who it was, and whoever the seat is by now begins with the next words and hears of it', async () => {
+  let finish = (_: Reply): void => {}
+  const { characters, turns } = stage(newFile(), {
+    anthropic(turn, hands) {
+      hands.session('one')
+      if (turn.begun === undefined) return { text: 'done' }
+      hands.listen(async () => assert.fail('these are not for it'))
+      return new Promise<Reply>(resolve => { finish = resolve })
+    },
+    openai: () => ({ text: 'done too' }),
+  })
+  const { shop, wren, seatOf } = theShop(characters)
+  const room = characters.openRoom({ project: shop, seats: [{ companion: wren }] }), seat = seatOf(room, wren)
+  characters.say(room, 'Begin.')
+  await until(() => said(characters, room).length === 2)
+  characters.change('seat', seat, { choice: { maker: 'openai', permissions: { edit: 'all' } } })
+  characters.begins(seat, 'first')
+  await until(() => turns.length === 2)
+  assert.deepEqual([turns[1]!.maker, turns[1]!.session, turns[1]!.permissions], ['anthropic', 'one', { edit: true }])
+  characters.say(room, 'And the price?')
+  finish({ text: 'Woken.' })
+  await until(() => said(characters, room).length === 5)
+  assert.deepEqual([turns[2]!.maker, turns[2]!.session, turns[2]!.former], ['openai', undefined, 'one'])
+  assert.deepEqual(texts(turns[2]!), ['Begin.', 'done', 'Woken.', 'And the price?'])
+  await characters.close()
+})
+
 test('words that are to wait are said one after another once somebody is done, not after a stop, and can be taken back', async () => {
   const file = newFile()
   let finish = (_: Reply): void => {}
@@ -432,6 +459,12 @@ test('words that are to wait are said one after another once somebody is done, n
   await until(() => said(characters, room).includes('As far as'))
   await new Promise(resolve => setTimeout(resolve, 20))
   assert.deepEqual([turns.length, waiting()], [2, ['Call Ada.', 'Go home.']], 'a stop is a stop')
+  characters.begins(seatOf(room, wren), 'woken')
+  await until(() => turns.length === 3)
+  finish({ text: 'Woken.' })
+  await until(() => said(characters, room).includes('Woken.'))
+  await new Promise(resolve => setTimeout(resolve, 20))
+  assert.deepEqual([turns.length, waiting()], [3, ['Call Ada.', 'Go home.']], 'also when it goes to work by itself after that')
   await characters.close()
 
   const again = stage(file, { anthropic: () => ({ text: 'done too' }) })

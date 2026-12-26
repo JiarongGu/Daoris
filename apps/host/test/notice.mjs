@@ -37,6 +37,18 @@ export default async function atWork(words) {
     words.leave('oven --until-hot', 300)
     return write('It is on.')
   }
+  if (/Warm the oven/.test(last)) {
+    words.leave('oven --slowly', 300)
+    return write('It is on.')
+  }
+  if (/Burn the pie/.test(last)) {
+    words.leave('oven --until-hot', 500)
+    return { failed: 'The oven is out of reach.' }
+  }
+  if (/^<task-notification>oven --slowly/.test(heard)) {
+    while (!existsSync(process.env.STAND_IN_GO)) await delay(10)
+    return write('It is warm.')
+  }
   // It woke because that is over, or was cut off after it had.
   if (/^<task-notification>|by yourself/.test(heard)) return write((await mayRun('ring the-bell')) ? 'It is hot.' : 'It is hot. I did not ring.')
   if (/Take your time/.test(last)) {

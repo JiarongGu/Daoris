@@ -118,3 +118,10 @@ test("a turn that failed says why once, and before anything is known of its conv
   assert.deepEqual(told(read({ said }, { w: [turn("a", 110), row("a", 120, words("Out of reach."))] })), ["You: Go on.", "Writer failed: Out of reach."]);
   assert.deepEqual(told(read({ said: [said[0], line(20, 200, WRITER, "Here.")] }, {})), ["You: Go on.", "Writer: Here.", "Writer done"]);
 });
+
+test("what one did by itself after a turn that failed stands with what the room was told of it, each time", () => {
+  const outside = (at: number, body: ItemBody) => ({ ...row("", at, body), turnScope: { kind: "thread" } }) as unknown as Item, failed = { ...turn("a", 110), body: { kind: "turn", state: "completed", outcome: "failure", startedAt: 110, completedAt: 200 } } as unknown as Item;
+  const said = [line(10, 100, PERSON, "Go on."), line(20, 200, WRITER, "Out of reach.", { failed: true }), line(30, 330, WRITER, "Written."), line(40, 430, WRITER, "Again.")];
+  assert.deepEqual(told(read({ said }, { w: [failed, outside(310, write("completed")), outside(320, words("Written.")), outside(420, words("Again."))] })),
+    ["You: Go on.", "Writer failed: Out of reach.", "Writer edit notice.md", "Writer: Written.", "Writer done", "Writer: Again.", "Writer done"]);
+});

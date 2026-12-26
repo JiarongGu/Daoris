@@ -238,6 +238,57 @@ test('what the person says to an agent that has gone on by itself gets in, and b
   await host.close()
 })
 
+describe('an agent that goes on by itself', { concurrency: true, timeout: 60_000 }, () => {
+  const waiting = (host: Host) => until('leave to be asked for', () => host.notices.findLast(({ method, params }) => method === 'person.waiting' && params.waiting.length)?.params.waiting[0])
+  const allow = async (host: Host, { seq, options }: any) => host.call('person.answer', { question: seq, choice: options.find(({ label }: any) => label === 'Allow').id })
+  const texts = async (host: Host, room: number) => (await host.call('room.read', { room })).said.map(({ text }: any) => text)
+
+  test('does so as who it was, though the seat is given to another maker, who takes over with the next words', async (t) => {
+    const { host, wren, role, log } = await house(t, 'wakes-former')
+    const { id: room, seats: [{ id: seat }] } = await host.call('room.open', { seats: [{ companion: wren, role: await role('claude') }] })
+    await host.call('room.say', { room, text: 'Heat the oven.' })
+    await said(host, room, /It is on/)
+    const { session } = (await host.call('room.read', { room })).seats[0]
+    await host.call('room.choose', { seat, maker: 'codex', permissions: 'full-access' })
+    const leave = await waiting(host)
+    assert.equal((await host.call('agentSession.options', { sessionId: session })).permission, 'ask', 'what the next is let do is not for it')
+    await host.call('room.say', { room, text: 'Check it.' })
+    await allow(host, leave)
+    await said(host, room, /Checked/)
+    assert.deepEqual(await texts(host, room), ['Heat the oven.', 'It is on.', 'Check it.', 'It is hot.', 'Checked: I have not seen it.'])
+    assert.equal(log().at(-1).agent, 'codex')
+    assert.match(log().at(-1).heard, /Wren: It is hot\.\n\nthe person: Check it\.$/)
+    await host.close()
+  })
+
+  test('after a turn that failed is at work all the same, and takes words again after that', async (t) => {
+    const { host, wren, role } = await house(t, 'wakes-failed')
+    const { id: room } = await host.call('room.open', { seats: [{ companion: wren, role: await role('claude') }] })
+    await host.call('room.say', { room, text: 'Burn the pie.' })
+    const leave = await waiting(host)
+    await host.call('room.say', { room, text: 'Check it.' })
+    await allow(host, leave)
+    await said(host, room, /Checked/)
+    assert.deepEqual(await texts(host, room), ['Burn the pie.', 'The oven is out of reach.', 'Check it.', 'It is hot.', 'Checked: I have not seen it.'])
+    await host.close()
+  })
+
+  test('tells the room of it, and a colleague who asks before it has said a word only what they asked', async (t) => {
+    const { at, host, wren, kai, role } = await house(t, 'wakes-asked')
+    const { id: room, seats } = await host.call('room.open', { seats: [{ companion: wren, role: await role('codex') }, { companion: kai, role: await role('claude') }] })
+    await host.call('room.say', { room, text: 'Warm the oven.', to: [seatOf(seats, 'Kai')] })
+    await said(host, room, /It is on/)
+    const kais = () => host.notices.findLast(({ method }) => method === 'room.changed')!.params.seats.find(({ name }: any) => name === 'Kai')
+    await until('it to be seen at work again', () => kais().since)
+    await host.call('room.say', { room, text: 'Who brings a dish?', to: [seatOf(seats, 'Wren')] })
+    while (!(await host.call('room.read', { room })).asked.length) await new Promise((next) => setTimeout(next, 50))
+    writeFileSync(at('go'), '')
+    await said(host, room, /At six/)
+    assert.deepEqual(await texts(host, room), ['Warm the oven.', 'It is on.', 'Who brings a dish?', 'It is warm.', 'At six. Everybody brings a dish.'])
+    await host.close()
+  })
+})
+
 for (const [begin, note] of [['Keep the oven on.', ''], ['Light the oven.', 'It went out.\n\n']] as const) test(`words said just as an agent takes note by itself of what a restart cut off are answered in the room, once, ${note ? 'with what it says of it' : 'and the note is not heard of'}`, { timeout: 60_000 }, async (t) => {
   const { open, host: first, wren, role } = await house(t, `notes-${note.length}`)
   const { id: room, seats: [{ id: seat }] } = await first.call('room.open', { seats: [{ companion: wren, role: await role('claude') }] })

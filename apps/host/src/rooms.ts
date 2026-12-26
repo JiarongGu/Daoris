@@ -1,5 +1,5 @@
 // The kernel and the character system in this process, and what a window can say to them.
-import { openCharacters, roleOf, type Answer, type Asked, type Choice, type Defined, type Kinds, type Later, type Owner, type Room, type RunTurn, type Said, type Seat, type Usual } from '@daoris/character'
+import { keepsSession, openCharacters, roleOf, type Answer, type Asked, type Choice, type Defined, type Kinds, type Later, type Owner, type Room, type RunTurn, type Said, type Seat, type Usual } from '@daoris/character'
 import type { Message } from '@daoris/kernel'
 import type { PermissionMode } from '@daoris/refs/orca'
 import { existsSync } from 'node:fs'
@@ -179,6 +179,17 @@ export function openRooms({ data, conversations, notify }: { data: string; conve
     if (is === 'role' && what.model && ('model' in said || 'maker' in said)) await conversations.mustHaveModel(what.maker, what.model)
   }
 
+  /** Has the conversation somebody is in go by what holds for them. The next words may not go on in it, and until then its agent can
+   *  still go into something by itself: what they are kept from now, it is kept from too, and what they are let do is not for it. */
+  async function hold(somebody: Seat): Promise<void> {
+    const { session, choice } = somebody
+    if (!session) return
+    const { model, permissions } = roleOf(kernel, somebody)
+    const permission = (choice?.permissions ?? permissions) as PermissionMode | undefined
+    if (keepsSession(kernel, somebody)) await conversations.setOptions(session.id, { model: choice?.model ?? model, effort: choice?.effort, permission })
+    else await conversations.holdTo(session.id, permission)
+  }
+
   const add = <Is extends keyof Defined>(is: Is) => async (what: Defined[Is]) => {
     await check(is, what, what)
     return { id: characters.add(is, what) }
@@ -187,6 +198,7 @@ export function openRooms({ data, conversations, notify }: { data: string; conve
     const changes = given<Kinds[Is]>(wanted)
     await check(is, { ...characters.list(is).find((one) => one.id === id), ...changes }, changes)
     characters.change(is, id, changes)
+    if (is === 'role') await Promise.all(kernel.find({ is: 'seat', role: id }).map((one) => hold(seat(one.id))))
   }
 
   return {
@@ -213,22 +225,19 @@ export function openRooms({ data, conversations, notify }: { data: string; conve
         characters.change('room', id, given(changes))
         changed(id)
       },
-      'room.bring'({ room, ...who }: Partial<Usual> & { room: number }) {
+      async 'room.bring'({ room, ...who }: Partial<Usual> & { room: number }) {
         const brought = characters.bring(room, who)
         changed(room)
+        await hold(seat(brought))
         return { seat: brought }
       },
       /** All that is chosen for one of them here from now on. It goes on in the conversation it has, unless with another maker. */
       async 'room.choose'({ seat: id, ...choice }: Choice & { seat: number }) {
-        const { room, session, ...mine } = seat(id)
-        const { maker, model, permissions } = roleOf(kernel, { ...mine, room, choice })
-        if (choice.model) await conversations.mustHaveModel(maker, choice.model)
-        const permission = (choice.permissions ?? permissions) as PermissionMode | undefined
-        if (session?.role.maker === maker) await conversations.setOptions(session.id, { model: choice.model ?? model, effort: choice.effort, permission })
-        // The one before may still be at its turn, and does as is said here too, where it knows of such a thing.
-        else if (session) await conversations.setOptions(session.id, { permission: conversations.makers().find(({ agent }) => agent === session.role.maker)?.permissions.find((mode) => mode === permission) })
+        const chosen = { ...seat(id), choice }
+        if (choice.model) await conversations.mustHaveModel(roleOf(kernel, chosen).maker, choice.model)
+        await hold(chosen)
         characters.change('seat', id, { choice })
-        changed(room)
+        changed(chosen.room)
       },
       'room.read': ({ room }: { room: number }) => ({
         seats: seats(room),

@@ -1,5 +1,6 @@
 // Conversations with any maker's agent, on Orca's session host running inside this process.
 import {
+  accessRank,
   AGENT_CHAT_PERMISSION_MODE_OPTION_ID,
   agentChatPermissionModes,
   agentHookRuntimeDeps,
@@ -185,6 +186,16 @@ export async function openConversations({ data, state, commands, computer }: Ope
     async cancel({ sessionId }: { sessionId: string }) {
       return value(await host.cancel(CALLER, { envelope: envelope(sessionId, 'agentSession.cancel', {}) }))
     },
+    /** Stops what an agent does outside every turn, called `turnId` here, and what it asks for in it. Orca's own stop does nothing where
+     *  it knows of no turn. As with that, what the agent has going beside it ends too. */
+    async cancelOutside(sessionId: string, turnId: string, asked: readonly { itemId: string; revision: number }[]) {
+      const { currentFence: fence } = host.deps.store.getConversation(sessionId)!
+      await host.deps.adapter.cancelTurn({ sessionId, fence, resolveLiveTurnId: async () => turnId })
+      const beside = { turnId: 'background-tasks', scope: 'background-tasks' as const }
+      for (const fields of [...asked.map(({ itemId, revision }) => ({ prompt: { itemId, expectedRevision: revision } })), beside]) {
+        value(await host.cancel(CALLER, { envelope: envelope(sessionId, 'agentSession.cancel', fields), ...fields }))
+      }
+    },
     /** Ends one thing an agent has going beside its turn, and not the turn. */
     async stopTask({ sessionId, taskId }: { sessionId: string; taskId: string }) {
       const fields = { turnId: 'background-tasks', scope: 'background-tasks' as const, taskId }
@@ -195,6 +206,12 @@ export async function openConversations({ data, state, commands, computer }: Ope
     async options({ sessionId }: { sessionId: string }) {
       const { current, contextUsage } = await host.readOptions(sessionId)
       return { model: current.fallbackModel ?? current.model, effort: current.effort, permission: current.permissionMode, filling: contextUsage?.current }
+    },
+    /** Lets it do no more than this, and never more than it may already. */
+    async holdTo(sessionId: string, permission: PermissionMode = 'ask') {
+      const { permissionMode = 'ask' } = host.deps.store.getRecord(sessionId) ?? {}
+      const most = agentChatPermissionModes(host.deps.store.getConversation(sessionId)?.provider ?? '')?.modes.findLast((mode) => accessRank(mode) <= accessRank(permission))
+      if (most && accessRank(most) < accessRank(permissionMode)) await this.setOptions(sessionId, { permission: most })
     },
     /** What it runs on from its next turn. A model or an effort that is left out stays as it is. What it may do holds at once, and is
      *  never left over from before: where nobody says, it asks, as a new conversation does. */

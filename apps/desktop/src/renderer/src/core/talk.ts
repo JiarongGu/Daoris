@@ -3,6 +3,7 @@
 // back, the room's words stand alone.
 import type { Item, ItemBody } from "@daoris/refs/orca";
 import { ownTool } from "../../../../../host/src/own-tools.ts";
+import { isOutside } from "../../../../../host/src/own-turns.ts";
 import { actWords, type ConversationEntry, type ConversationWords, type HandoffData, type Participant } from "@daoris/ui/conversation";
 import { isAskUserQuestionTool, isStructuredAgentSessionStopNote, normalizeToolInput } from "@daoris/refs/orca-tools";
 import { answerOf, callOf, gistOf, heldBy, isCall, leaveIn, type CallItem } from "./calls.ts";
@@ -45,10 +46,14 @@ function once(key: object, of: readonly unknown[], make: () => ConversationEntry
 
 function turnsIn(rows: readonly Item[]): { turns: Turn[]; loose: Item[] } {
   const turns = new Map<string, Turn>(), loose: Item[] = [];
+  let last: Item | undefined, outside: string | undefined;
   for (const item of rows) {
     // What a helper did is its own, and is read where the helper is.
     if (item.agentId) continue;
-    const id = is(item, "turn") ? item.itemId : item.turnScope?.turnItemId;
+    if (is(item, "turn")) { last = item; outside = undefined; }
+    // What one did outside every turn is read up to its next words, so that it stands with what the room was told of it.
+    const isOut = isOutside(item, last), id = is(item, "turn") ? item.itemId : isOut ? outside ??= `outside/${item.itemId}` : item.turnScope?.turnItemId;
+    if (isOut && speaks(item) && item.body.role === "assistant") outside = undefined;
     if (!id) { loose.push(item); continue; }
     const turn = turns.get(id) ?? { id, at: item.observedAt, running: false, rows: [] };
     turns.set(id, turn);
