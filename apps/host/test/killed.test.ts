@@ -1,6 +1,6 @@
 // The host ended without warning, and one folder never served by two.
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { AGENTS, alive, lines, openHost, place, textOf, until } from './host.ts'
@@ -57,6 +57,21 @@ test('a window that no longer listens ends the host as closing it does', { timeo
   const { items } = await second.call('agentSession.history', { sessionId })
   assert.ok(items.some(({ body }: any) => body.kind === 'status' && /stopped/.test(body.text)), 'it says where it stopped')
   await second.close()
+})
+
+test('a program that neither answers nor ends does not keep the host', { timeout: 60_000 }, async (t) => {
+  const at = place('never-ends')
+  const host = await openHost(t, at, { STAND_IN_PERSON: at('person.txt') })
+  writeFileSync(at('person.txt'), 'one@example.invalid')
+  await host.call('accounts.add', { agent: 'codex' })
+  const code = `require('fs').writeFileSync('${at('pid.txt').replaceAll('\\', '/')}', String(process.pid)); setInterval(() => {}, 1000)`
+  writeFileSync(at('programs', 'codex.cmd'), `@"${process.execPath}" -e "${code}"\r\n`)
+  host.call('accounts.refresh').catch(() => {})
+  const pid = await until('the limits to be asked for', () => existsSync(at('pid.txt')) && Number(readFileSync(at('pid.txt'), 'utf8')))
+  t.after(() => alive(pid) && process.kill(pid))
+  const closed = host.close().then(() => 'closed', () => 'closed')
+  assert.equal(await Promise.race([closed, delay(8_000, 'still there')]), 'closed')
+  assert.equal(alive(pid), false)
 })
 
 test('a folder is served by one host: a second is refused, and a killed one gives way', { timeout: 60_000 }, async (t) => {

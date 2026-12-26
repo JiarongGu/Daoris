@@ -4,11 +4,15 @@ import { DATA, STATE } from './environment.ts'
 import { JsonRpcLineTransport } from '@daoris/refs/deepseek-harness'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import type { Worker } from 'node:worker_threads'
 import type { Conversations } from './conversations.ts'
 import type { openRooms as OpenRooms } from './rooms.ts'
 
 /** What it exits with when another host has the folder. */
 const IN_USE = 3
+/** How long closing may take, as long as Orca gives its own server, and then how long the threads may. */
+const SAVING = 15_000
+const LEAVING = 2_000
 
 async function main(): Promise<void> {
   // Loaded only now, after ./environment.ts has said where things are kept.
@@ -19,18 +23,29 @@ async function main(): Promise<void> {
   let conversations: Conversations | undefined
   let rooms: ReturnType<typeof OpenRooms> | undefined
   let release = () => {}
+  const threads = new Set<Worker>()
+  process.on('worker', (thread) => {
+    threads.add(thread)
+    thread.once('exit', () => threads.delete(thread))
+  })
+  /** Leaving waits for every thread, and a thread for the programs it started, one of which may never end. This does not. */
+  const drop = () => process.kill(process.pid, 'SIGKILL')
   let closing: Promise<void> | undefined
   const close = () => {
-    closing ??= Promise.resolve(rooms?.close()).then(() => conversations?.close()).then(
-      () => {
-        release()
-        process.exit(0)
-      },
-      (error) => {
-        console.error('closing failed', error)
-        process.exit(1)
-      }
-    )
+    closing ??= end().catch((error) => {
+      console.error('closing failed', error)
+      drop()
+    })
+  }
+  async function end(): Promise<void> {
+    const atMost = (ms: number) => setTimeout(drop, ms)
+    atMost(SAVING)
+    await rooms?.close()
+    await conversations?.close()
+    release()
+    atMost(LEAVING)
+    await Promise.all([...threads].map((thread) => thread.terminate()))
+    process.exit(0)
   }
   try {
     release = holdFolder(DATA, close)
