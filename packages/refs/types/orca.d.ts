@@ -99,6 +99,9 @@ export type StatusEvent =
   | { type: 'removed'; sessionIds: readonly string[] }
   | { type: 'end' }
 
+export type Model = { id: string; label: string; description?: string; isDefault: boolean }
+export type ModelList = { origin: 'unknown' } | { origin: 'live-session' | 'probe'; models: readonly Model[] }
+
 type Caller = { callerKey: string }
 /** Where Orca keeps conversations and the points before their turns. */
 export type JournalDatabase = { readonly journal: unique symbol }
@@ -111,6 +114,8 @@ export interface ConversationHost {
     }
   }
   subscribeStatus(input: { id: string; emit(event: StatusEvent): void }): () => void
+  /** Starts the maker's agent for it where nothing is known, and waits up to half a minute. */
+  readModelCatalog(request: { agent: string; workspacePath?: string; waitForListing: true; progress: false }): Promise<ModelList>
   readonly usageLimitContinue: {
     cancel(cut: { sessionId: string; turnItemId: string; resetsAt: number }): Promise<void>
     resume(cut: { sessionId: string; turnItemId: string; resetsAt: number }): Promise<void>
@@ -189,7 +194,11 @@ export declare function ensureStructuredAgentSessionHost(deps: {
   /** The account a conversation would be taken up under now. */
   launchAccountHome(record: ConversationRecord, purpose?: 'read' | 'identity'): Promise<AccountHome | null>
   prepareLaunchAccountHome: StructuredAgentAccountHomes['prepareForRecord']
+  /** The account a maker's models are listed under. Without it nothing is listed. */
+  resolveAgentAccountHome(agent: string): Promise<AccountHome>
   usageLimitAutoContinue: LimitWaiting
+  /** Asked every time an agent is started. */
+  resolveSessionToolServers(record: ConversationRecord): Promise<SessionMcpTools>
 }): Promise<ConversationHost>
 export declare function stopStructuredAgentSessionRuntime(options?: { trigger?: 'quit' }): Promise<void>
 
@@ -232,7 +241,11 @@ export declare class SessionMcpTools {
     sources: { host: { folder: string; servers: readonly ToolServer[] } }
   ): Promise<SessionMcpTools>
 }
-export declare function giveSessionTools(resolve: (session: { sessionId: string; provider: string }) => Promise<SessionMcpTools>): void
+
+export declare function optionCatalogAgent(agent: string): string
+/** Undefined for a list still being made, or that could not be. */
+export declare function finishedListingIds(list: ModelList): string[] | undefined
+export declare function matchListedModel(agent: string, model: string, models: readonly Model[]): { row: Model } | null
 
 export declare function toolCallHasSideEffects(name: string, input: unknown): boolean
 /** The object in a text that is JSON; anything else as it is. */

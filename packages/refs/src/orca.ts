@@ -6,16 +6,15 @@
  */
 
 /** Conversations with every maker's agents: their records, history and questions. */
-import { ensureStructuredAgentSessionHost as openSessionHost } from '../../../refs/orca/src/main/runtime/agent-session/installation/structured-agent-session-runtime'
-export { stopStructuredAgentSessionRuntime } from '../../../refs/orca/src/main/runtime/agent-session/installation/structured-agent-session-runtime'
+export { ensureStructuredAgentSessionHost, stopStructuredAgentSessionRuntime } from '../../../refs/orca/src/main/runtime/agent-session/installation/structured-agent-session-runtime'
 /** The MCP servers an agent is started with, given the way its maker takes them and with the token out of sight. */
-import { SessionMcpTools } from '../../../refs/orca/src/main/mcp-servers/session-mcp-tools'
-export { SessionMcpTools }
-/** Orca is told who names those servers only as its host opens. So that is said here, and whoever opens the host need not know. */
-let toolsOf
-export const giveSessionTools = (resolve) => (toolsOf = resolve)
-export const ensureStructuredAgentSessionHost = (deps) =>
-  openSessionHost({ ...deps, resolveSessionToolServers: async (record) => (await toolsOf?.(record)) ?? SessionMcpTools.none })
+export { SessionMcpTools } from '../../../refs/orca/src/main/mcp-servers/session-mcp-tools'
+/** Under which name a maker's models are listed. */
+export { optionCatalogAgent } from '../../../refs/orca/src/shared/agent-session/options/option-catalog-agent'
+/** The models a list names, once it is whole. */
+export { finishedListingIds } from '../../../refs/orca/src/shared/agent-session/options/model-catalog/structured-agent-session-listing-verified-ids'
+/** Which of them a person means, who may use one of a maker's shorter names. */
+export { matchListedModel } from '../../../refs/orca/src/main/native-chat/agent-model-catalog/listed-model-match'
 /** Which agents there are, and which variable names each one's account folder. */
 export { structuredAgentRuntimeMetadata } from '../../../refs/orca/src/main/runtime/agent-session/installation/structured-agent-runtime-metadata'
 /** An agent's program: the one the person names, or the one installed. */

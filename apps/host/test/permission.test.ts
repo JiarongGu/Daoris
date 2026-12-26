@@ -81,7 +81,11 @@ test('what a conversation is opened with is taken as given, or refused', async (
     [{ agent: 'claude', permission: 'own' }, /claude has no permission "own"/],
     [{ agent: 'grok', account: 'mine' }, /an account is a folder, by its absolute path/],
     [{ agent: 'claude', account: at('mine') }, /which account claude uses is chosen for all its conversations/],
-    [{ agent: 'opencode', account: at('mine') }, /opencode has one account here/]
+    [{ agent: 'opencode', account: at('mine') }, /opencode has one account here/],
+    [{ agent: 'grok', model: 'mini' }, /grok has no model "mini", only stand\/in, stand\/mini/],
+    [{ agent: 'opencode', model: 'mini' }, /opencode has no model "mini", only stand\/in, stand\/mini/],
+    [{ agent: 'codex', model: 'minni' }, /codex has no model "minni", only stand-in, mini/],
+    [{ agent: 'claude', model: 'minni' }, /claude has no model "minni", only stand-in, mini/]
   ]
   for (const [given, why] of REFUSED) await assert.rejects(create(given), why, JSON.stringify(given))
   assert.deepEqual(await host.call('agentSession.list'), [], 'none of them was opened')

@@ -20,7 +20,8 @@ node apps/host/dist/main.js --data <放数据的目录，写绝对路径>
 
 | 方法 | 参数 | 做什么 |
 | --- | --- | --- |
-| `agentSession.create` | `agent`、`workspace`，可省的 `permission`、`account` | 开一个会话，答 `sessionId` |
+| `agentSession.create` | `agent`、`workspace`，可省的 `permission`、`model`、`account` | 开一个会话，答 `sessionId` |
+| `agentSession.modelCatalog` | `agent`，可省的 `workspace` | 那一家有哪些模型：`models` 里每个有 `id`、`label`、`isDefault`，有的还有 `description`。没有现成的单子就启动它的程序去问，最多等 30 秒，问不出来是空的 |
 | `agentSession.send` | `sessionId`、`text` | 发一句话 |
 | `agentSession.subscribe`、`unsubscribe` | `sessionId` | 开始或停止收 `agentSession.event`：回答、问话、一轮的开始和结束。`mayChange` 和 `commands` 说的是眼下所有没答的许可询问，见下面 |
 | `agentSession.respondToApproval`、`respondToQuestion` | `sessionId`、`itemId`、`expectedRevision` 和答复 | 答复它的许可询问，或者它提的选择题 |
@@ -32,47 +33,6 @@ node apps/host/dist/main.js --data <放数据的目录，写绝对路径>
 | `agentSession.delete` | `sessionId` | 删掉会话，连它的回退点 |
 
 上一句没答完就又发的话先排着，照 Orca 的做法。它不在 `items` 里，在事件和 `history` 的 `queuedMessages` 里：每次都是整张单子，没变就不带。窗口要把排着的显示出来，因为 agent 被停下或者后台重开以后它还排着，人再说一句新的，新的会先送到，排着的随后才送。
-
-## 房间
-
-伙伴、职责、项目和房间都用编号指。`add` 返回 `{ id }`，`change` 只写要改的那几项。
-
-| 方法 | 参数 | 做什么 |
-| --- | --- | --- |
-| `companion.add`、`change` | `name`、`nature`（性子） | 建一位伙伴 |
-| `role.add`、`change` | `name`、`work`（活是什么）、`maker`（哪家 agent，和上面的 `agent` 一样），可省的 `permissions`（和上面的 `permission` 一样）、`askFirst`（要许可时先问哪位伙伴） | 建一个职责 |
-| `project.add`、`change` | `name`，可省的 `rules`、`folder`（绝对路径）、`roles`、`companions`（`[{ companion, role }]`，常来的伙伴）、`memory` | 建一个项目 |
-| `cast.list` | 无 | 列出人的编号，和所有伙伴、职责、项目、房间 |
-| `room.open` | 可省的 `name`、`project`、`seats`（`[{ companion, role }]`） | 开房间，返回 `{ id, seats }`。不写 `seats` 就请项目常来的伙伴 |
-| `room.bring` | `room`、`companion`，可省的 `role` | 请一位进来，已经在的换职责 |
-| `room.read` | `room` | 在座的几位，和说过的话 |
-| `room.say` | `room`、`text`，可省的 `to`（座位编号的列表） | 人说话。不写 `to`，在座的都答。对方正干着活，话就插进它这一轮，怎么插由 Orca 照各家的做法定 |
-| `room.stop` | `seat` | 停下这一位，别人不受影响。在这之前说的、它还没拿到的话不会接着送，下次跟它说话时一起带上 |
-| `person.waiting` | 无 | 等人决定的事。`notes` 是先问过的同事怎么说 |
-| `person.answer` | `question`（那件事的 `seq`），加 `choice` 或 `text` | 人的决定。要许可时只写 `text` 算拒绝，话会带给支持的 agent |
-| `memory.history` | `companion` 或 `project` | 记过的每一条：谁记的、听谁说的、从哪天起、被哪条换掉 |
-
-后台自己会说三件事：`room.said`（有人说完了一段，`re` 是答的哪一条，人自己的话不重复说。`text` 为空是做完了但没写字；`failed`、`stopped` 表示没做完；停下时 `unheard` 列出它还没拿到的话的 `seq`）、`room.writing`（某一位写到哪了，每次给全文）、`person.waiting`（等人决定的事变了，每次给整张单子）。
-
-每一位在自己的会话里干活，编号是座位的 `session`，agent 拿到第一句话以后才有。要看它用了哪些工具，用上面的 `agentSession.subscribe` 和 `history`。
-
-- **话。** 人的每句话都会在房间里得到答复，失败和停下也会说出来。连着说的话一批一批送，前一批到了才送下一批。对方正在答同事时，人的话等它答完再送。没送到 agent 手里的，下次连同新的话一起送。
-- **工具。** 每一位多两样 MCP 工具：`ask_colleague` 问在座的同事，`remember` 记住一件事。它们由后台在本机回环地址上提供，agent 问能不能用时后台直接答应，不问人。Claude 的询问写着工具的全名，照它认；别家的看同一轮里正在进行的那次调用，名字和参数都对得上才算。分不清时照常问人，别的服务里同名的工具也一样。同事 45 秒内没答完，agent 用原话再问一次就接着等，不会问成两件事。
-- **许可。** 职责写了 `askFirst`，就先问那位同事。同事只能批这一次，长期有效的和标了只有人能答的都到人这里。
-- **卡住。** 被问的同事 10 分钟没有动静，也没有命令在跑，问题就转给人。
-- **还做不到的。** 职责里写 `model` 会直接报错，会话还不能指定模型。项目的 `rules`、伙伴的 `nature` 改了，从下一个会话起算；职责一改就换新会话，说过的话都带过去。
-
-### 记忆
-
-用 [lyntai](https://github.com/JiarongGu/lyntai) 存在 `memory.db` 里。伙伴的那份跟着伙伴走，只有它自己找得到。项目的那份由 `memory` 决定：
-
-| `memory` | 存在哪 |
-| --- | --- |
-| `daoris`，不写也是它 | 这台电脑上，在这个项目里干活的都找得到 |
-| `none` | 不存 |
-| `documents` | agent 直接读写项目目录里的 `AGENTS.md` 和 `docs`，跟着 git 走。目录要是一个 git 仓库 |
-
-记的时候如果和现有的某条相近，工具会先列出来，由说话的 agent 说明是换掉还是并存。换掉的留作历史。没有接向量模型，所以只按字词找，标成“每次都要”的惯例不用找，每一轮都带上，一条不漏。这样的惯例伙伴和项目各最多 200 条、共 8000 字，再多就不收，由 agent 告诉人，合并几条或换掉旧的才能再记。
 
 `agentSession.status` 不用订阅，每个会话的状态一变就发来：`sessionId`、`agent`、`status`（在干活是 `working`，等人答复是 `attention`，闲着是 `idle`）、`accountId`（这一次用的哪个账号，本机的登录是 `null`），用完了在等时还有 `usageLimitContinue`。
 
@@ -98,16 +58,62 @@ Claude 和 Codex 可以各有几个账号。`agent` 写 `claude` 或 `codex`，`
 
 时间都是 1970 年以来的毫秒数。
 
+## 房间
+
+伙伴、职责、项目和房间都用编号指。`add` 返回 `{ id }`，`change` 只写要改的那几项。
+
+| 方法 | 参数 | 做什么 |
+| --- | --- | --- |
+| `companion.add`、`change` | `name`、`nature`（性子） | 建一位伙伴 |
+| `role.add`、`change` | `name`、`work`（活是什么）、`maker`（哪家 agent，和上面的 `agent` 一样），可省的 `model`（哪个模型，不写就用那一家默认的）、`permissions`（和上面的 `permission` 一样）、`askFirst`（要许可时先问哪位伙伴） | 建一个职责 |
+| `project.add`、`change` | `name`，可省的 `rules`、`folder`（绝对路径）、`roles`、`companions`（`[{ companion, role }]`，常来的伙伴）、`memory` | 建一个项目 |
+| `cast.list` | 无 | 列出人的编号，和所有伙伴、职责、项目、房间 |
+| `room.open` | 可省的 `name`、`project`、`seats`（`[{ companion, role }]`） | 开房间，返回 `{ id, seats }`。不写 `seats` 就请项目常来的伙伴 |
+| `room.bring` | `room`、`companion`，可省的 `role` | 请一位进来，已经在的换职责 |
+| `room.read` | `room` | 在座的几位，和说过的话 |
+| `room.say` | `room`、`text`，可省的 `to`（座位编号的列表） | 人说话。不写 `to`，在座的都答。对方正干着活，话就插进它这一轮，怎么插由 Orca 照各家的做法定 |
+| `room.stop` | `seat` | 停下这一位，别人不受影响。在这之前说的、它还没拿到的话不会接着送，下次跟它说话时一起带上 |
+| `person.waiting` | 无 | 等人决定的事。`notes` 是先问过的同事怎么说 |
+| `person.answer` | `question`（那件事的 `seq`），加 `choice` 或 `text` | 人的决定。要许可时只写 `text` 算拒绝，话会带给支持的 agent |
+| `memory.history` | `companion` 或 `project` | 记过的每一条：谁记的、听谁说的、从哪天起、被哪条换掉 |
+
+后台自己会说三件事：
+
+- `room.said`：有人说完了一段。`re` 是答的哪一条，人自己的话不重复说。`text` 为空是做完了但没写字；`failed`、`stopped` 表示没做完；停下时 `unheard` 列出它还没拿到的话的 `seq`。
+- `room.writing`：某一位写到哪了，每次给全文。
+- `person.waiting`：等人决定的事变了，每次给整张单子。
+
+每一位在自己的会话里干活，编号是座位的 `session`，agent 拿到第一句话以后才有。要看它用了哪些工具，用上面的 `agentSession.subscribe` 和 `history`。
+
+- **话。** 人的每句话都会在房间里得到答复，失败和停下也会说出来。连着说的话一批一批送，前一批到了才送下一批。对方正在答同事时，人的话等它答完再送。没送到 agent 手里的，下次连同新的话一起送。
+- **工具。** 每一位多两样 MCP 工具：`ask_colleague` 问在座的同事，`remember` 记住一件事。它们由后台在本机回环地址上提供，agent 问能不能用时后台直接答应，不问人。Claude 的询问写着工具的全名，照它认；别家的看同一轮里正在进行的那次调用，名字和参数都对得上才算。分不清时照常问人，别的服务里同名的工具也一样。同事 45 秒内没答完，agent 用原话再问一次就接着等，不会问成两件事。后台重开以后，窗口先直接对他的会话说话，他也带着这两样；但这两样要在房间的一轮里才能用，平时用会答一句现在不在干活。
+- **许可。** 职责写了 `askFirst`，就先问那位同事。同事只能批这一次，长期有效的和标了只有人能答的都到人这里。
+- **卡住。** 被问的同事 10 分钟没有动静，也没有命令在跑，问题就转给人。
+- **模型。** 写了那一家没有的，`role.add` 和 `role.change` 就报错，并说出有哪些。核对用的是没有项目时的单子，所以只在某个项目自己的设置里才有的模型写不进职责。问不出单子时照收，由那一家的 agent 自己拒绝。
+- **改了从哪起算。** 职责一改，包括换厂家、换模型，就换新会话，说过的话都带过去。项目的 `rules`、伙伴的 `nature` 改了，从下一个会话起算。
+
+### 记忆
+
+用 [lyntai](https://github.com/JiarongGu/lyntai) 存在 `memory.db` 里。伙伴的那份跟着伙伴走，只有它自己找得到。项目的那份由 `memory` 决定：
+
+| `memory` | 存在哪 |
+| --- | --- |
+| `daoris`，不写也是它 | 这台电脑上，在这个项目里干活的都找得到 |
+| `none` | 不存 |
+| `documents` | agent 直接读写项目目录里的 `AGENTS.md` 和 `docs`，跟着 git 走。目录要是一个 git 仓库 |
+
+记的时候如果和现有的某条相近，工具会先列出来，由说话的 agent 说明是换掉还是并存。换掉的留作历史。没有接向量模型，所以只按字词找，标成“每次都要”的惯例不用找，每一轮都带上，一条不漏。这样的惯例伙伴和项目各最多 200 条、共 8000 字，再多就不收，由 agent 告诉人，合并几条或换掉旧的才能再记。
+
 ## 账号和登录
 
 **登录在那一家自己的页面里完成。** `accounts.add` 在 Windows 上打开那一家的命令行窗口，它再打开浏览器，后台等到登完才答。用的是 PATH 上装好的 `claude` 或 `codex`，读 Codex 的额度也用它，`host.json` 里指定的程序管不到这两处。Codex 重新登录时换了一个人，这个账号就变成那个人的；Claude 会拒绝。
 
 **选用哪个账号，对这一家的所有会话都算数。** 一家的账号共用一份对话记录，所以换了账号，同一段对话接着聊。第一个账号加好就用它，后加的排着等。
 
-**本机本来的登录，不选就不碰。** 没选时，道衍不读 `~/.claude` 和 `~/.codex` 里的登录和设置，也不往里写，启动时不运行 PowerShell 的配置文件。`accounts.useComputer` 选了以后：
+**本机本来的登录，默认不用，不选就不碰。** 建议在道衍里用 `accounts.add` 各登录一次，不选它。没选时，道衍不读 `~/.claude` 和 `~/.codex` 里的登录和设置，也不往里写，启动时不运行 PowerShell 的配置文件。`accounts.useComputer` 选了以后：
 
-- 重开后台，`accounts.select` 写 `null` 就用它。它用完了会换到排着的账号，但不会自己换回它，要人来选。想让这个人的这份订阅也参加轮换，就用 `accounts.add` 再登录一次。
-- 对话记录搬进本机那个目录，和人自己在命令行里聊的放在一起，好让两边都接得上。以后改回不用，也不会搬回来。
+- 重开后台，`accounts.select` 写 `null` 就用它。它用完了会换到排着的账号，但恢复以后不会自动换回它，要人来选。想让这个人的这份订阅也参加轮换，就用 `accounts.add` 再登录一次。
+- 这一家在道衍里的对话记录会搬到这个人自己的目录：Claude 的在 `~/.claude/projects`，Codex 的在 `~/.codex/sessions`，和人自己在命令行里聊的放在一起，好让两边都接得上。以后改回不用，也不会搬回来。
 - 别的账号也会用上本机那份设置和技能。
 
 **环境变量里的密钥不传给 agent。** `ANTHROPIC_API_KEY`、`OPENAI_API_KEY` 这类会盖过选好的账号，后台一启动就收走。选用了本机登录的那一家，用本机登录时才拿得到自己的。

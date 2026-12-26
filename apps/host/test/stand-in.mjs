@@ -31,7 +31,7 @@ if (args.includes('--version')) {
 }
 if (process.env.STAND_IN_BROKEN && existsSync(process.env.STAND_IN_BROKEN)) process.exit(1)
 if (agent === 'opencode' && args[0] === 'models') {
-  console.log('stand/in\n{\n  "name": "Stand-in"\n}')
+  console.log('stand/in\n{\n  "name": "Stand-in"\n}\nstand/mini\n{\n  "name": "Mini"\n}')
   process.exit(0)
 }
 
@@ -81,7 +81,7 @@ const usedUpUntil = () => (process.env.STAND_IN_LIMITS && JSON.parse(readFileSyn
 
 const questions = JSON.parse(process.env.STAND_IN_QUESTIONS ?? 'null')
 const keys = Object.keys(process.env).filter((name) => /API_KEY|AUTH_TOKEN/.test(name))
-const report = { pid: process.pid, account, email, keys, knows: [], resumed: false, heard: [], answer: null, stopped: false }
+const report = { pid: process.pid, account, email, keys, model: undefined, knows: [], resumed: false, heard: [], answer: null, stopped: false }
 function told(what) {
   Object.assign(report, what)
   // Orca also starts an agent to list its models or commands; that one is in no conversation.
@@ -119,7 +119,7 @@ async function turn(heard, say) {
     const text = heard.map((part) => part.text).join('')
     // It asks leave for each, as its maker does where nothing says that it need not.
     const tool = (name, input, server = 'daoris') => say.use({ server, name, input }, () => (server === 'daoris' ? callTool(name, input) : 'looked up'))
-    const words = { agent, heard: text, tools: Object.keys(servers), write: say.write, mayRun: async (what) => (await say.ask({ command: what })) === 'allow', tool }
+    const words = { agent, heard: text, model: report.model, tools: Object.keys(servers), write: say.write, mayRun: async (what) => (await say.ask({ command: what })) === 'allow', tool }
     const how = await Promise.race([stopped, script(words).then((said) => (said?.failed ? said : true))])
     return how.failed ? say.fail(how.failed) : say.end(how ? 'completed' : undefined)
   }
@@ -152,7 +152,7 @@ const acp = {
   handle({ id, method, params, result }) {
     if (method === undefined) return waiting.get(id)?.(result)
     const reply = (value) => send({ jsonrpc: '2.0', id, result: value })
-    const models = { currentModelId: 'stand/in', availableModels: [{ modelId: 'stand/in', name: 'Stand-in' }] }
+    const models = { currentModelId: report.model ?? 'stand/in', availableModels: [{ modelId: 'stand/in', name: 'Stand-in' }, { modelId: 'stand/mini', name: 'Mini' }] }
     if (method === 'initialize') {
       const agentCapabilities = { loadSession: true, promptCapabilities: { image: true } }
       return reply({ protocolVersion: 1, agentCapabilities, agentInfo: { name: agent, version: VERSIONS[agent] }, _meta: { modelState: models } })
@@ -161,7 +161,8 @@ const acp = {
       servers = Object.fromEntries(params.mcpServers.map(({ name, url, headers }) => [name, { url, headers: Object.fromEntries(headers.map((one) => [one.name, one.value])) }]))
     }
     if (method === 'session/new') return reply({ sessionId: `ses_${randomUUID()}`, models })
-    if (method === 'session/load') return told({ resumed: true }), reply({})
+    if (method === 'session/load') return told({ resumed: true }), reply({ models })
+    if (method === 'session/set_model') return (report.model = params.modelId), reply({})
     if (method === 'session/cancel') return stop()
     if (method === 'session/prompt') {
       const { sessionId } = params
@@ -223,7 +224,7 @@ const codex = {
     const reply = (value) => send({ id, result: value })
     const notify = (name, value) => send({ method: name, params: { threadId, ...value } })
     const LISTS = {
-      'model/list': { data: [{ model: 'stand-in', displayName: 'Stand-in', isDefault: true, supportedReasoningEfforts: [] }], nextCursor: null },
+      'model/list': { data: [['stand-in', 'Stand-in'], ['mini', 'Mini']].map(([model, displayName], at) => ({ model, displayName, isDefault: at === 0, supportedReasoningEfforts: [] })), nextCursor: null },
       'config/read': { config: {} },
       'account/read': { account: null, requiresOpenaiAuth: false },
       'skills/list': { data: [] },
@@ -238,9 +239,10 @@ const codex = {
     if (method === 'thread/start' || method === 'thread/resume') {
       threadId = params.threadId ?? randomUUID()
       if (method === 'thread/resume') told({ resumed: true })
+      report.model = params.model ?? 'stand-in'
       const { 'mcp_servers.daoris.url': url, 'mcp_servers.daoris.http_headers': headers } = params.config ?? {}
       if (url) servers = { daoris: { url, headers } }
-      return reply({ thread: { id: threadId }, model: 'stand-in' })
+      return reply({ thread: { id: threadId }, model: report.model })
     }
     if (method === 'turn/interrupt') return reply({}), stop()
     if (method === 'thread/revert') {
@@ -249,6 +251,7 @@ const codex = {
     }
     if (method === 'turn/start') {
       const turnId = randomUUID()
+      if (params.model) report.model = params.model
       report.knows = turns.map(({ input }) => input)
       turns.push({ id: turnId, input: params.input })
       const itemId = `reply-${turnId}`
@@ -324,7 +327,7 @@ function claudeStandIn() {
   if (resumed) report.resumed = true
   servers = JSON.parse(option('--mcp-config') ?? '{}').mcpServers ?? {}
   const permissionMode = args.includes('--dangerously-skip-permissions') ? 'bypassPermissions' : (option('--permission-mode') ?? 'default')
-  const model = 'stand-in'
+  const model = (report.model = option('--model') ?? 'stand-in')
   const usage = { input_tokens: 1, output_tokens: 1 }
   const message = (content) => ({ id: `msg_${randomUUID()}`, type: 'message', role: 'assistant', model, content, stop_reason: null, usage })
   const say = (frame) => send({ session_id: session, uuid: randomUUID(), parent_tool_use_id: null, ...frame })
@@ -353,7 +356,7 @@ function claudeStandIn() {
       if (frame.type === 'control_request') {
         const { subtype } = frame.request
         const response =
-          subtype === 'get_settings' ? { model, permissionMode } : { commands: [], models: [], capabilities: ['msg_lifecycle_v1'] }
+          subtype === 'get_settings' ? { model, permissionMode } : { commands: [], models: [['stand-in', 'Stand-in'], ['mini', 'Mini']].map(([value, displayName]) => ({ value, displayName, description: displayName })), capabilities: ['msg_lifecycle_v1'] }
         send({ type: 'control_response', response: { subtype: 'success', request_id: frame.request_id, response } })
         if (subtype === 'initialize') say({ type: 'system', subtype: 'init', model, cwd: process.cwd(), tools: ['Bash'], permissionMode })
         if (subtype === 'interrupt') stop()

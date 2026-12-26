@@ -63,7 +63,7 @@ async function main(): Promise<void> {
   conversations = await openConversations({ data: DATA, state: STATE, commands, computer }).catch((error) => {
     throw new Error(`with what host.json says, the host cannot start: ${error.message}`, { cause: error })
   })
-  const { subscribe, create, send, cancel, respond, history, list, accounts } = conversations
+  const { subscribe, create, send, cancel, respond, history, list, models, accounts } = conversations
   const window = new JsonRpcLineTransport(process.stdin, process.stdout)
   rooms = openRooms({ data: DATA, conversations, notify: (method, params) => window.notify(method, params) })
   const following = new Map<string, () => void>()
@@ -73,6 +73,7 @@ async function main(): Promise<void> {
   const actions: Record<string, (params: any) => unknown> = {
     ...rooms.actions,
     'agentSession.create': create,
+    'agentSession.modelCatalog': async (params) => ({ models: await models(params) }),
     'agentSession.send': send,
     'agentSession.cancel': cancel,
     'agentSession.respondToApproval': (params) => respond('approval', params),

@@ -1,7 +1,7 @@
 // The two tools an agent in a room has: ask a colleague, and keep something in mind. An MCP server in this process, on the
 // loopback address. Orca hands its address and token to each maker's program.
 import type { Hands, Turn } from '@daoris/character'
-import { giveSessionTools, normalizeToolInput, SessionMcpTools, type Approval, type Item } from '@daoris/refs/orca'
+import { normalizeToolInput, SessionMcpTools, type Approval, type Item } from '@daoris/refs/orca'
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
@@ -11,6 +11,7 @@ import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { setTimeout as delay } from 'node:timers/promises'
 import { isDeepStrictEqual } from 'node:util'
+import type { Tools } from './conversations.ts'
 
 const NAME = 'daoris'
 /** Codex gives a tool a minute. A colleague may need longer, so before that the agent is told to ask on. */
@@ -88,7 +89,6 @@ type Lent = { turn: Turn; hands: Hands }
 export function openTools(folder: string) {
   const tokens = new Map<string, string>()
   const lent = new Map<string, Lent>()
-  let opening = 0
   let address: Promise<string> | undefined
 
   const http = createServer((request, response) => {
@@ -119,9 +119,8 @@ export function openTools(folder: string) {
   const listening = () =>
     (address ??= once(http.listen(0, '127.0.0.1').unref(), 'listening').then(() => `http://127.0.0.1:${(http.address() as AddressInfo).port}`))
 
-  giveSessionTools(async ({ sessionId, provider }) => {
-    // A conversation outside any room gets none.
-    if (!lent.has(sessionId) && !opening) return SessionMcpTools.none
+  /** For a room's conversations. */
+  const tools: Tools = async ({ sessionId, provider }) => {
     const grant = async () => {
       const token = randomUUID()
       tokens.set(token, sessionId)
@@ -129,18 +128,10 @@ export function openTools(folder: string) {
     }
     const servers = [{ name: NAME, url: await listening(), transport: 'http' as const, credential: 'daoris-tools' }]
     return SessionMcpTools.for({ grant }, { bot: null, agent: provider }, { host: { folder, servers } })
-  })
+  }
 
   return {
-    /** A conversation that begins in `open` is one of a room's. */
-    async whileOpening<T>(open: () => Promise<T>): Promise<T> {
-      opening++
-      try {
-        return await open()
-      } finally {
-        opening--
-      }
-    },
+    tools,
     /** What the conversation's tools do from now on, until the turn is over. */
     lend(sessionId: string, to: Lent): () => void {
       lent.set(sessionId, to)

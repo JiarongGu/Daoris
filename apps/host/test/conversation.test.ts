@@ -17,12 +17,15 @@ describe('a conversation answers as it writes, asks, stops, and goes on after a 
     const told = (run: string, what: string, check: (told: any) => unknown) => until(what, () => lines(at(`${run}.json`)).find(check))
 
     const first = await openHost(t, at, env('first'))
-    const { sessionId } = await first.call('agentSession.create', { agent, workspace: at('workspace') })
+    const model = ['codex', 'claude'].includes(agent) ? 'mini' : 'stand/mini'
+    assert.ok((await first.call('agentSession.modelCatalog', { agent })).models.some(({ id }: any) => id === model))
+    const { sessionId } = await first.call('agentSession.create', { agent, workspace: at('workspace'), model })
     await first.call('agentSession.subscribe', { sessionId })
     await first.call('agentSession.send', { sessionId, text: 'hello' })
 
-    const { account } = await told('first', 'the agent to be told something', ({ heard }) => heard.length)
+    const { account, model: runs } = await told('first', 'the agent to be told something', ({ heard }) => heard.length)
     assert.ok(account.startsWith(at('data', 'accounts')), `${account} is not the host's own`)
+    assert.equal(runs, model)
 
     // The first words are shown while the agent is still waiting to write the rest.
     await until('the first words', () => first.streamed.length > 0)

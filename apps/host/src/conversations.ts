@@ -7,7 +7,11 @@ import {
   createStructuredAgentSessionOperationId,
   deleteOrcaChat,
   ensureStructuredAgentSessionHost,
+  finishedListingIds,
+  matchListedModel,
+  optionCatalogAgent,
   resolveStructuredAgentCommandAsync,
+  SessionMcpTools,
   setAppEnvironment,
   stopStructuredAgentSessionRuntime,
   structuredAgentRuntimeMetadata,
@@ -28,6 +32,9 @@ import { previewRewind } from './rewind.ts'
 
 const LOCAL = 'local'
 const CALLER = { callerKey: 'daoris' }
+
+/** What an agent has beside its own tools. Asked every time the conversation's agent is started. */
+export type Tools = (conversation: { sessionId: string; provider: string }) => Promise<SessionMcpTools>
 
 export type OpenOptions = {
   data: string
@@ -56,6 +63,7 @@ export async function openConversations({ data, state, commands, computer }: Ope
   setAppEnvironment(environment)
   const accounts = await openAccounts({ data, state, commands, computer })
   const programs = { agentCmdOverrides: commands }
+  const equipped = new Map<string, Tools>()
   const host = await ensureStructuredAgentSessionHost({
     stateDirectory: state,
     hostId: LOCAL,
@@ -74,7 +82,9 @@ export async function openConversations({ data, state, commands, computer }: Ope
     bindClaudeRateLimits: accounts.bindLimits,
     launchAccountHome: (record, purpose) => accounts.homes.resolveForRecord(record, purpose),
     prepareLaunchAccountHome: (...about) => accounts.homes.prepareForRecord(...about),
-    usageLimitAutoContinue: accounts.waiting
+    resolveAgentAccountHome: (agent) => accounts.homes.resolve(agent, 'read'),
+    usageLimitAutoContinue: accounts.waiting,
+    resolveSessionToolServers: async (record) => (await equipped.get(record.sessionId)?.(record)) ?? SessionMcpTools.none
   })
 
   const envelope = (sessionId: string, method: string, fields: Record<string, unknown>): Envelope => ({
@@ -84,9 +94,25 @@ export async function openConversations({ data, state, commands, computer }: Ope
     payloadFingerprint: computeAgentSessionPayloadFingerprint({ method, sessionId, fields })
   })
 
+  /** The models a maker offers in a folder, under the account its conversations use now. None where its agent does not say. */
+  async function models({ agent, workspace }: { agent: string; workspace?: string }) {
+    agentNamed(agent)
+    const list = await host.readModelCatalog({ agent: optionCatalogAgent(agent), waitForListing: true, progress: false, ...(workspace ? { workspacePath: workspace } : {}) })
+    return list.origin === 'unknown' || !finishedListingIds(list) ? [] : list.models.map(({ id, label, description, isDefault }) => ({ id, label, description, isDefault }))
+  }
+  /** What a maker does not say is left for its agent to refuse. */
+  async function mustHaveModel(agent: string, model: string, workspace?: string): Promise<void> {
+    const offered = await models({ agent, workspace })
+    if (offered.length && !matchListedModel(optionCatalogAgent(agent), model, offered)) throw new Error(`${agent} has no model "${model}", only ${offered.map(({ id }) => id).join(', ')}`)
+  }
+
   return {
-    async create(input: { agent: string; workspace: string; permission?: PermissionMode; account?: string }) {
-      const { agent, workspace, permission = 'ask', account } = input
+    models,
+    mustHaveModel,
+    /** For a conversation that was opened before the host was. */
+    equip: (sessionId: string, tools: Tools) => void equipped.set(sessionId, tools),
+    async create(input: { agent: string; workspace: string; permission?: PermissionMode; model?: string; account?: string }, tools?: Tools) {
+      const { agent, workspace, permission = 'ask', model, account } = input
       const variable = agentNamed(agent).definition.accountHomeVariable
       // Orca would open it all the same, and ask, or never ask, without a word about what was given.
       const modes = agentChatPermissionModes(agent)?.modes
@@ -98,9 +124,11 @@ export async function openConversations({ data, state, commands, computer }: Ope
         if (!isAbsolute(account)) throw new Error('an account is a folder, by its absolute path')
         mkdirSync(account, { recursive: true })
       }
+      if (model) await mustHaveModel(agent, model, workspace)
       const accountHome = variable && account ? { variable, path: account } : await accounts.homes.resolve(agent, 'launch', { launchDirectory: workspace })
       const sessionId = randomUUID()
-      const options = { [AGENT_CHAT_PERMISSION_MODE_OPTION_ID]: permission }
+      if (tools) equipped.set(sessionId, tools)
+      const options = { [AGENT_CHAT_PERMISSION_MODE_OPTION_ID]: permission, ...(model ? { model } : {}) }
       return value(
         await host.create(CALLER, {
           envelope: envelope(sessionId, 'agentSession.create', { worktree: workspace, agent, options }),

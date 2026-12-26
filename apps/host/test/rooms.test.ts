@@ -103,6 +103,42 @@ test('an agent that did not start knows who it is once it does, and all that was
   await host.close()
 })
 
+test('one of a room that the person speaks to first after a restart has the room\'s tools', { timeout: 60_000 }, async (t) => {
+  const { open, host: first, wren, role, log } = await house(t, 'spoken-to')
+  const { id: room } = await first.call('room.open', { seats: [{ companion: wren, role: await role('codex') }] })
+  await first.call('room.say', { room, text: 'Write a notice for the dinner.' })
+  await said(first, room, /Dinner on Saturday/)
+  await first.close()
+
+  const second = await open()
+  const { seats } = await second.call('room.read', { room })
+  await second.call('agentSession.send', { sessionId: seats[0].session, text: 'What day is the dinner?' })
+  await until('it to hear that', () => log().length === 2)
+  assert.deepEqual(log()[1].tools, ['daoris'])
+  await second.call('room.say', { room, text: 'I like dates in full.' })
+  await said(second, room, /I will/)
+  await second.close()
+})
+
+test('a role names its model, and with another one everything is told to a new conversation', { timeout: 60_000 }, async (t) => {
+  const { host, wren, role, log } = await house(t, 'model')
+  const { id: room } = await host.call('room.open', { seats: [{ companion: wren, role: await role('codex', { model: 'mini' }) }] })
+  const session = async () => (await host.call('room.read', { room })).seats[0].session
+  await host.call('room.say', { room, text: 'Write a notice for the dinner.' })
+  await said(host, room, /Dinner on Saturday/)
+  const before = await session()
+
+  const [{ id }] = (await host.call('cast.list')).roles
+  await assert.rejects(host.call('role.change', { id, model: 'minni' }), /codex has no model "minni", only stand-in, mini/)
+  await host.call('role.change', { id, model: 'stand-in' })
+  await host.call('room.say', { room, text: 'Check it.' })
+  await said(host, room, /Checked/)
+  assert.notEqual(await session(), before)
+  assert.deepEqual(log().map(({ model }) => model), ['mini', 'stand-in'])
+  assert.match(log()[1].heard, /Who you are: Wren[^]*Write a notice for the dinner\.[^]*Dinner on Saturday the 3rd\.[^]*Check it\.$/)
+  await host.close()
+})
+
 describe('leave for a tool', { concurrency: true, timeout: 60_000 }, () => {
   for (const agent of ['grok', 'opencode', 'codex', 'claude']) test(`${agent}: the person is not asked about the room's own, and is about another server's of the same name`, async (t) => {
     const { host, wren, role } = await house(t, `tools-${agent}`)

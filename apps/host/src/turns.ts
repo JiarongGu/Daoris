@@ -40,7 +40,6 @@ type Rooms = {
 
 export function runTurns({ data, conversations, tools, writing }: Rooms): RunTurn {
   return async (turn, hands) => {
-    if (turn.model) throw new Error(`${turn.maker} cannot be told which model to use yet`)
     const sessionId = turn.session ?? (await open(turn))
     const items = new Map<string, Item>()
     const submissions = new Map<string, Submission>()
@@ -250,12 +249,10 @@ export function runTurns({ data, conversations, tools, writing }: Rooms): RunTur
     }
   }
 
-  async function open({ maker, folder, room, permissions }: Turn): Promise<string> {
+  async function open({ maker, model, folder, room, permissions }: Turn): Promise<string> {
     const workspace = folder ?? join(data, 'rooms', String(room))
     mkdirSync(workspace, { recursive: true })
-    const { sessionId } = await tools.whileOpening(() =>
-      conversations.create({ agent: maker, workspace, ...(permissions === undefined ? {} : { permission: permissions as PermissionMode }) })
-    )
+    const { sessionId } = await conversations.create({ agent: maker, workspace, model, ...(permissions === undefined ? {} : { permission: permissions as PermissionMode }) }, tools.tools)
     return sessionId
   }
 }

@@ -29,6 +29,7 @@ Orca 的入口都在 `refs/orca/src/main/` 下，DeepSeek harness 的都在 `ref
 | 设置 | `persistence/profile-state/startup/profile-state-startup-authority.ts` | 账号、先后和谁用完了都存在它的设置里，所以带上它，放在数据目录的 `state/settings.db`。道衍自己的设置另放 | 在用 |
 | 给会话带 MCP 工具 | `mcp-servers/session-mcp-tools.ts` | 会话主机留了接口给它，地址和口令按各家的写法交过去。DeepSeek harness 的只给它自己的 agent 用。人自己的 MCP 服务名单还没接 | 在用 |
 | 一轮的答复 | `../shared/structured-agent-session-send-turn.ts`、`../shared/agent-session/requests/structured-agent-session-turn-reply.ts` | 说得出哪句话由哪一轮答的、最后说了什么。中途插话各家做法不同，也由会话主机处理 | 在用 |
+| 有哪些模型 | `native-chat/agent-model-catalog/`，随会话主机 | 启动各家的程序去问，记住答案，按账号和目录分开。`listed-model-match.ts` 认得人写的简称。DeepSeek harness 列的是它自己的 agent 能调用的，不问别家的 | 在用 |
 | 收回排着的话 | `native-chat/agent-session-wire/delivery/structured-agent-session-queued-stop.ts` | 停下、失败或重启后还排着的，由道衍收回来再说，免得说两遍。没有别的收回办法 | 在用 |
 | 技能 | `skills/discovery/skill-native-discovery.ts` | 认得各家的技能目录 | 能打包 |
 | 定时 | `automations/automation-service.ts` | 到点能开一个会话。DeepSeek harness 的要先备好四个 Cordis 服务 | 能打包 |

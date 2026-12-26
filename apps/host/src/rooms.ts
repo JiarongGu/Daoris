@@ -18,6 +18,12 @@ export function openRooms({ data, conversations, notify }: { data: string; conve
   const run = runTurns({ data, conversations, tools, writing: (what) => notify('room.writing', what) })
   const characters = openCharacters({ file: join(data, 'daoris.db'), run, memory })
   const { kernel, person } = characters
+  const sessionOf = (seat: number) => (kernel.identity(seat).attributes as unknown as Seat).session?.id
+  // Whoever speaks to one of them first, its agent is started with a room's tools.
+  for (const { id } of kernel.find({ is: 'seat' })) {
+    const session = sessionOf(id)
+    if (session) conversations.equip(session, tools.tools)
+  }
 
   let waiting = JSON.stringify(characters.waiting())
   const unwatch = kernel.watch(() => {
@@ -27,8 +33,7 @@ export function openRooms({ data, conversations, notify }: { data: string; conve
     notify('person.waiting', { waiting: now })
   })
   /** Each with the conversation its work is in, for whoever wants to see all of it. */
-  const seats = (room: number) =>
-    characters.seats(room).map((seat) => ({ ...seat, session: (kernel.identity(seat.id).attributes as unknown as Seat).session?.id }))
+  const seats = (room: number) => characters.seats(room).map((seat) => ({ ...seat, session: sessionOf(seat.id) }))
   const closing = new AbortController()
   const told = (async () => {
     for (;;) {
@@ -44,12 +49,18 @@ export function openRooms({ data, conversations, notify }: { data: string; conve
     if (where === 'documents' && folder && !existsSync(join(folder, '.git'))) throw new Error(`${folder} is no repository, so its documents would stay on this computer`)
   }
 
-  const add = (is: keyof Defined) => (what: any) => {
+  /** `what` is all of it, and `given` what the person says of it now. */
+  async function check(is: keyof Defined, what: any, given: object): Promise<void> {
     if (is === 'project') mustHaveRepository(what)
+    if (is === 'role' && what.model && ('model' in given || 'maker' in given)) await conversations.mustHaveModel(what.maker, what.model)
+  }
+
+  const add = (is: keyof Defined) => async (what: any) => {
+    await check(is, what, what)
     return { id: characters.add(is, what) }
   }
-  const change = (is: keyof Defined) => ({ id, ...changes }: { id: number } & Record<string, unknown>) => {
-    if (is === 'project') mustHaveRepository({ ...characters.list('project').find((one) => one.id === id), ...changes })
+  const change = (is: keyof Defined) => async ({ id, ...changes }: { id: number } & Record<string, unknown>) => {
+    await check(is, { ...characters.list(is).find((one) => one.id === id), ...changes }, changes)
     characters.change(is, id, changes)
     return {}
   }
