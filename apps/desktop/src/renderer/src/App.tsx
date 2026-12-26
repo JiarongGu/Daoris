@@ -1,7 +1,7 @@
 // The window: its title bar and menus, the list on the left, the place in the middle and what stands beside it on the right.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { Edit } from "../../bridge.ts";
-import { type ConversationEntry, type ConversationFlowHandle, type ConversationListHandle } from "@daoris/ui/conversation";
+import { useConversationSettings, type ConversationEntry, type ConversationFlowHandle, type ConversationListHandle } from "@daoris/ui/conversation";
 import { Button, Center, Empty, ErrorState, Heading, IconButton, Loading, Row, Shortcut, Stack, StatusDot, Text, useTheme } from "@daoris/ui/foundation";
 import { CommandPalette, Dialog, floating, HistoryButtons, Menu, Menubar, MenubarMenu, TitleBar, useCommands, useWorkspace, Workspace, type Command, type MenuEntryList, type PaletteSource, type WorkspaceView } from "@daoris/ui/navigation";
 import { joinOutputs, OutputsProvider, withReplyOutputs, type OutputItem, type OutputsView } from "@daoris/ui/outputs";
@@ -76,7 +76,7 @@ function Finder({ open, onOpenChange }: { open: boolean; onOpenChange: (open: bo
 
 /** The conversation of the room on screen, and what was made in it. */
 function useTalk(room: Room | undefined) {
-  const say = useSay(), people = usePeople(), folder = room?.folder ?? "", talk = useStore(state => room && state.talks[room.id]), person = useStore(state => state.cast?.person), sessions = useStore(state => state.sessions), besides = useStore(state => state.besides), writing = useStore(state => state.writing), before = useRef<ConversationEntry[]>([]);
+  const say = useSay(), { words } = useConversationSettings(), people = usePeople(), folder = room?.folder ?? "", talk = useStore(state => room && state.talks[room.id]), person = useStore(state => state.cast?.person), sessions = useStore(state => state.sessions), besides = useStore(state => state.besides), writing = useStore(state => state.writing), before = useRef<ConversationEntry[]>([]);
   const entries = useMemo(() => {
     const made = talk && person !== undefined ? entriesOf({ talk, folder, sessions, writing, person, people, say }) : [];
     // Something was said in another room.
@@ -85,10 +85,10 @@ function useTalk(room: Room | undefined) {
   }, [talk, folder, sessions, writing, person, people, say]);
   const made = useMemo(() => madeIn(String(room?.id ?? ""), entries), [room?.id, entries]);
   const outputs = useMemo(() => {
-    const tasks = talk ? tasksIn(String(room!.id), talk.seats, { besides, sessions }, made.turns, folder) : [], begun = new Set(tasks.map(({ call }) => call));
+    const tasks = talk ? tasksIn(String(room!.id), talk.seats, { besides, sessions }, { turns: made.turns, folder, say, words }) : [], begun = new Set(tasks.map(({ call }) => call));
     // What goes on beside the answer is not a step of it as well.
     return tasks.length ? { ...made, items: joinOutputs(made.items.filter(({ id }) => !begun.has(id)), tasks) } : made;
-  }, [made, talk, besides, sessions, room?.id, folder]);
+  }, [made, talk, besides, sessions, room?.id, folder, say, words]);
   return { entries: useMemo(() => withReplyOutputs(entries, { items: outputs.items }), [entries, outputs]), outputs };
 }
 

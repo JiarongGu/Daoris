@@ -10,7 +10,7 @@ after(() => vite.close());
 // The page's store listens to the host as soon as it is loaded.
 Object.assign(globalThis, { window: { daoris: { host: { onNotice() {}, onState() {}, state: () => new Promise(() => {}) } } } });
 const load = (name: string) => vite.ssrLoadModule(`/src/renderer/src/core/${name}.ts`);
-const { entriesOf } = await load("talk"), { madeIn } = await load("results");
+const { entriesOf } = await load("talk"), { madeIn } = await load("results"), { stepsIn } = await load("steps");
 
 const PERSON = 1, WRITER = 2, CHECKER = 3;
 const seats = [{ id: WRITER, name: "Writer", role: 8, session: "w" }, { id: CHECKER, name: "Checker", role: 9, session: "c" }];
@@ -55,6 +55,30 @@ test("the person's words stand where they were said, and two at work are not mix
     w: [turn("a", 110, "running"), row("a", 120, words("One.")), row("a", 310, words("Two."))], c: [turn("k", 105, "running"), row("k", 130, words("Mine."))],
   }, { [WRITER]: "One.\n\nTwo.", [CHECKER]: "Mine." });
   assert.deepEqual(told(entries), ["You: Go on.", "Checker: Mine.…", "Writer: One.", "You: And the rain?", "Writer: Two.…"]);
+});
+
+test("a step that leave is still asked for is not told as running, and what is already running beside it is", () => {
+  const run = (command: string) => ({ kind: "tool-call", name: "Bash", input: { command }, state: "running" }) as unknown as ItemBody, asks = { ...leave, resolution: { state: "pending" } } as unknown as ItemBody;
+  const entries = read({ said: [line(10, 100, PERSON, "Go on.")] }, { w: [turn("a", 110, "running"), row("a", 120, run("build")), row("a", 130, run("publish")), row("a", 140, asks)] });
+  assert.deepEqual(entries.flatMap(entry => entry.kind === "work" ? entry.work.calls.map(({ target, state }) => [target, state]) : []), [["build", "running"], ["publish", "queued"]]);
+});
+
+test("a file written and then changed counts by what is different in the end", () => {
+  const made = { kind: "tool-call", name: "Write", input: { file_path: "D:\\work\\notice.md", content: "One\nTwo\nThree" }, output: { head: "File created successfully at: D:\\work\\notice.md" }, state: "completed" } as unknown as ItemBody;
+  const changed = { kind: "tool-call", name: "Write", input: { file_path: "D:\\work\\notice.md", content: "One\n2\nThree\nFour" }, output: { head: "Updated." }, state: "completed", editPatch: { hunks: [{ oldStart: 1, oldLines: 3, newStart: 1, newLines: 4, lines: [" One", "-Two", "+2", " Three", "+Four"] }] } } as unknown as ItemBody;
+  const entries = read({ said: [line(10, 100, PERSON, "Write it."), line(20, 200, WRITER, "Done.")] }, { w: [turn("a", 110), row("a", 120, made), row("a", 130, words("Now better.")), row("a", 140, changed), row("a", 150, words("Done."))] });
+  const { items } = madeIn("4", entries) as { items: { changes?: { path: string; added: number; removed: number }[] }[] };
+  assert.deepEqual(items.flatMap(({ changes = [] }) => changes), [{ path: "notice.md", added: 4, removed: 0 }]);
+});
+
+test("steps are read whole, or one by one as Claude's newer programs tell them, and go when something else is asked", () => {
+  const step = (name: string, input: object, head = "") => row("a", 120, { kind: "tool-call", name, input, output: { head }, state: "completed" } as unknown as ItemBody), asked = row("b", 200, { kind: "message", role: "user", blocks: [] } as unknown as ItemBody);
+  const steps = (...rows: Item[]) => stepsIn(rows).map(({ title, state }: { title: string; state: string }) => [title, state]);
+  assert.deepEqual(steps(step("TodoWrite", { todos: [{ content: "Bake", status: "in_progress" }, { content: "Eat", status: "pending" }] })), [["Bake", "running"], ["Eat", "queued"]]);
+  const told = [step("TaskCreate", { subject: "Bake" }, "Task #1 created successfully: Bake"), step("TaskCreate", { subject: "Eat" }, "Task #2 created successfully: Eat"), step("TaskUpdate", { taskId: "1", status: "completed" })];
+  assert.deepEqual(steps(...told), [["Bake", "done"], ["Eat", "queued"]]);
+  assert.deepEqual(steps(...told, asked), [["Bake", "done"], ["Eat", "queued"]]);
+  assert.deepEqual(steps(...told, step("TaskUpdate", { taskId: "2", status: "completed" }), asked), []);
 });
 
 test("a turn that failed says why once, and before anything is known of its conversation the room's words are there", () => {

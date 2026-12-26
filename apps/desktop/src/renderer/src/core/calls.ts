@@ -37,9 +37,9 @@ export function leaveIn({ toolName: tool, detail, description }: Approval): NonN
   const given = normalizeToolInput(detail ?? undefined), file = toolFilePath(given) ?? (nativeChatToolCategory(tool ?? "") === "fileChange" ? description : undefined);
   return { tool, file, command: file ? undefined : commandOf(given) ?? undefined };
 }
-/** The first line of what one asked another, or the person. */
+/** What one asked another, or the person, on one line. */
 export function gistOf({ text, leave }: Pick<Exchange, "text" | "leave">, folder: string, say: Say) {
-  const about = leave && leaveOf(leave, folder), [line = ""] = (about ? say.leave.line[about.kind](about.what) : previewText(text)).trim().split("\n");
+  const about = leave && leaveOf(leave, folder), line = (about ? say.leave.line[about.kind](about.what) : previewText(text)).trim().replace(/\s*\n\s*/g, " ");
   return line.length > 90 ? `${line.slice(0, 90)}…` : line;
 }
 

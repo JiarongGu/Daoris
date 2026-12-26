@@ -54,10 +54,12 @@ function turnsIn(rows: readonly Item[]): { turns: Turn[]; loose: Item[] } {
 /** What one did and said, row by row. `other` is asked first, for the rows that stand for something else, and says whether it took one. */
 export function entriesFrom(rows: readonly Item[], running: boolean, from: Participant, folder: string, other: (item: Item, put: (item: Item, entry: ConversationEntry) => void, close: () => void) => boolean = () => false): Placed[] {
   const found: Placed[] = [], put = (item: Item, entry: ConversationEntry) => { found.push({ at: item.observedAt, entry }); };
+  // What leave is still asked for has not begun, whatever its maker says.
+  const asks = rows.findIndex(item => is(item, "approval") && item.body.resolution.state === "pending"), held = asks < 0 ? undefined : rows.slice(0, asks).findLast(isCall);
   let calls: CallItem[] = [];
   const close = () => {
-    const [first] = calls;
-    if (first) put(first, once(first, [from, ...calls], () => ({ kind: "work", id: first.itemId, at: first.observedAt, work: { id: first.itemId, from, calls: calls.map(call => callOf(call, folder)) } })));
+    const [first] = calls, waits = calls.find(call => call === held);
+    if (first) put(first, once(first, [from, waits, ...calls], () => ({ kind: "work", id: first.itemId, at: first.observedAt, work: { id: first.itemId, from, calls: calls.map(call => call === waits ? { ...callOf(call, folder), state: "queued" } : callOf(call, folder)) } })));
     calls = [];
   };
   for (const [at, item] of rows.entries()) {
@@ -187,9 +189,9 @@ export function entriesOf({ talk: { seats, said, asked }, folder, sessions, writ
   ]);
 }
 
-/** What one who is at work does right now, in a few words. */
-export function doing(rows: readonly Item[] | undefined, folder: string, say: Say, words: ConversationWords): string {
-  const item = rows?.findLast(item => !item.agentId && (isCall(item) || speaks(item)));
+/** What one who is at work does right now, in a few words. `helper` is given for the rows of a helper alone. */
+export function doing(rows: readonly Item[] | undefined, folder: string, say: Say, words: ConversationWords, helper = false): string {
+  const item = rows?.findLast(item => !!item.agentId === helper && (isCall(item) || speaks(item)));
   if (item && isCall(item) && item.body.kind === "tool-call" && item.body.state === "running" && !aside(item) && !own("daoris", item)) {
     const call = callOf(item, folder);
     return [actWords(call, words), call.target?.split("\n")[0]].filter(Boolean).join(" ");

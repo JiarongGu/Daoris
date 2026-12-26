@@ -72,7 +72,7 @@ export function Bench() {
   ];
   const window5h = { id: "5h", label: "五小时额度", resets: Date.now() + 47 * sample.minute };
   const running = agent.activity === "running" || agent.activity === "stopping";
-  const request = scene === "permission" ? <PermissionRequest permission={sample.permissionAsk} waiting={1} details={<pre className="du-prompt-demo-pre">{"数据/报名-旧/2024.csv\n数据/报名-旧/2023.csv\n数据/报名-旧/说明.txt"}</pre>} onAnswer={answer => new Promise<void>(done => setTimeout(() => { setScene("plain"); agent.setSaid(all => [...all, { id: fresh(), mine: false, draft: [answer.effect === "allow" ? "好，已按你的允许继续。" : `好，不删。${answer.note ? `按你说的：${answer.note}` : ""}`] }]); done(); }, 700))} />
+  const request = scene === "permission" ? <PermissionRequest permission={sample.permissionAsk} waiting={1} drafted={draft.length > 0} details={<pre className="du-prompt-demo-pre">{"数据/报名-旧/2024.csv\n数据/报名-旧/2023.csv\n数据/报名-旧/说明.txt"}</pre>} onAnswer={answer => new Promise<void>(done => setTimeout(() => { setScene("plain"); agent.setSaid(all => [...all, { id: fresh(), mine: false, draft: [answer.effect === "allow" ? "好，已按你的允许继续。" : `好，不删。${answer.note ? `按你说的：${answer.note}` : ""}`] }]); done(); }, 700))} />
     : scene === "question" ? <QuestionRequest questions={sample.questionAsk} onSubmit={() => new Promise<void>(done => setTimeout(() => { setScene("plain"); done(); }, 500))} /> : undefined;
 
   return (
